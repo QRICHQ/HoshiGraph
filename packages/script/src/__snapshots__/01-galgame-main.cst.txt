@@ -1,0 +1,1237 @@
+SourceFile@0..2595
+  CommentLine@0..30
+    Comment@0..29 "// 样例 01：放学后的约定 —— 短篇 galgame"
+    Newline@29..30 "\n"
+  CommentLine@30..69
+    Comment@30..68 "// 压测：状态声明、持久化变量、玩家输入、转场、分层立绘属性、动作、漫符、"
+    Newline@68..69 "\n"
+  CommentLine@69..114
+    Comment@69..113 "//      文内标签（停顿 / 注音 / 内联动作 / 内联指令）、插值、说话人块、"
+    Newline@113..114 "\n"
+  CommentLine@114..154
+    Comment@114..153 "//      神秘说话人、条件选项、限时选项、空分支、分支判断、调用与返回、"
+    Newline@153..154 "\n"
+  CommentLine@154..181
+    Comment@154..180 "//      带参数的标签、局部标签、音频、多结局"
+    Newline@180..181 "\n"
+  BlankLine@181..182
+    Newline@181..182 "\n"
+  CommandLine@182..250
+    Punctuation@182..183 "@"
+    Identifier@183..188 "state"
+    Arguments@188..188
+    Newline@188..189 "\n"
+    Block@189..250
+      PropertyLine@189..207
+        Whitespace@189..193 "    "
+        Identifier@193..202 "affection"
+        Whitespace@202..203 " "
+        Punctuation@203..204 "="
+        Whitespace@204..205 " "
+        LiteralExpression@205..206
+          Number@205..206 "0"
+        Newline@206..207 "\n"
+      PropertyLine@207..233
+        Whitespace@207..211 "    "
+        Identifier@211..224 "took_umbrella"
+        Whitespace@224..225 " "
+        Punctuation@225..226 "="
+        Whitespace@226..227 " "
+        LiteralExpression@227..232
+          Keyword@227..232 "false"
+        Newline@232..233 "\n"
+      PropertyLine@233..250
+        Whitespace@233..237 "    "
+        Identifier@237..243 "player"
+        Whitespace@243..244 " "
+        Punctuation@244..245 "="
+        Whitespace@245..246 " "
+        LiteralExpression@246..249
+          StringValue@246..249
+            Quote@246..247 "\""
+            Text@247..248 "悠"
+            Quote@248..249 "\""
+        Newline@249..250 "\n"
+  BlankLine@250..251
+    Newline@250..251 "\n"
+  CommandLine@251..280
+    Punctuation@251..252 "@"
+    Identifier@252..262 "persistent"
+    Arguments@262..262
+    Newline@262..263 "\n"
+    Block@263..280
+      PropertyLine@263..280
+        Whitespace@263..267 "    "
+        Identifier@267..274 "endings"
+        Whitespace@274..275 " "
+        Punctuation@275..276 "="
+        Whitespace@276..277 " "
+        ObjectExpression@277..279
+          Punctuation@277..278 "{"
+          Punctuation@278..279 "}"
+        Newline@279..280 "\n"
+  GlobalSection@280..1005
+    BlankLine@280..281
+      Newline@280..281 "\n"
+    BlankLine@281..282
+      Newline@281..282 "\n"
+    LabelLine@282..290
+      Punctuation@282..283 "#"
+      Whitespace@283..284 " "
+      Identifier@284..289 "start"
+      Newline@289..290 "\n"
+    CommandLine@290..303
+      Punctuation@290..291 "@"
+      Identifier@291..296 "scene"
+      Whitespace@296..297 " "
+      Arguments@297..302
+        Value@297..302
+          Identifier@297..302 "black"
+      Newline@302..303 "\n"
+    CommandLine@303..342
+      Punctuation@303..304 "@"
+      Identifier@304..309 "music"
+      Whitespace@309..310 " "
+      Arguments@310..341
+        Value@310..325
+          Path@310..325 "bgm/afterschool"
+        Whitespace@325..326 " "
+        Value@326..330
+          Identifier@326..330 "loop"
+        Whitespace@330..331 " "
+        NamedArgument@331..341
+          Identifier@331..338 "fade_in"
+          Operator@338..339 "="
+          Value@339..341
+            Duration@339..341 "2s"
+      Newline@341..342 "\n"
+    BlankLine@342..343
+      Newline@342..343 "\n"
+    CommandLine@343..385
+      Punctuation@343..344 "@"
+      Identifier@344..349 "input"
+      Whitespace@349..350 " "
+      Arguments@350..384
+        Value@350..356
+          Identifier@350..356 "player"
+        Whitespace@356..357 " "
+        NamedArgument@357..372
+          Identifier@357..363 "prompt"
+          Operator@363..364 "="
+          Value@364..372
+            StringValue@364..372
+              Quote@364..365 "\""
+              Text@365..371 "你的名字是？"
+              Quote@371..372 "\""
+        Whitespace@372..373 " "
+        NamedArgument@373..384
+          Identifier@373..380 "default"
+          Operator@380..381 "="
+          Value@381..384
+            StringValue@381..384
+              Quote@381..382 "\""
+              Text@382..383 "悠"
+              Quote@383..384 "\""
+      Newline@384..385 "\n"
+    BlankLine@385..386
+      Newline@385..386 "\n"
+    CommandLine@386..425
+      Punctuation@386..387 "@"
+      Identifier@387..392 "scene"
+      Whitespace@392..393 " "
+      Arguments@393..424
+        Value@393..410
+          Identifier@393..410 "classroom_evening"
+        Whitespace@410..411 " "
+        PrepositionArgument@411..424
+          Identifier@411..415 "with"
+          Whitespace@415..416 " "
+          CallValue@416..424
+            Identifier@416..420 "fade"
+            Punctuation@420..421 "("
+            Value@421..423
+              Duration@421..423 "1s"
+            Punctuation@423..424 ")"
+      Newline@424..425 "\n"
+    BlankLine@425..426
+      Newline@425..426 "\n"
+    TextLine@426..442
+      Text@426..441 "放学后的教室，只剩下夕阳和我。"
+      Newline@441..442 "\n"
+    TextLine@442..476
+      Text@442..454 "窗外传来棒球部的吆喝声，"
+      InlineTag@454..461
+        Punctuation@454..455 "{"
+        Identifier@455..456 "w"
+        Operator@456..457 "="
+        Value@457..460
+          Number@457..460 "0.4"
+        Punctuation@460..461 "}"
+      Text@461..475 "远远的，像是另一个世界的事。"
+      Newline@475..476 "\n"
+    BlankLine@476..477
+      Newline@476..477 "\n"
+    TextLine@477..488
+      Text@477..487 "桌上放着一把折叠伞。"
+      Newline@487..488 "\n"
+    BlankLine@488..489
+      Newline@488..489 "\n"
+    CommandLine@489..559
+      Punctuation@489..490 "@"
+      Identifier@490..496 "choice"
+      Arguments@496..496
+      Newline@496..497 "\n"
+      Block@497..559
+        ListItem@497..540
+          Whitespace@497..501 "    "
+          Punctuation@501..502 "-"
+          Whitespace@502..503 " "
+          Text@503..508 "带上折叠伞"
+          Newline@508..509 "\n"
+          Block@509..540
+            StateLine@509..540
+              Whitespace@509..517 "        "
+              Punctuation@517..518 "$"
+              Whitespace@518..519 " "
+              Assignment@519..539
+                IdentifierExpression@519..532
+                  Identifier@519..532 "took_umbrella"
+                Whitespace@532..533 " "
+                Operator@533..534 "="
+                Whitespace@534..535 " "
+                LiteralExpression@535..539
+                  Keyword@535..539 "true"
+              Newline@539..540 "\n"
+        ListItem@540..559
+          Whitespace@540..544 "    "
+          Punctuation@544..545 "-"
+          Whitespace@545..546 " "
+          Text@546..558 "不用了，天气预报说是晴天"
+          Newline@558..559 "\n"
+    BlankLine@559..560
+      Newline@559..560 "\n"
+    CommandLine@560..576
+      Punctuation@560..561 "@"
+      Identifier@561..564 "sfx"
+      Whitespace@564..565 " "
+      Arguments@565..575
+        Value@565..575
+          Identifier@565..575 "door_slide"
+      Newline@575..576 "\n"
+    TextLine@576..588
+      SpeakerPrefix@576..582
+        StringValue@576..581
+          Quote@576..577 "\""
+          Text@577..580 "？？？"
+          Quote@580..581 "\""
+        Punctuation@581..582 ":"
+      Text@582..587 " 那个……"
+      Newline@587..588 "\n"
+    BlankLine@588..589
+      Newline@588..589 "\n"
+    CommandLine@589..641
+      Punctuation@589..590 "@"
+      Identifier@590..594 "show"
+      Whitespace@594..595 " "
+      Arguments@595..640
+        Value@595..611
+          Path@595..611 "hina.uniform.shy"
+        Whitespace@611..612 " "
+        PrepositionArgument@612..620
+          Identifier@612..614 "at"
+          Whitespace@614..615 " "
+          Value@615..620
+            Identifier@615..620 "right"
+        Whitespace@620..621 " "
+        PrepositionArgument@621..640
+          Identifier@621..625 "with"
+          Whitespace@625..626 " "
+          CallValue@626..640
+            Identifier@626..634 "dissolve"
+            Punctuation@634..635 "("
+            Value@635..639
+              Duration@635..639 "0.5s"
+            Punctuation@639..640 ")"
+      Newline@640..641 "\n"
+    TextLine@641..681
+      SpeakerPrefix@641..661
+        Identifier@641..645 "hina"
+        Whitespace@645..646 " "
+        DisplayName@646..654
+          Keyword@646..648 "as"
+          Whitespace@648..649 " "
+          StringValue@649..654
+            Quote@649..650 "\""
+            Text@650..653 "？？？"
+            Quote@653..654 "\""
+        Whitespace@654..655 " "
+        Action@655..660
+          Punctuation@655..656 "~"
+          Value@656..660
+            Identifier@656..660 "peek"
+        Punctuation@660..661 ":"
+      Text@661..665 " 请问，"
+      Interpolation@665..674
+        Punctuation@665..666 "{"
+        Punctuation@666..667 "$"
+        IdentifierExpression@667..673
+          Identifier@667..673 "player"
+        Punctuation@673..674 "}"
+      Text@674..680 "前辈还在吗？"
+      Newline@680..681 "\n"
+    BlankLine@681..682
+      Newline@681..682 "\n"
+    TextLine@682..723
+      Text@682..688 "我认出了她。"
+      InlineTag@688..695
+        Punctuation@688..689 "{"
+        Identifier@689..690 "w"
+        Operator@690..691 "="
+        Value@691..694
+          Number@691..694 "0.3"
+        Punctuation@694..695 "}"
+      Text@695..703 "是隔壁班的学妹，"
+      InlineTag@703..712
+        Punctuation@703..704 "{"
+        Identifier@704..708 "ruby"
+        Operator@708..709 "="
+        Value@709..711
+          Identifier@709..711 "ひな"
+        Punctuation@711..712 "}"
+      Text@712..714 "日菜"
+      ClosingTag@714..721
+        Punctuation@714..715 "{"
+        Punctuation@715..716 "/"
+        Identifier@716..720 "ruby"
+        Punctuation@720..721 "}"
+      Text@721..722 "。"
+      Newline@722..723 "\n"
+    BlankLine@723..724
+      Newline@723..724 "\n"
+    TextLine@724..753
+      SpeakerPrefix@724..745
+        Identifier@724..728 "hina"
+        Attribute@728..738
+          Punctuation@728..729 "."
+          Identifier@729..738 "surprised"
+        Whitespace@738..739 " "
+        Action@739..744
+          Punctuation@739..740 "~"
+          Value@740..744
+            Identifier@740..744 "jump"
+        Punctuation@744..745 ":"
+      Text@745..752 " 啊！真的在！"
+      Newline@752..753 "\n"
+    BlankLine@753..754
+      Newline@753..754 "\n"
+    SpeakerBlock@754..824
+      SpeakerPrefix@754..759
+        Identifier@754..758 "hina"
+        Punctuation@758..759 ":"
+      Newline@759..760 "\n"
+      Block@760..824
+        BlockLine@760..786
+          Whitespace@760..764 "    "
+          BlockPrefix@764..768
+            Attribute@764..768
+              Punctuation@764..765 "."
+              Identifier@765..768 "shy"
+          Whitespace@768..769 " "
+          Text@769..785 "那个，我、我有东西想交给前辈……"
+          Newline@785..786 "\n"
+        BlockLine@786..808
+          Whitespace@786..790 "    "
+          BlockPrefix@790..797
+            Action@790..797
+              Punctuation@790..791 "~"
+              Value@791..797
+                Identifier@791..797 "fidget"
+          Whitespace@797..798 " "
+          Text@798..807 "但是在这里有点……"
+          Newline@807..808 "\n"
+        BlockLine@808..824
+          Whitespace@808..812 "    "
+          Text@812..823 "能不能，一起走一段路？"
+          Newline@823..824 "\n"
+    BlankLine@824..825
+      Newline@824..825 "\n"
+    CommandLine@825..1005
+      Punctuation@825..826 "@"
+      Identifier@826..832 "choice"
+      Arguments@832..832
+      Newline@832..833 "\n"
+      Block@833..1005
+        ListItem@833..923
+          Whitespace@833..837 "    "
+          Punctuation@837..838 "-"
+          Whitespace@838..839 " "
+          Text@839..843 "当然可以"
+          Newline@843..844 "\n"
+          Block@844..923
+            StateLine@844..869
+              Whitespace@844..852 "        "
+              Punctuation@852..853 "$"
+              Whitespace@853..854 " "
+              Assignment@854..868
+                IdentifierExpression@854..863
+                  Identifier@854..863 "affection"
+                Whitespace@863..864 " "
+                Operator@864..866 "+="
+                Whitespace@866..867 " "
+                LiteralExpression@867..868
+                  Number@867..868 "1"
+              Newline@868..869 "\n"
+            TextLine@869..902
+              Whitespace@869..877 "        "
+              SpeakerPrefix@877..896
+                Identifier@877..881 "hina"
+                Attribute@881..887
+                  Punctuation@881..882 "."
+                  Identifier@882..887 "smile"
+                Whitespace@887..888 " "
+                Action@888..895
+                  Punctuation@888..889 "~"
+                  Value@889..895
+                    Identifier@889..895 "bounce"
+                Punctuation@895..896 ":"
+              Text@896..901 " 太好了！"
+              Newline@901..902 "\n"
+            JumpLine@902..923
+              Whitespace@902..910 "        "
+              Punctuation@910..912 "->"
+              Whitespace@912..913 " "
+              Value@913..922
+                Identifier@913..922 "walk_home"
+              Newline@922..923 "\n"
+        ListItem@923..1005
+          Whitespace@923..927 "    "
+          Punctuation@927..928 "-"
+          Whitespace@928..929 " "
+          Text@929..938 "我还有社团活动……"
+          Newline@938..939 "\n"
+          Block@939..1005
+            TextLine@939..981
+              Whitespace@939..947 "        "
+              SpeakerPrefix@947..956
+                Identifier@947..951 "hina"
+                Attribute@951..955
+                  Punctuation@951..952 "."
+                  Identifier@952..955 "sad"
+                Punctuation@955..956 ":"
+              Text@956..962 " 这样啊……"
+              InlineTag@962..969
+                Punctuation@962..963 "{"
+                Identifier@963..964 "w"
+                Operator@964..965 "="
+                Value@965..968
+                  Number@965..968 "0.5"
+                Punctuation@968..969 "}"
+              Text@969..980 "那、那我在校门口等你！"
+              Newline@980..981 "\n"
+            JumpLine@981..1005
+              Whitespace@981..989 "        "
+              Punctuation@989..991 "->"
+              Whitespace@991..992 " "
+              Value@992..1004
+                Identifier@992..1004 "wait_at_gate"
+              Newline@1004..1005 "\n"
+  GlobalSection@1005..1187
+    BlankLine@1005..1006
+      Newline@1005..1006 "\n"
+    BlankLine@1006..1007
+      Newline@1006..1007 "\n"
+    LabelLine@1007..1022
+      Punctuation@1007..1008 "#"
+      Whitespace@1008..1009 " "
+      Identifier@1009..1021 "wait_at_gate"
+      Newline@1021..1022 "\n"
+    CommandLine@1022..1063
+      Punctuation@1022..1023 "@"
+      Identifier@1023..1028 "scene"
+      Whitespace@1028..1029 " "
+      Arguments@1029..1062
+        Value@1029..1048
+          Identifier@1029..1048 "school_gate_evening"
+        Whitespace@1048..1049 " "
+        PrepositionArgument@1049..1062
+          Identifier@1049..1053 "with"
+          Whitespace@1053..1054 " "
+          CallValue@1054..1062
+            Identifier@1054..1058 "fade"
+            Punctuation@1058..1059 "("
+            Value@1059..1061
+              Duration@1059..1061 "1s"
+            Punctuation@1061..1062 ")"
+      Newline@1062..1063 "\n"
+    BlankLine@1063..1064
+      Newline@1063..1064 "\n"
+    TextLine@1064..1080
+      Text@1064..1079 "社团活动结束时，天已经快黑了。"
+      Newline@1079..1080 "\n"
+    BlankLine@1080..1081
+      Newline@1080..1081 "\n"
+    CommandLine@1081..1115
+      Punctuation@1081..1082 "@"
+      Identifier@1082..1086 "show"
+      Whitespace@1086..1087 " "
+      Arguments@1087..1114
+        Value@1087..1106
+          Path@1087..1106 "hina.uniform.normal"
+        Whitespace@1106..1107 " "
+        PrepositionArgument@1107..1114
+          Identifier@1107..1109 "at"
+          Whitespace@1109..1110 " "
+          Value@1110..1114
+            Identifier@1110..1114 "left"
+      Newline@1114..1115 "\n"
+    TextLine@1115..1147
+      SpeakerPrefix@1115..1132
+        Identifier@1115..1119 "hina"
+        Attribute@1119..1125
+          Punctuation@1119..1120 "."
+          Identifier@1120..1125 "smile"
+        Whitespace@1125..1126 " "
+        Action@1126..1131
+          Punctuation@1126..1127 "~"
+          Value@1127..1131
+            Identifier@1127..1131 "wave"
+        Punctuation@1131..1132 ":"
+      Text@1132..1136 " 前辈！"
+      InlineTag@1136..1143
+        Punctuation@1136..1137 "{"
+        Identifier@1137..1138 "w"
+        Operator@1138..1139 "="
+        Value@1139..1142
+          Number@1139..1142 "0.3"
+        Punctuation@1142..1143 "}"
+      Text@1143..1146 "这边！"
+      Newline@1146..1147 "\n"
+    BlankLine@1147..1148
+      Newline@1147..1148 "\n"
+    TextLine@1148..1157
+      Text@1148..1156 "她真的一直在等。"
+      Newline@1156..1157 "\n"
+    StateLine@1157..1174
+      Punctuation@1157..1158 "$"
+      Whitespace@1158..1159 " "
+      Assignment@1159..1173
+        IdentifierExpression@1159..1168
+          Identifier@1159..1168 "affection"
+        Whitespace@1168..1169 " "
+        Operator@1169..1171 "+="
+        Whitespace@1171..1172 " "
+        LiteralExpression@1172..1173
+          Number@1172..1173 "1"
+      Newline@1173..1174 "\n"
+    JumpLine@1174..1187
+      Punctuation@1174..1176 "->"
+      Whitespace@1176..1177 " "
+      Value@1177..1186
+        Identifier@1177..1186 "walk_home"
+      Newline@1186..1187 "\n"
+  GlobalSection@1187..1652
+    BlankLine@1187..1188
+      Newline@1187..1188 "\n"
+    BlankLine@1188..1189
+      Newline@1188..1189 "\n"
+    LabelLine@1189..1201
+      Punctuation@1189..1190 "#"
+      Whitespace@1190..1191 " "
+      Identifier@1191..1200 "walk_home"
+      Newline@1200..1201 "\n"
+    CommandLine@1201..1237
+      Punctuation@1201..1202 "@"
+      Identifier@1202..1207 "scene"
+      Whitespace@1207..1208 " "
+      Arguments@1208..1236
+        Value@1208..1222
+          Identifier@1208..1222 "street_evening"
+        Whitespace@1222..1223 " "
+        PrepositionArgument@1223..1236
+          Identifier@1223..1227 "with"
+          Whitespace@1227..1228 " "
+          CallValue@1228..1236
+            Identifier@1228..1232 "fade"
+            Punctuation@1232..1233 "("
+            Value@1233..1235
+              Duration@1233..1235 "1s"
+            Punctuation@1235..1236 ")"
+      Newline@1236..1237 "\n"
+    CommandLine@1237..1273
+      Punctuation@1237..1238 "@"
+      Identifier@1238..1242 "show"
+      Whitespace@1242..1243 " "
+      Arguments@1243..1272
+        Value@1243..1262
+          Path@1243..1262 "hina.uniform.normal"
+        Whitespace@1262..1263 " "
+        PrepositionArgument@1263..1272
+          Identifier@1263..1265 "at"
+          Whitespace@1265..1266 " "
+          Value@1266..1272
+            Identifier@1266..1272 "center"
+      Newline@1272..1273 "\n"
+    BlankLine@1273..1274
+      Newline@1273..1274 "\n"
+    TextLine@1274..1287
+      Text@1274..1286 "我们并肩走在回家的路上。"
+      Newline@1286..1287 "\n"
+    BlankLine@1287..1288
+      Newline@1287..1288 "\n"
+    TextLine@1288..1324
+      SpeakerPrefix@1288..1299
+        Identifier@1288..1292 "hina"
+        Attribute@1292..1298
+          Punctuation@1292..1293 "."
+          Identifier@1293..1298 "think"
+        Punctuation@1298..1299 ":"
+      Text@1299..1308 " 前辈，你相信……"
+      InlineTag@1308..1315
+        Punctuation@1308..1309 "{"
+        Identifier@1309..1310 "w"
+        Operator@1310..1311 "="
+        Value@1311..1314
+          Number@1311..1314 "0.5"
+        Punctuation@1314..1315 "}"
+      Text@1315..1323 "约定这种东西吗？"
+      Newline@1323..1324 "\n"
+    BlankLine@1324..1325
+      Newline@1324..1325 "\n"
+    CommandLine@1325..1538
+      Punctuation@1325..1326 "@"
+      Identifier@1326..1332 "choice"
+      Whitespace@1332..1333 " "
+      Arguments@1333..1343
+        NamedArgument@1333..1343
+          Identifier@1333..1340 "timeout"
+          Operator@1340..1341 "="
+          Value@1341..1343
+            Duration@1341..1343 "6s"
+      Newline@1343..1344 "\n"
+      Block@1344..1538
+        ListItem@1344..1408
+          Whitespace@1344..1348 "    "
+          Punctuation@1348..1349 "-"
+          Whitespace@1349..1350 " "
+          Text@1350..1352 "相信"
+          Newline@1352..1353 "\n"
+          Block@1353..1408
+            StateLine@1353..1378
+              Whitespace@1353..1361 "        "
+              Punctuation@1361..1362 "$"
+              Whitespace@1362..1363 " "
+              Assignment@1363..1377
+                IdentifierExpression@1363..1372
+                  Identifier@1363..1372 "affection"
+                Whitespace@1372..1373 " "
+                Operator@1373..1375 "+="
+                Whitespace@1375..1376 " "
+                LiteralExpression@1376..1377
+                  Number@1376..1377 "1"
+              Newline@1377..1378 "\n"
+            TextLine@1378..1408
+              Whitespace@1378..1386 "        "
+              SpeakerPrefix@1386..1402
+                Identifier@1386..1390 "hina"
+                Attribute@1390..1396
+                  Punctuation@1390..1391 "."
+                  Identifier@1391..1396 "blush"
+                Whitespace@1396..1397 " "
+                Action@1397..1401
+                  Punctuation@1397..1398 "~"
+                  Value@1398..1401
+                    Identifier@1398..1401 "shy"
+                Punctuation@1401..1402 ":"
+              Text@1402..1407 " ……嗯。"
+              Newline@1407..1408 "\n"
+        ListItem@1408..1467
+          Whitespace@1408..1412 "    "
+          Punctuation@1412..1413 "-"
+          Whitespace@1413..1414 " "
+          Text@1414..1418 "不太相信"
+          Newline@1418..1419 "\n"
+          Block@1419..1467
+            TextLine@1419..1442
+              Whitespace@1419..1427 "        "
+              SpeakerPrefix@1427..1436
+                Identifier@1427..1431 "hina"
+                Attribute@1431..1435
+                  Punctuation@1431..1432 "."
+                  Identifier@1432..1435 "sad"
+                Punctuation@1435..1436 ":"
+              Text@1436..1441 " 是吗……"
+              Newline@1441..1442 "\n"
+            StateLine@1442..1467
+              Whitespace@1442..1450 "        "
+              Punctuation@1450..1451 "$"
+              Whitespace@1451..1452 " "
+              Assignment@1452..1466
+                IdentifierExpression@1452..1461
+                  Identifier@1452..1461 "affection"
+                Whitespace@1461..1462 " "
+                Operator@1462..1464 "-="
+                Whitespace@1464..1465 " "
+                LiteralExpression@1465..1466
+                  Number@1465..1466 "1"
+              Newline@1466..1467 "\n"
+        CommandLine@1467..1538
+          Whitespace@1467..1471 "    "
+          Punctuation@1471..1472 "@"
+          Identifier@1472..1474 "on"
+          Whitespace@1474..1475 " "
+          Arguments@1475..1482
+            Value@1475..1482
+              Identifier@1475..1482 "timeout"
+          Newline@1482..1483 "\n"
+          Block@1483..1538
+            TextLine@1483..1506
+              Whitespace@1483..1491 "        "
+              Text@1491..1505 "我还在犹豫，她已经先开口了。"
+              Newline@1505..1506 "\n"
+            TextLine@1506..1538
+              Whitespace@1506..1514 "        "
+              SpeakerPrefix@1514..1525
+                Identifier@1514..1518 "hina"
+                Attribute@1518..1524
+                  Punctuation@1518..1519 "."
+                  Identifier@1519..1524 "smile"
+                Punctuation@1524..1525 ":"
+              Text@1525..1537 " 没关系，不用急着回答。"
+              Newline@1537..1538 "\n"
+    BlankLine@1538..1539
+      Newline@1538..1539 "\n"
+    CommandLine@1539..1556
+      Punctuation@1539..1540 "@"
+      Identifier@1540..1544 "call"
+      Whitespace@1544..1545 " "
+      Arguments@1545..1555
+        Value@1545..1555
+          Identifier@1545..1555 "rain_event"
+      Newline@1555..1556 "\n"
+    BlankLine@1556..1557
+      Newline@1556..1557 "\n"
+    CommandLine@1557..1592
+      Punctuation@1557..1558 "@"
+      Identifier@1558..1560 "if"
+      Whitespace@1560..1561 " "
+      BinaryExpression@1561..1575
+        IdentifierExpression@1561..1570
+          Identifier@1561..1570 "affection"
+        Whitespace@1570..1571 " "
+        Operator@1571..1573 ">="
+        Whitespace@1573..1574 " "
+        LiteralExpression@1574..1575
+          Number@1574..1575 "3"
+      Newline@1575..1576 "\n"
+      Block@1576..1592
+        JumpLine@1576..1592
+          Whitespace@1576..1580 "    "
+          Punctuation@1580..1582 "->"
+          Whitespace@1582..1583 " "
+          Value@1583..1591
+            Identifier@1583..1591 "good_end"
+          Newline@1591..1592 "\n"
+    CommandLine@1592..1631
+      Punctuation@1592..1593 "@"
+      Identifier@1593..1597 "elif"
+      Whitespace@1597..1598 " "
+      BinaryExpression@1598..1612
+        IdentifierExpression@1598..1607
+          Identifier@1598..1607 "affection"
+        Whitespace@1607..1608 " "
+        Operator@1608..1610 ">="
+        Whitespace@1610..1611 " "
+        LiteralExpression@1611..1612
+          Number@1611..1612 "1"
+      Newline@1612..1613 "\n"
+      Block@1613..1631
+        JumpLine@1613..1631
+          Whitespace@1613..1617 "    "
+          Punctuation@1617..1619 "->"
+          Whitespace@1619..1620 " "
+          Value@1620..1630
+            Identifier@1620..1630 "normal_end"
+          Newline@1630..1631 "\n"
+    CommandLine@1631..1652
+      Punctuation@1631..1632 "@"
+      Identifier@1632..1636 "else"
+      Arguments@1636..1636
+      Newline@1636..1637 "\n"
+      Block@1637..1652
+        JumpLine@1637..1652
+          Whitespace@1637..1641 "    "
+          Punctuation@1641..1643 "->"
+          Whitespace@1643..1644 " "
+          Value@1644..1651
+            Identifier@1644..1651 "bad_end"
+          Newline@1651..1652 "\n"
+  GlobalSection@1652..2107
+    BlankLine@1652..1653
+      Newline@1652..1653 "\n"
+    BlankLine@1653..1654
+      Newline@1653..1654 "\n"
+    LabelLine@1654..1667
+      Punctuation@1654..1655 "#"
+      Whitespace@1655..1656 " "
+      Identifier@1656..1666 "rain_event"
+      Newline@1666..1667 "\n"
+    CommandLine@1667..1692
+      Punctuation@1667..1668 "@"
+      Identifier@1668..1675 "weather"
+      Whitespace@1675..1676 " "
+      Arguments@1676..1691
+        Value@1676..1680
+          Identifier@1676..1680 "rain"
+        Whitespace@1680..1681 " "
+        NamedArgument@1681..1691
+          Identifier@1681..1688 "fade_in"
+          Operator@1688..1689 "="
+          Value@1689..1691
+            Duration@1689..1691 "3s"
+      Newline@1691..1692 "\n"
+    CommandLine@1692..1708
+      Punctuation@1692..1693 "@"
+      Identifier@1693..1696 "sfx"
+      Whitespace@1696..1697 " "
+      Arguments@1697..1707
+        Value@1697..1707
+          Identifier@1697..1707 "rain_start"
+      Newline@1707..1708 "\n"
+    BlankLine@1708..1709
+      Newline@1708..1709 "\n"
+    TextLine@1709..1721
+      Text@1709..1720 "雨毫无预兆地落了下来。"
+      Newline@1720..1721 "\n"
+    BlankLine@1721..1722
+      Newline@1721..1722 "\n"
+    TextLine@1722..1752
+      SpeakerPrefix@1722..1744
+        Identifier@1722..1726 "hina"
+        Attribute@1726..1736
+          Punctuation@1726..1727 "."
+          Identifier@1727..1736 "surprised"
+        Whitespace@1736..1737 " "
+        Action@1737..1743
+          Punctuation@1737..1738 "~"
+          Value@1738..1743
+            Identifier@1738..1743 "shake"
+        Punctuation@1743..1744 ":"
+      Text@1744..1751 " 呀！下雨了！"
+      Newline@1751..1752 "\n"
+    BlankLine@1752..1753
+      Newline@1752..1753 "\n"
+    CommandLine@1753..2080
+      Punctuation@1753..1754 "@"
+      Identifier@1754..1760 "choice"
+      Arguments@1760..1760
+      Newline@1760..1761 "\n"
+      Block@1761..2080
+        ListItem@1761..1865
+          Whitespace@1761..1765 "    "
+          Punctuation@1765..1766 "-"
+          Whitespace@1766..1767 " "
+          Text@1767..1772 "把伞借给她"
+          Whitespace@1772..1773 " "
+          ModifierGroup@1773..1791
+            Punctuation@1773..1774 "["
+            Identifier@1774..1776 "if"
+            Whitespace@1776..1777 " "
+            IdentifierExpression@1777..1790
+              Identifier@1777..1790 "took_umbrella"
+            Punctuation@1790..1791 "]"
+          Newline@1791..1792 "\n"
+          Block@1792..1865
+            StateLine@1792..1817
+              Whitespace@1792..1800 "        "
+              Punctuation@1800..1801 "$"
+              Whitespace@1801..1802 " "
+              Assignment@1802..1816
+                IdentifierExpression@1802..1811
+                  Identifier@1802..1811 "affection"
+                Whitespace@1811..1812 " "
+                Operator@1812..1814 "+="
+                Whitespace@1814..1815 " "
+                LiteralExpression@1815..1816
+                  Number@1815..1816 "1"
+              Newline@1816..1817 "\n"
+            TextLine@1817..1845
+              Whitespace@1817..1825 "        "
+              SpeakerPrefix@1825..1836
+                Identifier@1825..1829 "hina"
+                Attribute@1829..1835
+                  Punctuation@1829..1830 "."
+                  Identifier@1830..1835 "blush"
+                Punctuation@1835..1836 ":"
+              Text@1836..1844 " 可是前辈你……"
+              Newline@1844..1845 "\n"
+            TextLine@1845..1865
+              Whitespace@1845..1853 "        "
+              Text@1853..1864 "没关系，我跑回去就好。"
+              Newline@1864..1865 "\n"
+        ListItem@1865..2022
+          Whitespace@1865..1869 "    "
+          Punctuation@1869..1870 "-"
+          Whitespace@1870..1871 " "
+          Text@1871..1879 "一起去便利店躲雨"
+          Newline@1879..1880 "\n"
+          Block@1880..2022
+            CommandLine@1880..1933
+              Whitespace@1880..1888 "        "
+              Punctuation@1888..1889 "@"
+              Identifier@1889..1894 "scene"
+              Whitespace@1894..1895 " "
+              Arguments@1895..1932
+                Value@1895..1912
+                  Identifier@1895..1912 "convenience_store"
+                Whitespace@1912..1913 " "
+                PrepositionArgument@1913..1932
+                  Identifier@1913..1917 "with"
+                  Whitespace@1917..1918 " "
+                  CallValue@1918..1932
+                    Identifier@1918..1926 "dissolve"
+                    Punctuation@1926..1927 "("
+                    Value@1927..1931
+                      Duration@1927..1931 "0.8s"
+                    Punctuation@1931..1932 ")"
+              Newline@1932..1933 "\n"
+            CommandLine@1933..1974
+              Whitespace@1933..1941 "        "
+              Punctuation@1941..1942 "@"
+              Identifier@1942..1946 "show"
+              Whitespace@1946..1947 " "
+              Arguments@1947..1973
+                Value@1947..1963
+                  Path@1947..1963 "hina.uniform.wet"
+                Whitespace@1963..1964 " "
+                PrepositionArgument@1964..1973
+                  Identifier@1964..1966 "at"
+                  Whitespace@1966..1967 " "
+                  Value@1967..1973
+                    Identifier@1967..1973 "center"
+              Newline@1973..1974 "\n"
+            TextLine@1974..2022
+              Whitespace@1974..1982 "        "
+              SpeakerPrefix@1982..2001
+                Identifier@1982..1986 "hina"
+                Attribute@1986..1992
+                  Punctuation@1986..1987 "."
+                  Identifier@1987..1992 "smile"
+                Whitespace@1992..1993 " "
+                Action@1993..2000
+                  Punctuation@1993..1994 "~"
+                  Value@1994..2000
+                    Identifier@1994..2000 "shiver"
+                Punctuation@2000..2001 ":"
+              Text@2001..2005 " 哈啾！"
+              InlineTag@2005..2012
+                Punctuation@2005..2006 "{"
+                Identifier@2006..2007 "w"
+                Operator@2007..2008 "="
+                Value@2008..2011
+                  Number@2008..2011 "0.3"
+                Punctuation@2011..2012 "}"
+              Text@2012..2021 "……让前辈见笑了。"
+              Newline@2021..2022 "\n"
+        ListItem@2022..2080
+          Whitespace@2022..2026 "    "
+          Punctuation@2026..2027 "-"
+          Whitespace@2027..2028 " "
+          Text@2028..2033 "冒雨跑回家"
+          Newline@2033..2034 "\n"
+          Block@2034..2080
+            TextLine@2034..2055
+              Whitespace@2034..2042 "        "
+              SpeakerPrefix@2042..2051
+                Identifier@2042..2046 "hina"
+                Attribute@2046..2050
+                  Punctuation@2046..2047 "."
+                  Identifier@2047..2050 "sad"
+                Punctuation@2050..2051 ":"
+              Text@2051..2054 " ……"
+              Newline@2054..2055 "\n"
+            StateLine@2055..2080
+              Whitespace@2055..2063 "        "
+              Punctuation@2063..2064 "$"
+              Whitespace@2064..2065 " "
+              Assignment@2065..2079
+                IdentifierExpression@2065..2074
+                  Identifier@2065..2074 "affection"
+                Whitespace@2074..2075 " "
+                Operator@2075..2077 "-="
+                Whitespace@2077..2078 " "
+                LiteralExpression@2078..2079
+                  Number@2078..2079 "1"
+              Newline@2079..2080 "\n"
+    CommentLine@2080..2107
+      Comment@2080..2106 "// 走到段落末尾 = 隐式返回（见压测报告 R7）"
+      Newline@2106..2107 "\n"
+  GlobalSection@2107..2341
+    BlankLine@2107..2108
+      Newline@2107..2108 "\n"
+    BlankLine@2108..2109
+      Newline@2108..2109 "\n"
+    LabelLine@2109..2120
+      Punctuation@2109..2110 "#"
+      Whitespace@2110..2111 " "
+      Identifier@2111..2119 "good_end"
+      Newline@2119..2120 "\n"
+    CommandLine@2120..2158
+      Punctuation@2120..2121 "@"
+      Identifier@2121..2126 "scene"
+      Whitespace@2126..2127 " "
+      Arguments@2127..2157
+        Value@2127..2143
+          Identifier@2127..2143 "riverside_sunset"
+        Whitespace@2143..2144 " "
+        PrepositionArgument@2144..2157
+          Identifier@2144..2148 "with"
+          Whitespace@2148..2149 " "
+          CallValue@2149..2157
+            Identifier@2149..2153 "fade"
+            Punctuation@2153..2154 "("
+            Value@2154..2156
+              Duration@2154..2156 "2s"
+            Punctuation@2156..2157 ")"
+      Newline@2157..2158 "\n"
+    CommandLine@2158..2193
+      Punctuation@2158..2159 "@"
+      Identifier@2159..2163 "show"
+      Whitespace@2163..2164 " "
+      Arguments@2164..2192
+        Value@2164..2182
+          Path@2164..2182 "hina.uniform.smile"
+        Whitespace@2182..2183 " "
+        PrepositionArgument@2183..2192
+          Identifier@2183..2185 "at"
+          Whitespace@2185..2186 " "
+          Value@2186..2192
+            Identifier@2186..2192 "center"
+      Newline@2192..2193 "\n"
+    CommandLine@2193..2220
+      Punctuation@2193..2194 "@"
+      Identifier@2194..2199 "music"
+      Whitespace@2199..2200 " "
+      Arguments@2200..2219
+        Value@2200..2211
+          Path@2200..2211 "bgm/promise"
+        Whitespace@2211..2212 " "
+        NamedArgument@2212..2219
+          Identifier@2212..2216 "fade"
+          Operator@2216..2217 "="
+          Value@2217..2219
+            Duration@2217..2219 "2s"
+      Newline@2219..2220 "\n"
+    BlankLine@2220..2221
+      Newline@2220..2221 "\n"
+    SpeakerBlock@2221..2307
+      SpeakerPrefix@2221..2226
+        Identifier@2221..2225 "hina"
+        Punctuation@2225..2226 ":"
+      Newline@2226..2227 "\n"
+      Block@2227..2307
+        BlockLine@2227..2240
+          Whitespace@2227..2231 "    "
+          Text@2231..2239 "前辈，这个给你。"
+          Newline@2239..2240 "\n"
+        BlockLine@2240..2272
+          Whitespace@2240..2244 "    "
+          BlockPrefix@2244..2258
+            Attribute@2244..2250
+              Punctuation@2244..2245 "."
+              Identifier@2245..2250 "blush"
+            Whitespace@2250..2251 " "
+            Action@2251..2258
+              Punctuation@2251..2252 "~"
+              Value@2252..2258
+                Identifier@2252..2258 "fidget"
+          Whitespace@2258..2259 " "
+          Text@2259..2271 "是我自己做的……护身符。"
+          Newline@2271..2272 "\n"
+        BlockLine@2272..2307
+          Whitespace@2272..2276 "    "
+          Text@2276..2279 "下次，"
+          InlineTag@2279..2286
+            Punctuation@2279..2280 "{"
+            Identifier@2280..2281 "w"
+            Operator@2281..2282 "="
+            Value@2282..2285
+              Number@2282..2285 "0.3"
+            Punctuation@2285..2286 "}"
+          Text@2286..2295 "下次也一起回家吧。"
+          InlineAction@2295..2301
+            Punctuation@2295..2296 "{"
+            Punctuation@2296..2297 "~"
+            Value@2297..2300
+              Identifier@2297..2300 "nod"
+            Punctuation@2300..2301 "}"
+          Text@2301..2306 "约好了哦。"
+          Newline@2306..2307 "\n"
+    BlankLine@2307..2308
+      Newline@2307..2308 "\n"
+    CommandLine@2308..2336
+      Punctuation@2308..2309 "@"
+      Identifier@2309..2313 "call"
+      Whitespace@2313..2314 " "
+      Arguments@2314..2335
+        CallValue@2314..2335
+          Identifier@2314..2327 "record_ending"
+          Punctuation@2327..2328 "("
+          Value@2328..2334
+            StringValue@2328..2334
+              Quote@2328..2329 "\""
+              Text@2329..2333 "good"
+              Quote@2333..2334 "\""
+          Punctuation@2334..2335 ")"
+      Newline@2335..2336 "\n"
+    CommandLine@2336..2341
+      Punctuation@2336..2337 "@"
+      Identifier@2337..2340 "end"
+      Arguments@2340..2340
+      Newline@2340..2341 "\n"
+  GlobalSection@2341..2462
+    BlankLine@2341..2342
+      Newline@2341..2342 "\n"
+    BlankLine@2342..2343
+      Newline@2342..2343 "\n"
+    LabelLine@2343..2356
+      Punctuation@2343..2344 "#"
+      Whitespace@2344..2345 " "
+      Identifier@2345..2355 "normal_end"
+      Newline@2355..2356 "\n"
+    CommandLine@2356..2392
+      Punctuation@2356..2357 "@"
+      Identifier@2357..2362 "scene"
+      Whitespace@2362..2363 " "
+      Arguments@2363..2391
+        Value@2363..2375
+          Identifier@2363..2375 "street_night"
+        Whitespace@2375..2376 " "
+        PrepositionArgument@2376..2391
+          Identifier@2376..2380 "with"
+          Whitespace@2380..2381 " "
+          CallValue@2381..2391
+            Identifier@2381..2385 "fade"
+            Punctuation@2385..2386 "("
+            Value@2386..2390
+              Duration@2386..2390 "1.5s"
+            Punctuation@2390..2391 ")"
+      Newline@2391..2392 "\n"
+    TextLine@2392..2401
+      Text@2392..2400 "我们在路口道别。"
+      Newline@2400..2401 "\n"
+    TextLine@2401..2427
+      SpeakerPrefix@2401..2418
+        Identifier@2401..2405 "hina"
+        Attribute@2405..2411
+          Punctuation@2405..2406 "."
+          Identifier@2406..2411 "smile"
+        Whitespace@2411..2412 " "
+        Action@2412..2417
+          Punctuation@2412..2413 "~"
+          Value@2413..2417
+            Identifier@2413..2417 "wave"
+        Punctuation@2417..2418 ":"
+      Text@2418..2426 " 前辈，明天见！"
+      Newline@2426..2427 "\n"
+    CommandLine@2427..2457
+      Punctuation@2427..2428 "@"
+      Identifier@2428..2432 "call"
+      Whitespace@2432..2433 " "
+      Arguments@2433..2456
+        CallValue@2433..2456
+          Identifier@2433..2446 "record_ending"
+          Punctuation@2446..2447 "("
+          Value@2447..2455
+            StringValue@2447..2455
+              Quote@2447..2448 "\""
+              Text@2448..2454 "normal"
+              Quote@2454..2455 "\""
+          Punctuation@2455..2456 ")"
+      Newline@2456..2457 "\n"
+    CommandLine@2457..2462
+      Punctuation@2457..2458 "@"
+      Identifier@2458..2461 "end"
+      Arguments@2461..2461
+      Newline@2461..2462 "\n"
+  GlobalSection@2462..2552
+    BlankLine@2462..2463
+      Newline@2462..2463 "\n"
+    BlankLine@2463..2464
+      Newline@2463..2464 "\n"
+    LabelLine@2464..2474
+      Punctuation@2464..2465 "#"
+      Whitespace@2465..2466 " "
+      Identifier@2466..2473 "bad_end"
+      Newline@2473..2474 "\n"
+    CommandLine@2474..2501
+      Punctuation@2474..2475 "@"
+      Identifier@2475..2480 "scene"
+      Whitespace@2480..2481 " "
+      Arguments@2481..2500
+        Value@2481..2486
+          Identifier@2481..2486 "black"
+        Whitespace@2486..2487 " "
+        PrepositionArgument@2487..2500
+          Identifier@2487..2491 "with"
+          Whitespace@2491..2492 " "
+          CallValue@2492..2500
+            Identifier@2492..2496 "fade"
+            Punctuation@2496..2497 "("
+            Value@2497..2499
+              Duration@2497..2499 "2s"
+            Punctuation@2499..2500 ")"
+      Newline@2500..2501 "\n"
+    TextLine@2501..2520
+      Text@2501..2519 "那天之后，我再也没在走廊上遇到过她。"
+      Newline@2519..2520 "\n"
+    CommandLine@2520..2547
+      Punctuation@2520..2521 "@"
+      Identifier@2521..2525 "call"
+      Whitespace@2525..2526 " "
+      Arguments@2526..2546
+        CallValue@2526..2546
+          Identifier@2526..2539 "record_ending"
+          Punctuation@2539..2540 "("
+          Value@2540..2545
+            StringValue@2540..2545
+              Quote@2540..2541 "\""
+              Text@2541..2544 "bad"
+              Quote@2544..2545 "\""
+          Punctuation@2545..2546 ")"
+      Newline@2546..2547 "\n"
+    CommandLine@2547..2552
+      Punctuation@2547..2548 "@"
+      Identifier@2548..2551 "end"
+      Arguments@2551..2551
+      Newline@2551..2552 "\n"
+  GlobalSection@2552..2595
+    BlankLine@2552..2553
+      Newline@2552..2553 "\n"
+    BlankLine@2553..2554
+      Newline@2553..2554 "\n"
+    LabelLine@2554..2574
+      Punctuation@2554..2555 "#"
+      Whitespace@2555..2556 " "
+      Identifier@2556..2569 "record_ending"
+      ParameterList@2569..2573
+        Punctuation@2569..2570 "("
+        Identifier@2570..2572 "id"
+        Punctuation@2572..2573 ")"
+      Newline@2573..2574 "\n"
+    StateLine@2574..2595
+      Punctuation@2574..2575 "$"
+      Whitespace@2575..2576 " "
+      Assignment@2576..2594
+        IndexExpression@2576..2587
+          IdentifierExpression@2576..2583
+            Identifier@2576..2583 "endings"
+          Punctuation@2583..2584 "["
+          IdentifierExpression@2584..2586
+            Identifier@2584..2586 "id"
+          Punctuation@2586..2587 "]"
+        Whitespace@2587..2588 " "
+        Operator@2588..2589 "="
+        Whitespace@2589..2590 " "
+        LiteralExpression@2590..2594
+          Keyword@2590..2594 "true"
+      Newline@2594..2595 "\n"

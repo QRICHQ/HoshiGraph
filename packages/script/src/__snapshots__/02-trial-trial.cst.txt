@@ -1,0 +1,672 @@
+SourceFile@0..1768
+  CommentLine@0..30
+    Comment@0..29 "// 样例 02：音乐教室的钥匙 —— 推理 / 审判辩论"
+    Newline@29..30 "\n"
+  CommentLine@30..82
+    Comment@30..81 "// 压测：插件块指令（@debate）、块内台词被插件解释为\"发言\"、插件文内标签（{weak}）、"
+    Newline@81..82 "\n"
+  CommentLine@82..142
+    Comment@82..141 "//      插件事件（@on weak / timeout / loop）、带样式的选项、出示证据（跨插件协作）、"
+    Newline@141..142 "\n"
+  CommentLine@142..187
+    Comment@142..186 "//      块的返回值（as）、@match 分支、局部子程序、可信度系统、屏幕特效"
+    Newline@186..187 "\n"
+  BlankLine@187..188
+    Newline@187..188 "\n"
+  CommandLine@188..209
+    Punctuation@188..189 "@"
+    Identifier@189..194 "state"
+    Arguments@194..194
+    Newline@194..195 "\n"
+    Block@195..209
+      PropertyLine@195..209
+        Whitespace@195..199 "    "
+        Identifier@199..204 "trust"
+        Whitespace@204..205 " "
+        Punctuation@205..206 "="
+        Whitespace@206..207 " "
+        LiteralExpression@207..208
+          Number@207..208 "5"
+        Newline@208..209 "\n"
+  GlobalSection@209..1510
+    BlankLine@209..210
+      Newline@209..210 "\n"
+    BlankLine@210..211
+      Newline@210..211 "\n"
+    LabelLine@211..225
+      Punctuation@211..212 "#"
+      Whitespace@212..213 " "
+      Identifier@213..224 "trial_start"
+      Newline@224..225 "\n"
+    CommandLine@225..256
+      Punctuation@225..226 "@"
+      Identifier@226..231 "scene"
+      Whitespace@231..232 " "
+      Arguments@232..255
+        Value@232..241
+          Identifier@232..241 "courtroom"
+        Whitespace@241..242 " "
+        PrepositionArgument@242..255
+          Identifier@242..246 "with"
+          Whitespace@246..247 " "
+          CallValue@247..255
+            Identifier@247..251 "fade"
+            Punctuation@251..252 "("
+            Value@252..254
+              Duration@252..254 "1s"
+            Punctuation@254..255 ")"
+      Newline@255..256 "\n"
+    CommandLine@256..285
+      Punctuation@256..257 "@"
+      Identifier@257..262 "music"
+      Whitespace@262..263 " "
+      Arguments@263..284
+        Value@263..279
+          Path@263..279 "bgm/trial_debate"
+        Whitespace@279..280 " "
+        Value@280..284
+          Identifier@280..284 "loop"
+      Newline@284..285 "\n"
+    BlankLine@285..286
+      Newline@285..286 "\n"
+    CommandLine@286..315
+      Punctuation@286..287 "@"
+      Identifier@287..291 "show"
+      Whitespace@291..292 " "
+      Arguments@292..314
+        Value@292..304
+          Path@292..304 "judge.normal"
+        Whitespace@304..305 " "
+        PrepositionArgument@305..314
+          Identifier@305..307 "at"
+          Whitespace@307..308 " "
+          Value@308..314
+            Identifier@308..314 "center"
+      Newline@314..315 "\n"
+    TextLine@315..345
+      SpeakerPrefix@315..321
+        Identifier@315..320 "judge"
+        Punctuation@320..321 ":"
+      Text@321..344 " 那么，开始议论吧。议题是——音乐教室的钥匙。"
+      Newline@344..345 "\n"
+    CommandLine@345..357
+      Punctuation@345..346 "@"
+      Identifier@346..350 "hide"
+      Whitespace@350..351 " "
+      Arguments@351..356
+        Value@351..356
+          Identifier@351..356 "judge"
+      Newline@356..357 "\n"
+    BlankLine@357..358
+      Newline@357..358 "\n"
+    CommandLine@358..1234
+      Punctuation@358..359 "@"
+      Identifier@359..365 "debate"
+      Whitespace@365..366 " "
+      Arguments@366..394
+        Value@366..373
+          Identifier@366..373 "音乐教室的钥匙"
+        Whitespace@373..374 " "
+        NamedArgument@374..384
+          Identifier@374..379 "timer"
+          Operator@379..380 "="
+          Value@380..384
+            Duration@380..384 "180s"
+        Whitespace@384..385 " "
+        PrepositionArgument@385..394
+          Identifier@385..387 "as"
+          Whitespace@387..388 " "
+          Value@388..394
+            Identifier@388..394 "result"
+      Newline@394..395 "\n"
+      Block@395..1234
+        TextLine@395..432
+          Whitespace@395..399 "    "
+          SpeakerPrefix@399..410
+            Identifier@399..402 "rin"
+            Attribute@402..409
+              Punctuation@402..403 "."
+              Identifier@403..409 "normal"
+            Punctuation@409..410 ":"
+          Text@410..431 " 音乐教室的钥匙，平时都挂在教师办公室里。"
+          Newline@431..432 "\n"
+        TextLine@432..487
+          Whitespace@432..436 "    "
+          SpeakerPrefix@436..452
+            Identifier@436..439 "rin"
+            Attribute@439..445
+              Punctuation@439..440 "."
+              Identifier@440..445 "think"
+            Whitespace@445..446 " "
+            Action@446..451
+              Punctuation@446..447 "~"
+              Value@447..451
+                Identifier@447..451 "tilt"
+            Punctuation@451..452 ":"
+          Text@452..460 " 那天下午，钥匙"
+          InlineTag@460..471
+            Punctuation@460..461 "{"
+            Identifier@461..465 "weak"
+            Operator@465..466 "="
+            Value@466..470
+              Identifier@466..470 "lent"
+            Punctuation@470..471 "}"
+          Text@471..478 "被借给了合唱部"
+          ClosingTag@478..485
+            Punctuation@478..479 "{"
+            Punctuation@479..480 "/"
+            Identifier@480..484 "weak"
+            Punctuation@484..485 "}"
+          Text@485..486 "，"
+          Newline@486..487 "\n"
+        TextLine@487..542
+          Whitespace@487..491 "    "
+          SpeakerPrefix@491..500
+            Identifier@491..494 "rin"
+            Attribute@494..499
+              Punctuation@494..495 "."
+              Identifier@495..499 "smug"
+            Punctuation@499..500 ":"
+          Text@500..512 " 而合唱部一直练到六点，"
+          InlineTag@512..525
+            Punctuation@512..513 "{"
+            Identifier@513..517 "weak"
+            Operator@517..518 "="
+            Value@518..524
+              Identifier@518..524 "locked"
+            Punctuation@524..525 "}"
+          Text@525..533 "之后马上就锁门了"
+          ClosingTag@533..540
+            Punctuation@533..534 "{"
+            Punctuation@534..535 "/"
+            Identifier@535..539 "weak"
+            Punctuation@539..540 "}"
+          Text@540..541 "。"
+          Newline@541..542 "\n"
+        TextLine@542..574
+          Whitespace@542..546 "    "
+          SpeakerPrefix@546..557
+            Identifier@546..549 "rin"
+            Attribute@549..556
+              Punctuation@549..550 "."
+              Identifier@550..556 "normal"
+            Punctuation@556..557 ":"
+          Text@557..573 " 所以，犯人只可能是合唱部的人！"
+          Newline@573..574 "\n"
+        BlankLine@574..575
+          Newline@574..575 "\n"
+        CommandLine@575..858
+          Whitespace@575..579 "    "
+          Punctuation@579..580 "@"
+          Identifier@580..582 "on"
+          Whitespace@582..583 " "
+          Arguments@583..592
+            Value@583..587
+              Identifier@583..587 "weak"
+            Whitespace@587..588 " "
+            Value@588..592
+              Identifier@588..592 "lent"
+          Newline@592..593 "\n"
+          Block@593..858
+            TextLine@593..620
+              Whitespace@593..601 "        "
+              SpeakerPrefix@601..614
+                Identifier@601..606 "chiyo"
+                Whitespace@606..607 " "
+                Action@607..613
+                  Punctuation@607..608 "~"
+                  Value@608..613
+                    Identifier@608..613 "point"
+                Punctuation@613..614 ":"
+              Text@614..619 " 等一下！"
+              Newline@619..620 "\n"
+            CommandLine@620..672
+              Whitespace@620..628 "        "
+              Punctuation@628..629 "@"
+              Identifier@629..636 "present"
+              Whitespace@636..637 " "
+              Arguments@637..671
+                Value@637..645
+                  Identifier@637..645 "evidence"
+                Whitespace@645..646 " "
+                NamedArgument@646..663
+                  Identifier@646..652 "prompt"
+                  Operator@652..653 "="
+                  Value@653..663
+                    StringValue@653..663
+                      Quote@653..654 "\""
+                      Text@654..662 "用哪个证据反驳？"
+                      Quote@662..663 "\""
+                Whitespace@663..664 " "
+                PrepositionArgument@664..671
+                  Identifier@664..666 "as"
+                  Whitespace@666..667 " "
+                  Value@667..671
+                    Identifier@667..671 "item"
+              Newline@671..672 "\n"
+            CommandLine@672..817
+              Whitespace@672..680 "        "
+              Punctuation@680..681 "@"
+              Identifier@681..683 "if"
+              Whitespace@683..684 " "
+              BinaryExpression@684..697
+                IdentifierExpression@684..688
+                  Identifier@684..688 "item"
+                Whitespace@688..689 " "
+                Operator@689..691 "=="
+                Whitespace@691..692 " "
+                LiteralExpression@692..697
+                  StringValue@692..697
+                    Quote@692..693 "\""
+                    Text@693..696 "值日表"
+                    Quote@696..697 "\""
+              Newline@697..698 "\n"
+              Block@698..817
+                TextLine@698..742
+                  Whitespace@698..710 "            "
+                  SpeakerPrefix@710..716
+                    Identifier@710..715 "chiyo"
+                    Punctuation@715..716 ":"
+                  Text@716..741 " 值日表上写得很清楚——那天合唱部根本没有借钥匙！"
+                  Newline@741..742 "\n"
+                TextLine@742..791
+                  Whitespace@742..754 "            "
+                  SpeakerPrefix@754..783
+                    Identifier@754..757 "rin"
+                    Attribute@757..767
+                      Punctuation@757..758 "."
+                      Identifier@758..767 "surprised"
+                    Whitespace@767..768 " "
+                    Action@768..782
+                      Punctuation@768..769 "~"
+                      CallValue@769..782
+                        Identifier@769..774 "shake"
+                        Punctuation@774..775 "("
+                        Value@775..781
+                          Identifier@775..781 "strong"
+                        Punctuation@781..782 ")"
+                    Punctuation@782..783 ":"
+                  Text@783..790 " 什、什么？！"
+                  Newline@790..791 "\n"
+                CommandLine@791..817
+                  Whitespace@791..803 "            "
+                  Punctuation@803..804 "@"
+                  Identifier@804..811 "resolve"
+                  Whitespace@811..812 " "
+                  Arguments@812..816
+                    Value@812..816
+                      Identifier@812..816 "lent"
+                  Newline@816..817 "\n"
+            CommandLine@817..858
+              Whitespace@817..825 "        "
+              Punctuation@825..826 "@"
+              Identifier@826..830 "else"
+              Arguments@830..830
+              Newline@830..831 "\n"
+              Block@831..858
+                CommandLine@831..858
+                  Whitespace@831..843 "            "
+                  Punctuation@843..844 "@"
+                  Identifier@844..848 "call"
+                  Whitespace@848..849 " "
+                  Arguments@849..857
+                    Value@849..857
+                      Path@849..857 ".penalty"
+                  Newline@857..858 "\n"
+        BlankLine@858..859
+          Newline@858..859 "\n"
+        CommandLine@859..1135
+          Whitespace@859..863 "    "
+          Punctuation@863..864 "@"
+          Identifier@864..866 "on"
+          Whitespace@866..867 " "
+          Arguments@867..878
+            Value@867..871
+              Identifier@867..871 "weak"
+            Whitespace@871..872 " "
+            Value@872..878
+              Identifier@872..878 "locked"
+          Newline@878..879 "\n"
+          Block@879..1135
+            CommandLine@879..1135
+              Whitespace@879..887 "        "
+              Punctuation@887..888 "@"
+              Identifier@888..894 "choice"
+              Whitespace@894..895 " "
+              Arguments@895..909
+                NamedArgument@895..909
+                  Identifier@895..900 "style"
+                  Operator@900..901 "="
+                  Value@901..909
+                    Identifier@901..909 "rebuttal"
+              Newline@909..910 "\n"
+              Block@910..1135
+                ListItem@910..969
+                  Whitespace@910..922 "            "
+                  Punctuation@922..923 "-"
+                  Whitespace@923..924 " "
+                  Text@924..937 "锁门的时间和监控记录相矛盾"
+                  Newline@937..938 "\n"
+                  Block@938..969
+                    CommandLine@938..969
+                      Whitespace@938..954 "                "
+                      Punctuation@954..955 "@"
+                      Identifier@955..959 "call"
+                      Whitespace@959..960 " "
+                      Arguments@960..968
+                        Value@960..968
+                          Path@960..968 ".penalty"
+                      Newline@968..969 "\n"
+                ListItem@969..1118
+                  Whitespace@969..981 "            "
+                  Punctuation@981..982 "-"
+                  Whitespace@982..983 " "
+                  Text@983..994 "六点之后还有人进过教室"
+                  Newline@994..995 "\n"
+                  Block@995..1118
+                    TextLine@995..1048
+                      Whitespace@995..1011 "                "
+                      SpeakerPrefix@1011..1024
+                        Identifier@1011..1016 "chiyo"
+                        Whitespace@1016..1017 " "
+                        Action@1017..1023
+                          Punctuation@1017..1018 "~"
+                          Value@1018..1023
+                            Identifier@1018..1023 "point"
+                        Punctuation@1023..1024 ":"
+                      Text@1024..1047 " 那天六点十五分，有人看见音乐教室的灯还亮着！"
+                      Newline@1047..1048 "\n"
+                    TextLine@1048..1083
+                      Whitespace@1048..1064 "                "
+                      SpeakerPrefix@1064..1078
+                        Identifier@1064..1067 "rin"
+                        Attribute@1067..1077
+                          Punctuation@1067..1068 "."
+                          Identifier@1068..1077 "surprised"
+                        Punctuation@1077..1078 ":"
+                      Text@1078..1082 " ……！"
+                      Newline@1082..1083 "\n"
+                    CommandLine@1083..1118
+                      Whitespace@1083..1099 "                "
+                      Punctuation@1099..1100 "@"
+                      Identifier@1100..1107 "resolve"
+                      Whitespace@1107..1108 " "
+                      Arguments@1108..1117
+                        Value@1108..1117
+                          Identifier@1108..1117 "after_six"
+                      Newline@1117..1118 "\n"
+                ListItem@1118..1135
+                  Whitespace@1118..1130 "            "
+                  Punctuation@1130..1131 "-"
+                  Whitespace@1131..1132 " "
+                  Text@1132..1134 "返回"
+                  Newline@1134..1135 "\n"
+        BlankLine@1135..1136
+          Newline@1135..1136 "\n"
+        CommandLine@1136..1184
+          Whitespace@1136..1140 "    "
+          Punctuation@1140..1141 "@"
+          Identifier@1141..1143 "on"
+          Whitespace@1143..1144 " "
+          Arguments@1144..1151
+            Value@1144..1151
+              Identifier@1144..1151 "timeout"
+          Newline@1151..1152 "\n"
+          Block@1152..1184
+            JumpLine@1152..1184
+              Whitespace@1152..1160 "        "
+              Punctuation@1160..1162 "->"
+              Whitespace@1162..1163 " "
+              Value@1163..1175
+                Identifier@1163..1175 "trial_failed"
+              Whitespace@1175..1176 " "
+              ModifierGroup@1176..1183
+                Punctuation@1176..1177 "["
+                Identifier@1177..1182 "reset"
+                Punctuation@1182..1183 "]"
+              Newline@1183..1184 "\n"
+        BlankLine@1184..1185
+          Newline@1184..1185 "\n"
+        CommandLine@1185..1234
+          Whitespace@1185..1189 "    "
+          Punctuation@1189..1190 "@"
+          Identifier@1190..1192 "on"
+          Whitespace@1192..1193 " "
+          Arguments@1193..1197
+            Value@1193..1197
+              Identifier@1193..1197 "loop"
+          Newline@1197..1198 "\n"
+          Block@1198..1234
+            TextLine@1198..1234
+              Whitespace@1198..1206 "        "
+              SpeakerPrefix@1206..1212
+                Identifier@1206..1211 "judge"
+                Punctuation@1211..1212 ":"
+              Text@1212..1233 " ……发言就这些了。千夜同学，你有异议吗？"
+              Newline@1233..1234 "\n"
+    BlankLine@1234..1235
+      Newline@1234..1235 "\n"
+    CommandLine@1235..1347
+      Punctuation@1235..1236 "@"
+      Identifier@1236..1241 "match"
+      Whitespace@1241..1242 " "
+      IdentifierExpression@1242..1248
+        Identifier@1242..1248 "result"
+      Newline@1248..1249 "\n"
+      Block@1249..1347
+        ListItem@1249..1294
+          Whitespace@1249..1253 "    "
+          Punctuation@1253..1254 "-"
+          Whitespace@1254..1255 " "
+          Text@1255..1261 "\"lent\""
+          Newline@1261..1262 "\n"
+          Block@1262..1294
+            JumpLine@1262..1294
+              Whitespace@1262..1270 "        "
+              Punctuation@1270..1272 "->"
+              Whitespace@1272..1273 " "
+              Value@1273..1293
+                Identifier@1273..1293 "route_key_never_lent"
+              Newline@1293..1294 "\n"
+        ListItem@1294..1347
+          Whitespace@1294..1298 "    "
+          Punctuation@1298..1299 "-"
+          Whitespace@1299..1300 " "
+          Text@1300..1311 "\"after_six\""
+          Newline@1311..1312 "\n"
+          Block@1312..1347
+            JumpLine@1312..1347
+              Whitespace@1312..1320 "        "
+              Punctuation@1320..1322 "->"
+              Whitespace@1322..1323 " "
+              Value@1323..1346
+                Identifier@1323..1346 "route_someone_after_six"
+              Newline@1346..1347 "\n"
+    LocalSection@1347..1510
+      BlankLine@1347..1348
+        Newline@1347..1348 "\n"
+      LabelLine@1348..1359
+        Punctuation@1348..1350 "##"
+        Whitespace@1350..1351 " "
+        Identifier@1351..1358 "penalty"
+        Newline@1358..1359 "\n"
+      CommandLine@1359..1380
+        Punctuation@1359..1360 "@"
+        Identifier@1360..1365 "shake"
+        Whitespace@1365..1366 " "
+        Arguments@1366..1379
+          Value@1366..1372
+            Identifier@1366..1372 "screen"
+          Whitespace@1372..1373 " "
+          Value@1373..1379
+            Identifier@1373..1379 "strong"
+        Newline@1379..1380 "\n"
+      CommandLine@1380..1396
+        Punctuation@1380..1381 "@"
+        Identifier@1381..1386 "flash"
+        Whitespace@1386..1387 " "
+        Arguments@1387..1395
+          Value@1387..1390
+            Identifier@1387..1390 "red"
+          Whitespace@1390..1391 " "
+          Value@1391..1395
+            Duration@1391..1395 "0.2s"
+        Newline@1395..1396 "\n"
+      TextLine@1396..1423
+        SpeakerPrefix@1396..1408
+          Identifier@1396..1401 "judge"
+          Attribute@1401..1407
+            Punctuation@1401..1402 "."
+            Identifier@1402..1407 "angry"
+          Punctuation@1407..1408 ":"
+        Text@1408..1422 " 千夜同学，请不要信口开河。"
+        Newline@1422..1423 "\n"
+      StateLine@1423..1436
+        Punctuation@1423..1424 "$"
+        Whitespace@1424..1425 " "
+        Assignment@1425..1435
+          IdentifierExpression@1425..1430
+            Identifier@1425..1430 "trust"
+          Whitespace@1430..1431 " "
+          Operator@1431..1433 "-="
+          Whitespace@1433..1434 " "
+          LiteralExpression@1434..1435
+            Number@1434..1435 "1"
+        Newline@1435..1436 "\n"
+      CommandLine@1436..1510
+        Punctuation@1436..1437 "@"
+        Identifier@1437..1439 "if"
+        Whitespace@1439..1440 " "
+        BinaryExpression@1440..1450
+          IdentifierExpression@1440..1445
+            Identifier@1440..1445 "trust"
+          Whitespace@1445..1446 " "
+          Operator@1446..1448 "<="
+          Whitespace@1448..1449 " "
+          LiteralExpression@1449..1450
+            Number@1449..1450 "0"
+        Newline@1450..1451 "\n"
+        Block@1451..1510
+          JumpLine@1451..1510
+            Whitespace@1451..1455 "    "
+            Punctuation@1455..1457 "->"
+            Whitespace@1457..1458 " "
+            Value@1458..1470
+              Identifier@1458..1470 "trial_failed"
+            Whitespace@1470..1471 " "
+            ModifierGroup@1471..1478
+              Punctuation@1471..1472 "["
+              Identifier@1472..1477 "reset"
+              Punctuation@1477..1478 "]"
+            Whitespace@1478..1482 "    "
+            Comment@1482..1509 "// 在被调用的段落里跳走，清空调用栈（见报告 Q2）"
+            Newline@1509..1510 "\n"
+  GlobalSection@1510..1617
+    BlankLine@1510..1511
+      Newline@1510..1511 "\n"
+    BlankLine@1511..1512
+      Newline@1511..1512 "\n"
+    LabelLine@1512..1535
+      Punctuation@1512..1513 "#"
+      Whitespace@1513..1514 " "
+      Identifier@1514..1534 "route_key_never_lent"
+      Newline@1534..1535 "\n"
+    CommandLine@1535..1552
+      Punctuation@1535..1536 "@"
+      Identifier@1536..1541 "scene"
+      Whitespace@1541..1542 " "
+      Arguments@1542..1551
+        Value@1542..1551
+          Identifier@1542..1551 "courtroom"
+      Newline@1551..1552 "\n"
+    TextLine@1552..1582
+      SpeakerPrefix@1552..1558
+        Identifier@1552..1557 "chiyo"
+        Punctuation@1557..1558 ":"
+      Text@1558..1581 " 既然钥匙没有借出去，那它一直都在办公室里——"
+      Newline@1581..1582 "\n"
+    TextLine@1582..1612
+      SpeakerPrefix@1582..1594
+        Identifier@1582..1587 "chiyo"
+        Attribute@1587..1593
+          Punctuation@1587..1588 "."
+          Identifier@1588..1593 "think"
+        Punctuation@1593..1594 ":"
+      Text@1594..1611 " 能自由进出办公室的人，只有一个。"
+      Newline@1611..1612 "\n"
+    CommandLine@1612..1617
+      Punctuation@1612..1613 "@"
+      Identifier@1613..1616 "end"
+      Arguments@1616..1616
+      Newline@1616..1617 "\n"
+  GlobalSection@1617..1692
+    BlankLine@1617..1618
+      Newline@1617..1618 "\n"
+    BlankLine@1618..1619
+      Newline@1618..1619 "\n"
+    LabelLine@1619..1645
+      Punctuation@1619..1620 "#"
+      Whitespace@1620..1621 " "
+      Identifier@1621..1644 "route_someone_after_six"
+      Newline@1644..1645 "\n"
+    CommandLine@1645..1662
+      Punctuation@1645..1646 "@"
+      Identifier@1646..1651 "scene"
+      Whitespace@1651..1652 " "
+      Arguments@1652..1661
+        Value@1652..1661
+          Identifier@1652..1661 "courtroom"
+      Newline@1661..1662 "\n"
+    TextLine@1662..1687
+      SpeakerPrefix@1662..1668
+        Identifier@1662..1667 "chiyo"
+        Punctuation@1667..1668 ":"
+      Text@1668..1686 " 六点之后的那个人，才是真正的犯人。"
+      Newline@1686..1687 "\n"
+    CommandLine@1687..1692
+      Punctuation@1687..1688 "@"
+      Identifier@1688..1691 "end"
+      Arguments@1691..1691
+      Newline@1691..1692 "\n"
+  GlobalSection@1692..1768
+    BlankLine@1692..1693
+      Newline@1692..1693 "\n"
+    BlankLine@1693..1694
+      Newline@1693..1694 "\n"
+    LabelLine@1694..1709
+      Punctuation@1694..1695 "#"
+      Whitespace@1695..1696 " "
+      Identifier@1696..1708 "trial_failed"
+      Newline@1708..1709 "\n"
+    CommandLine@1709..1736
+      Punctuation@1709..1710 "@"
+      Identifier@1710..1715 "scene"
+      Whitespace@1715..1716 " "
+      Arguments@1716..1735
+        Value@1716..1721
+          Identifier@1716..1721 "black"
+        Whitespace@1721..1722 " "
+        PrepositionArgument@1722..1735
+          Identifier@1722..1726 "with"
+          Whitespace@1726..1727 " "
+          CallValue@1727..1735
+            Identifier@1727..1731 "fade"
+            Punctuation@1731..1732 "("
+            Value@1732..1734
+              Duration@1732..1734 "1s"
+            Punctuation@1734..1735 ")"
+      Newline@1735..1736 "\n"
+    TextLine@1736..1749
+      SpeakerPrefix@1736..1742
+        Identifier@1736..1741 "judge"
+        Punctuation@1741..1742 ":"
+      Text@1742..1748 " 审判结束。"
+      Newline@1748..1749 "\n"
+    TextLine@1749..1763
+      Text@1749..1762 "……我们投出了错误的一票。"
+      Newline@1762..1763 "\n"
+    CommandLine@1763..1768
+      Punctuation@1763..1764 "@"
+      Identifier@1764..1767 "end"
+      Arguments@1767..1767
+      Newline@1767..1768 "\n"

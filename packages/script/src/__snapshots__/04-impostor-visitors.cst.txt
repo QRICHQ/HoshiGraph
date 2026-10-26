@@ -1,0 +1,274 @@
+SourceFile@0..671
+  CommentLine@0..62
+    Comment@0..61 "// 每位访客的台词：由 inspect 玩法按需调用（greet / ask_* / let_in / refused）"
+    Newline@61..62 "\n"
+  CommentLine@62..119
+    Comment@62..118 "// 数据（证件、是否为伪人、破绽）放在 visitors.yaml，行为放在 plays/inspect.ts"
+    Newline@118..119 "\n"
+  GlobalSection@119..341
+    BlankLine@119..120
+      Newline@119..120 "\n"
+    LabelLine@120..131
+      Punctuation@120..121 "#"
+      Whitespace@121..122 " "
+      Identifier@122..130 "v_tanaka"
+      Newline@130..131 "\n"
+    LocalSection@131..174
+      LabelLine@131..140
+        Punctuation@131..133 "##"
+        Whitespace@133..134 " "
+        Identifier@134..139 "greet"
+        Newline@139..140 "\n"
+      TextLine@140..174
+        SpeakerPrefix@140..153
+          Identifier@140..146 "tanaka"
+          Attribute@146..152
+            Punctuation@146..147 "."
+            Identifier@147..152 "tired"
+          Punctuation@152..153 ":"
+        Text@153..173 " 晚上好。302 的田中，加班回来晚了。"
+        Newline@173..174 "\n"
+    LocalSection@174..212
+      LabelLine@174..184
+        Punctuation@174..176 "##"
+        Whitespace@176..177 " "
+        Identifier@177..183 "ask_id"
+        Newline@183..184 "\n"
+      TextLine@184..212
+        SpeakerPrefix@184..198
+          Identifier@184..190 "tanaka"
+          Attribute@190..197
+            Punctuation@190..191 "."
+            Identifier@191..197 "normal"
+          Punctuation@197..198 ":"
+        Text@198..202 " 证件？"
+        InlineTag@202..209
+          Punctuation@202..203 "{"
+          Identifier@203..204 "w"
+          Operator@204..205 "="
+          Value@205..208
+            Number@205..208 "0.3"
+          Punctuation@208..209 "}"
+        Text@209..211 "给。"
+        Newline@211..212 "\n"
+    LocalSection@212..256
+      LabelLine@212..226
+        Punctuation@212..214 "##"
+        Whitespace@214..215 " "
+        Identifier@215..225 "ask_reason"
+        Newline@225..226 "\n"
+      TextLine@226..256
+        SpeakerPrefix@226..245
+          Identifier@226..232 "tanaka"
+          Attribute@232..238
+            Punctuation@232..233 "."
+            Identifier@233..238 "tired"
+          Whitespace@238..239 " "
+          Action@239..244
+            Punctuation@239..240 "~"
+            Value@240..244
+              Identifier@240..244 "sigh"
+          Punctuation@244..245 ":"
+        Text@245..255 " 项目上线，你懂的。"
+        Newline@255..256 "\n"
+    LocalSection@256..287
+      LabelLine@256..266
+        Punctuation@256..258 "##"
+        Whitespace@258..259 " "
+        Identifier@259..265 "let_in"
+        Newline@265..266 "\n"
+      TextLine@266..287
+        SpeakerPrefix@266..279
+          Identifier@266..272 "tanaka"
+          Attribute@272..278
+            Punctuation@272..273 "."
+            Identifier@273..278 "smile"
+          Punctuation@278..279 ":"
+        Text@279..286 " 谢了，晚安。"
+        Newline@286..287 "\n"
+    LocalSection@287..341
+      LabelLine@287..298
+        Punctuation@287..289 "##"
+        Whitespace@289..290 " "
+        Identifier@290..297 "refused"
+        Newline@297..298 "\n"
+      TextLine@298..331
+        SpeakerPrefix@298..318
+          Identifier@298..304 "tanaka"
+          Attribute@304..310
+            Punctuation@304..305 "."
+            Identifier@305..310 "angry"
+          Whitespace@310..311 " "
+          Action@311..317
+            Punctuation@311..312 "~"
+            Value@312..317
+              Identifier@312..317 "shake"
+          Punctuation@317..318 ":"
+        Text@318..330 " 喂！我可是住在这里的！"
+        Newline@330..331 "\n"
+      TextLine@331..341
+        Text@331..340 "他骂骂咧咧地走了。"
+        Newline@340..341 "\n"
+  GlobalSection@341..671
+    BlankLine@341..342
+      Newline@341..342 "\n"
+    BlankLine@342..343
+      Newline@342..343 "\n"
+    LabelLine@343..359
+      Punctuation@343..344 "#"
+      Whitespace@344..345 " "
+      Identifier@345..358 "v_suzuki_fake"
+      Newline@358..359 "\n"
+    LocalSection@359..417
+      LabelLine@359..368
+        Punctuation@359..361 "##"
+        Whitespace@361..362 " "
+        Identifier@362..367 "greet"
+        Newline@367..368 "\n"
+      TextLine@368..417
+        SpeakerPrefix@368..387
+          Identifier@368..379 "suzuki_fake"
+          Attribute@379..386
+            Punctuation@379..380 "."
+            Identifier@380..386 "normal"
+          Punctuation@386..387 ":"
+        Text@387..392 " 晚上好。"
+        InlineTag@392..399
+          Punctuation@392..393 "{"
+          Identifier@393..394 "w"
+          Operator@394..395 "="
+          Value@395..398
+            Number@395..398 "1.0"
+          Punctuation@398..399 "}"
+        Text@399..406 "302 的……"
+        InlineTag@406..413
+          Punctuation@406..407 "{"
+          Identifier@407..408 "w"
+          Operator@408..409 "="
+          Value@409..412
+            Number@409..412 "0.5"
+          Punctuation@412..413 "}"
+        Text@413..416 "铃木。"
+        Newline@416..417 "\n"
+    LocalSection@417..486
+      LabelLine@417..427
+        Punctuation@417..419 "##"
+        Whitespace@419..420 " "
+        Identifier@420..426 "ask_id"
+        Newline@426..427 "\n"
+      TextLine@427..486
+        SpeakerPrefix@427..454
+          Identifier@427..438 "suzuki_fake"
+          Attribute@438..445
+            Punctuation@438..439 "."
+            Identifier@439..445 "normal"
+          Whitespace@445..446 " "
+          Action@446..453
+            Punctuation@446..447 "~"
+            Value@447..453
+              Identifier@447..453 "twitch"
+          Punctuation@453..454 ":"
+        Text@454..458 " 证件，"
+        InlineTag@458..469
+          Punctuation@458..459 "{"
+          Identifier@459..464 "speed"
+          Operator@464..465 "="
+          Value@465..468
+            Number@465..468 "0.3"
+          Punctuation@468..469 "}"
+        Text@469..472 "证件，"
+        InlineTag@472..481
+          Punctuation@472..473 "{"
+          Identifier@473..478 "speed"
+          Operator@478..479 "="
+          Value@479..480
+            Number@479..480 "1"
+          Punctuation@480..481 "}"
+        Text@481..485 "在这里。"
+        Newline@485..486 "\n"
+    LocalSection@486..547
+      LabelLine@486..500
+        Punctuation@486..488 "##"
+        Whitespace@488..489 " "
+        Identifier@489..499 "ask_reason"
+        Newline@499..500 "\n"
+      TextLine@500..547
+        SpeakerPrefix@500..518
+          Identifier@500..511 "suzuki_fake"
+          Attribute@511..517
+            Punctuation@511..512 "."
+            Identifier@512..517 "smile"
+          Punctuation@517..518 ":"
+        Text@518..526 " 今天的月亮，很"
+        InlineTag@526..534
+          Punctuation@526..527 "{"
+          Identifier@527..533 "glitch"
+          Punctuation@533..534 "}"
+        Text@534..536 "好吃"
+        ClosingTag@536..545
+          Punctuation@536..537 "{"
+          Punctuation@537..538 "/"
+          Identifier@538..544 "glitch"
+          Punctuation@544..545 "}"
+        Text@545..546 "。"
+        Newline@546..547 "\n"
+    LocalSection@547..621
+      LabelLine@547..557
+        Punctuation@547..549 "##"
+        Whitespace@549..550 " "
+        Identifier@550..556 "let_in"
+        Newline@556..557 "\n"
+      TextLine@557..605
+        SpeakerPrefix@557..575
+          Identifier@557..568 "suzuki_fake"
+          Attribute@568..574
+            Punctuation@568..569 "."
+            Identifier@569..574 "smile"
+          Punctuation@574..575 ":"
+        Text@575..580 " 谢谢你。"
+        InlineTag@580..587
+          Punctuation@580..581 "{"
+          Identifier@581..582 "w"
+          Operator@582..583 "="
+          Value@583..586
+            Number@583..586 "0.5"
+          Punctuation@586..587 "}"
+        InlineCommand@587..604
+          Punctuation@587..588 "{"
+          Punctuation@588..589 "@"
+          Identifier@589..594 "flash"
+          Whitespace@594..595 " "
+          Arguments@595..603
+            Value@595..598
+              Identifier@595..598 "red"
+            Whitespace@598..599 " "
+            Value@599..603
+              Duration@599..603 "0.1s"
+          Punctuation@603..604 "}"
+        Newline@604..605 "\n"
+      CommandLine@605..621
+        Punctuation@605..606 "@"
+        Identifier@606..609 "sfx"
+        Whitespace@609..610 " "
+        Arguments@610..620
+          Value@610..620
+            Identifier@610..620 "scream_far"
+        Newline@620..621 "\n"
+    LocalSection@621..671
+      LabelLine@621..632
+        Punctuation@621..623 "##"
+        Whitespace@623..624 " "
+        Identifier@624..631 "refused"
+        Newline@631..632 "\n"
+      TextLine@632..654
+        SpeakerPrefix@632..650
+          Identifier@632..643 "suzuki_fake"
+          Attribute@643..649
+            Punctuation@643..644 "."
+            Identifier@644..649 "blank"
+          Punctuation@649..650 ":"
+        Text@650..653 " ……"
+        Newline@653..654 "\n"
+      TextLine@654..671
+        Text@654..670 "它在门外站了很久，才慢慢地走开。"
+        Newline@670..671 "\n"

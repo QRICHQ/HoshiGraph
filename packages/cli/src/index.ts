@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/** Command-line entry point and version reporting. */
 import { RUNTIME_VERSION } from '@hoshigraph/core'
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 import { cac } from 'cac'

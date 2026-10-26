@@ -1,0 +1,634 @@
+SourceFile@0..1337
+  CommentLine@0..29
+    Comment@0..28 "// 样例 04：深夜门卫 —— 伪人识别 / 文书检查"
+    Newline@28..29 "\n"
+  CommentLine@29..79
+    Comment@29..78 "// 压测：数据表驱动、@for 循环、TypeScript 玩法（@play inspect）、"
+    Newline@78..79 "\n"
+  CommentLine@79..125
+    Comment@79..124 "//      玩法回调剧情标签、动态跳转目标、字符串插值、章节标题卡、NVL 全屏文本、"
+    Newline@124..125 "\n"
+  CommentLine@125..155
+    Comment@125..154 "//      每夜结算、按统计结果分结局、跨文件标签引用"
+    Newline@154..155 "\n"
+  BlankLine@155..156
+    Newline@155..156 "\n"
+  CommandLine@156..232
+    Punctuation@156..157 "@"
+    Identifier@157..162 "state"
+    Arguments@162..162
+    Newline@162..163 "\n"
+    Block@163..232
+      PropertyLine@163..177
+        Whitespace@163..167 "    "
+        Identifier@167..172 "night"
+        Whitespace@172..173 " "
+        Punctuation@173..174 "="
+        Whitespace@174..175 " "
+        LiteralExpression@175..176
+          Number@175..176 "1"
+        Newline@176..177 "\n"
+      PropertyLine@177..202
+        Whitespace@177..181 "    "
+        Identifier@181..197 "let_in_impostors"
+        Whitespace@197..198 " "
+        Punctuation@198..199 "="
+        Whitespace@199..200 " "
+        LiteralExpression@200..201
+          Number@200..201 "0"
+        Newline@201..202 "\n"
+      PropertyLine@202..232
+        Whitespace@202..206 "    "
+        Identifier@206..227 "turned_away_residents"
+        Whitespace@227..228 " "
+        Punctuation@228..229 "="
+        Whitespace@229..230 " "
+        LiteralExpression@230..231
+          Number@230..231 "0"
+        Newline@231..232 "\n"
+  BlankLine@232..233
+    Newline@232..233 "\n"
+  CommandLine@233..269
+    Punctuation@233..234 "@"
+    Identifier@234..238 "data"
+    Whitespace@238..239 " "
+    Arguments@239..268
+      Value@239..247
+        Identifier@239..247 "visitors"
+      Whitespace@247..248 " "
+      PrepositionArgument@248..268
+        Identifier@248..252 "from"
+        Whitespace@252..253 " "
+        Value@253..268
+          StringValue@253..268
+            Quote@253..254 "\""
+            Text@254..267 "visitors.yaml"
+            Quote@267..268 "\""
+    Newline@268..269 "\n"
+  GlobalSection@269..398
+    BlankLine@269..270
+      Newline@269..270 "\n"
+    BlankLine@270..271
+      Newline@270..271 "\n"
+    LabelLine@271..279
+      Punctuation@271..272 "#"
+      Whitespace@272..273 " "
+      Identifier@273..278 "start"
+      Newline@278..279 "\n"
+    CommandLine@279..318
+      Punctuation@279..280 "@"
+      Identifier@280..285 "scene"
+      Whitespace@285..286 " "
+      Arguments@286..317
+        Value@286..303
+          Identifier@286..303 "guard_booth_night"
+        Whitespace@303..304 " "
+        PrepositionArgument@304..317
+          Identifier@304..308 "with"
+          Whitespace@308..309 " "
+          CallValue@309..317
+            Identifier@309..313 "fade"
+            Punctuation@313..314 "("
+            Value@314..316
+              Duration@314..316 "1s"
+            Punctuation@316..317 ")"
+      Newline@317..318 "\n"
+    CommandLine@318..346
+      Punctuation@318..319 "@"
+      Identifier@319..324 "music"
+      Whitespace@324..325 " "
+      Arguments@325..345
+        Value@325..340
+          Path@325..340 "bgm/night_shift"
+        Whitespace@340..341 " "
+        Value@341..345
+          Identifier@341..345 "loop"
+      Newline@345..346 "\n"
+    TextLine@346..359
+      Text@346..358 "我是这栋公寓的夜班门卫。"
+      Newline@358..359 "\n"
+    TextLine@359..384
+      SpeakerPrefix@359..366
+        Identifier@359..365 "规则只有一条"
+        Punctuation@365..366 "："
+      InlineTag@366..369
+        Punctuation@366..367 "{"
+        Identifier@367..368 "b"
+        Punctuation@368..369 "}"
+      Text@369..378 "不要给\"它们\"开门"
+      ClosingTag@378..382
+        Punctuation@378..379 "{"
+        Punctuation@379..380 "/"
+        Identifier@380..381 "b"
+        Punctuation@381..382 "}"
+      Text@382..383 "。"
+      Newline@383..384 "\n"
+    JumpLine@384..398
+      Punctuation@384..386 "->"
+      Whitespace@386..387 " "
+      Value@387..397
+        Identifier@387..397 "night_loop"
+      Newline@397..398 "\n"
+  GlobalSection@398..882
+    BlankLine@398..399
+      Newline@398..399 "\n"
+    BlankLine@399..400
+      Newline@399..400 "\n"
+    LabelLine@400..413
+      Punctuation@400..401 "#"
+      Whitespace@401..402 " "
+      Identifier@402..412 "night_loop"
+      Newline@412..413 "\n"
+    CommandLine@413..435
+      Punctuation@413..414 "@"
+      Identifier@414..419 "title"
+      Whitespace@419..420 " "
+      Arguments@420..434
+        Value@420..434
+          StringValue@420..434
+            Quote@420..421 "\""
+            Text@421..423 "第 "
+            Interpolation@423..431
+              Punctuation@423..424 "{"
+              Punctuation@424..425 "$"
+              IdentifierExpression@425..430
+                Identifier@425..430 "night"
+              Punctuation@430..431 "}"
+            Text@431..433 " 夜"
+            Quote@433..434 "\""
+      Newline@434..435 "\n"
+    CommandLine@435..476
+      Punctuation@435..436 "@"
+      Identifier@436..441 "scene"
+      Whitespace@441..442 " "
+      Arguments@442..475
+        Value@442..459
+          Identifier@442..459 "guard_booth_night"
+        Whitespace@459..460 " "
+        PrepositionArgument@460..475
+          Identifier@460..464 "with"
+          Whitespace@464..465 " "
+          CallValue@465..475
+            Identifier@465..469 "fade"
+            Punctuation@469..470 "("
+            Value@470..474
+              Duration@470..474 "0.5s"
+            Punctuation@474..475 ")"
+      Newline@475..476 "\n"
+    BlankLine@476..477
+      Newline@476..477 "\n"
+    CommandLine@477..807
+      Punctuation@477..478 "@"
+      Identifier@478..481 "for"
+      Whitespace@481..482 " "
+      ForClause@482..509
+        Identifier@482..483 "v"
+        Whitespace@483..484 " "
+        Identifier@484..486 "in"
+        Whitespace@486..487 " "
+        IndexExpression@487..509
+          MemberExpression@487..502
+            IdentifierExpression@487..495
+              Identifier@487..495 "visitors"
+            Punctuation@495..496 "."
+            Identifier@496..502 "nights"
+          Punctuation@502..503 "["
+          IdentifierExpression@503..508
+            Identifier@503..508 "night"
+          Punctuation@508..509 "]"
+      Newline@509..510 "\n"
+      Block@510..807
+        CommandLine@510..528
+          Whitespace@510..514 "    "
+          Punctuation@514..515 "@"
+          Identifier@515..518 "sfx"
+          Whitespace@518..519 " "
+          Arguments@519..527
+            Value@519..527
+              Identifier@519..527 "doorbell"
+          Newline@527..528 "\n"
+        CommandLine@528..570
+          Whitespace@528..532 "    "
+          Punctuation@532..533 "@"
+          Identifier@533..537 "play"
+          Whitespace@537..538 " "
+          Arguments@538..569
+            Value@538..545
+              Identifier@538..545 "inspect"
+            Whitespace@545..546 " "
+            NamedArgument@546..558
+              Identifier@546..553 "visitor"
+              Operator@553..554 "="
+              ExpressionValue@554..558
+                Punctuation@554..556 "$("
+                IdentifierExpression@556..557
+                  Identifier@556..557 "v"
+                Punctuation@557..558 ")"
+            Whitespace@558..559 " "
+            PrepositionArgument@559..569
+              Identifier@559..561 "as"
+              Whitespace@561..562 " "
+              Value@562..569
+                Identifier@562..569 "verdict"
+          Newline@569..570 "\n"
+        CommandLine@570..693
+          Whitespace@570..574 "    "
+          Punctuation@574..575 "@"
+          Identifier@575..577 "if"
+          Whitespace@577..578 " "
+          BinaryExpression@578..595
+            IdentifierExpression@578..585
+              Identifier@578..585 "verdict"
+            Whitespace@585..586 " "
+            Operator@586..588 "=="
+            Whitespace@588..589 " "
+            LiteralExpression@589..595
+              StringValue@589..595
+                Quote@589..590 "\""
+                Text@590..594 "open"
+                Quote@594..595 "\""
+          Newline@595..596 "\n"
+          Block@596..693
+            CommandLine@596..655
+              Whitespace@596..604 "        "
+              Punctuation@604..605 "@"
+              Identifier@605..607 "if"
+              Whitespace@607..608 " "
+              MemberExpression@608..618
+                IdentifierExpression@608..609
+                  Identifier@608..609 "v"
+                Punctuation@609..610 "."
+                Identifier@610..618 "impostor"
+              Newline@618..619 "\n"
+              Block@619..655
+                StateLine@619..655
+                  Whitespace@619..631 "            "
+                  Punctuation@631..632 "$"
+                  Whitespace@632..633 " "
+                  Assignment@633..654
+                    IdentifierExpression@633..649
+                      Identifier@633..649 "let_in_impostors"
+                    Whitespace@649..650 " "
+                    Operator@650..652 "+="
+                    Whitespace@652..653 " "
+                    LiteralExpression@653..654
+                      Number@653..654 "1"
+                  Newline@654..655 "\n"
+            CommandLine@655..693
+              Whitespace@655..663 "        "
+              Punctuation@663..664 "@"
+              Identifier@664..668 "call"
+              Whitespace@668..669 " "
+              Arguments@669..692
+                ExpressionValue@669..692
+                  Punctuation@669..671 "$("
+                  BinaryExpression@671..691
+                    MemberExpression@671..679
+                      IdentifierExpression@671..672
+                        Identifier@671..672 "v"
+                      Punctuation@672..673 "."
+                      Identifier@673..679 "script"
+                    Whitespace@679..680 " "
+                    Operator@680..681 "+"
+                    Whitespace@681..682 " "
+                    LiteralExpression@682..691
+                      StringValue@682..691
+                        Quote@682..683 "\""
+                        Text@683..690 ".let_in"
+                        Quote@690..691 "\""
+                  Punctuation@691..692 ")"
+              Newline@692..693 "\n"
+        CommandLine@693..807
+          Whitespace@693..697 "    "
+          Punctuation@697..698 "@"
+          Identifier@698..702 "else"
+          Arguments@702..702
+          Newline@702..703 "\n"
+          Block@703..807
+            CommandLine@703..768
+              Whitespace@703..711 "        "
+              Punctuation@711..712 "@"
+              Identifier@712..714 "if"
+              Whitespace@714..715 " "
+              UnaryExpression@715..726
+                Operator@715..716 "!"
+                MemberExpression@716..726
+                  IdentifierExpression@716..717
+                    Identifier@716..717 "v"
+                  Punctuation@717..718 "."
+                  Identifier@718..726 "impostor"
+              Newline@726..727 "\n"
+              Block@727..768
+                StateLine@727..768
+                  Whitespace@727..739 "            "
+                  Punctuation@739..740 "$"
+                  Whitespace@740..741 " "
+                  Assignment@741..767
+                    IdentifierExpression@741..762
+                      Identifier@741..762 "turned_away_residents"
+                    Whitespace@762..763 " "
+                    Operator@763..765 "+="
+                    Whitespace@765..766 " "
+                    LiteralExpression@766..767
+                      Number@766..767 "1"
+                  Newline@767..768 "\n"
+            CommandLine@768..807
+              Whitespace@768..776 "        "
+              Punctuation@776..777 "@"
+              Identifier@777..781 "call"
+              Whitespace@781..782 " "
+              Arguments@782..806
+                ExpressionValue@782..806
+                  Punctuation@782..784 "$("
+                  BinaryExpression@784..805
+                    MemberExpression@784..792
+                      IdentifierExpression@784..785
+                        Identifier@784..785 "v"
+                      Punctuation@785..786 "."
+                      Identifier@786..792 "script"
+                    Whitespace@792..793 " "
+                    Operator@793..794 "+"
+                    Whitespace@794..795 " "
+                    LiteralExpression@795..805
+                      StringValue@795..805
+                        Quote@795..796 "\""
+                        Text@796..804 ".refused"
+                        Quote@804..805 "\""
+                  Punctuation@805..806 ")"
+              Newline@806..807 "\n"
+    BlankLine@807..808
+      Newline@807..808 "\n"
+    CommandLine@808..827
+      Punctuation@808..809 "@"
+      Identifier@809..813 "call"
+      Whitespace@813..814 " "
+      Arguments@814..826
+        Value@814..826
+          Identifier@814..826 "night_report"
+      Newline@826..827 "\n"
+    StateLine@827..840
+      Punctuation@827..828 "$"
+      Whitespace@828..829 " "
+      Assignment@829..839
+        IdentifierExpression@829..834
+          Identifier@829..834 "night"
+        Whitespace@834..835 " "
+        Operator@835..837 "+="
+        Whitespace@837..838 " "
+        LiteralExpression@838..839
+          Number@838..839 "1"
+      Newline@839..840 "\n"
+    CommandLine@840..868
+      Punctuation@840..841 "@"
+      Identifier@841..843 "if"
+      Whitespace@843..844 " "
+      BinaryExpression@844..853
+        IdentifierExpression@844..849
+          Identifier@844..849 "night"
+        Whitespace@849..850 " "
+        Operator@850..851 ">"
+        Whitespace@851..852 " "
+        LiteralExpression@852..853
+          Number@852..853 "3"
+      Newline@853..854 "\n"
+      Block@854..868
+        JumpLine@854..868
+          Whitespace@854..858 "    "
+          Punctuation@858..860 "->"
+          Whitespace@860..861 " "
+          Value@861..867
+            Identifier@861..867 "ending"
+          Newline@867..868 "\n"
+    JumpLine@868..882
+      Punctuation@868..870 "->"
+      Whitespace@870..871 " "
+      Value@871..881
+        Identifier@871..881 "night_loop"
+      Newline@881..882 "\n"
+  GlobalSection@882..995
+    BlankLine@882..883
+      Newline@882..883 "\n"
+    BlankLine@883..884
+      Newline@883..884 "\n"
+    LabelLine@884..899
+      Punctuation@884..885 "#"
+      Whitespace@885..886 " "
+      Identifier@886..898 "night_report"
+      Newline@898..899 "\n"
+    CommandLine@899..995
+      Punctuation@899..900 "@"
+      Identifier@900..903 "nvl"
+      Arguments@903..903
+      Newline@903..904 "\n"
+      Block@904..995
+        TextLine@904..924
+          Whitespace@904..908 "    "
+          Text@908..910 "第 "
+          Interpolation@910..918
+            Punctuation@910..911 "{"
+            Punctuation@911..912 "$"
+            IdentifierExpression@912..917
+              Identifier@912..917 "night"
+            Punctuation@917..918 "}"
+          Text@918..923 " 夜结束。"
+          Newline@923..924 "\n"
+        TextLine@924..957
+          Whitespace@924..928 "    "
+          Text@928..937 "放进来的\"它们\"："
+          Interpolation@937..956
+            Punctuation@937..938 "{"
+            Punctuation@938..939 "$"
+            IdentifierExpression@939..955
+              Identifier@939..955 "let_in_impostors"
+            Punctuation@955..956 "}"
+          Newline@956..957 "\n"
+        TextLine@957..995
+          Whitespace@957..961 "    "
+          SpeakerPrefix@961..970
+            Identifier@961..969 "被拒之门外的住户"
+            Punctuation@969..970 "："
+          Interpolation@970..994
+            Punctuation@970..971 "{"
+            Punctuation@971..972 "$"
+            IdentifierExpression@972..993
+              Identifier@972..993 "turned_away_residents"
+            Punctuation@993..994 "}"
+          Newline@994..995 "\n"
+  GlobalSection@995..1337
+    BlankLine@995..996
+      Newline@995..996 "\n"
+    BlankLine@996..997
+      Newline@996..997 "\n"
+    LabelLine@997..1006
+      Punctuation@997..998 "#"
+      Whitespace@998..999 " "
+      Identifier@999..1005 "ending"
+      Newline@1005..1006 "\n"
+    CommandLine@1006..1128
+      Punctuation@1006..1007 "@"
+      Identifier@1007..1009 "if"
+      Whitespace@1009..1010 " "
+      BinaryExpression@1010..1062
+        BinaryExpression@1010..1031
+          IdentifierExpression@1010..1026
+            Identifier@1010..1026 "let_in_impostors"
+          Whitespace@1026..1027 " "
+          Operator@1027..1029 "=="
+          Whitespace@1029..1030 " "
+          LiteralExpression@1030..1031
+            Number@1030..1031 "0"
+        Whitespace@1031..1032 " "
+        Operator@1032..1035 "and"
+        Whitespace@1035..1036 " "
+        BinaryExpression@1036..1062
+          IdentifierExpression@1036..1057
+            Identifier@1036..1057 "turned_away_residents"
+          Whitespace@1057..1058 " "
+          Operator@1058..1060 "=="
+          Whitespace@1060..1061 " "
+          LiteralExpression@1061..1062
+            Number@1061..1062 "0"
+      Newline@1062..1063 "\n"
+      Block@1063..1128
+        CommandLine@1063..1093
+          Whitespace@1063..1067 "    "
+          Punctuation@1067..1068 "@"
+          Identifier@1068..1073 "scene"
+          Whitespace@1073..1074 " "
+          Arguments@1074..1092
+            Value@1074..1078
+              Identifier@1074..1078 "dawn"
+            Whitespace@1078..1079 " "
+            PrepositionArgument@1079..1092
+              Identifier@1079..1083 "with"
+              Whitespace@1083..1084 " "
+              CallValue@1084..1092
+                Identifier@1084..1088 "fade"
+                Punctuation@1088..1089 "("
+                Value@1089..1091
+                  Duration@1089..1091 "2s"
+                Punctuation@1091..1092 ")"
+          Newline@1092..1093 "\n"
+        TextLine@1093..1111
+          Whitespace@1093..1097 "    "
+          Text@1097..1110 "天亮了。所有人都平安无事。"
+          Newline@1110..1111 "\n"
+        CommandLine@1111..1128
+          Whitespace@1111..1115 "    "
+          Punctuation@1115..1116 "@"
+          Identifier@1116..1119 "end"
+          Whitespace@1119..1120 " "
+          Arguments@1120..1127
+            Value@1120..1127
+              Identifier@1120..1127 "perfect"
+          Newline@1127..1128 "\n"
+    CommandLine@1128..1237
+      Punctuation@1128..1129 "@"
+      Identifier@1129..1133 "elif"
+      Whitespace@1133..1134 " "
+      BinaryExpression@1134..1155
+        IdentifierExpression@1134..1150
+          Identifier@1134..1150 "let_in_impostors"
+        Whitespace@1150..1151 " "
+        Operator@1151..1153 "=="
+        Whitespace@1153..1154 " "
+        LiteralExpression@1154..1155
+          Number@1154..1155 "0"
+      Newline@1155..1156 "\n"
+      Block@1156..1237
+        CommandLine@1156..1186
+          Whitespace@1156..1160 "    "
+          Punctuation@1160..1161 "@"
+          Identifier@1161..1166 "scene"
+          Whitespace@1166..1167 " "
+          Arguments@1167..1185
+            Value@1167..1171
+              Identifier@1167..1171 "dawn"
+            Whitespace@1171..1172 " "
+            PrepositionArgument@1172..1185
+              Identifier@1172..1176 "with"
+              Whitespace@1176..1177 " "
+              CallValue@1177..1185
+                Identifier@1177..1181 "fade"
+                Punctuation@1181..1182 "("
+                Value@1182..1184
+                  Duration@1182..1184 "2s"
+                Punctuation@1184..1185 ")"
+          Newline@1185..1186 "\n"
+        TextLine@1186..1223
+          Whitespace@1186..1190 "    "
+          Text@1190..1202 "公寓里没有混进\"它们\"。"
+          InlineTag@1202..1209
+            Punctuation@1202..1203 "{"
+            Identifier@1203..1204 "w"
+            Operator@1204..1205 "="
+            Value@1205..1208
+              Number@1205..1208 "0.5"
+            Punctuation@1208..1209 "}"
+          Text@1209..1222 "但有些住户，再也没有回来。"
+          Newline@1222..1223 "\n"
+        CommandLine@1223..1237
+          Whitespace@1223..1227 "    "
+          Punctuation@1227..1228 "@"
+          Identifier@1228..1231 "end"
+          Whitespace@1231..1232 " "
+          Arguments@1232..1236
+            Value@1232..1236
+              Identifier@1232..1236 "cold"
+          Newline@1236..1237 "\n"
+    CommandLine@1237..1337
+      Punctuation@1237..1238 "@"
+      Identifier@1238..1242 "else"
+      Arguments@1242..1242
+      Newline@1242..1243 "\n"
+      Block@1243..1337
+        CommandLine@1243..1272
+          Whitespace@1243..1247 "    "
+          Punctuation@1247..1248 "@"
+          Identifier@1248..1253 "scene"
+          Whitespace@1253..1254 " "
+          Arguments@1254..1271
+            Value@1254..1271
+              Identifier@1254..1271 "guard_booth_night"
+          Newline@1271..1272 "\n"
+        CommandLine@1272..1294
+          Whitespace@1272..1276 "    "
+          Punctuation@1276..1277 "@"
+          Identifier@1277..1280 "sfx"
+          Whitespace@1280..1281 " "
+          Arguments@1281..1293
+            Value@1281..1293
+              Identifier@1281..1293 "knock_inside"
+          Newline@1293..1294 "\n"
+        TextLine@1294..1324
+          Whitespace@1294..1298 "    "
+          Text@1298..1303 "敲门声……"
+          InlineTag@1303..1308
+            Punctuation@1303..1304 "{"
+            Identifier@1304..1305 "w"
+            Operator@1305..1306 "="
+            Value@1306..1307
+              Number@1306..1307 "1"
+            Punctuation@1307..1308 "}"
+          Text@1308..1310 "是从"
+          InlineTag@1310..1313
+            Punctuation@1310..1311 "{"
+            Identifier@1311..1312 "b"
+            Punctuation@1312..1313 "}"
+          Text@1313..1315 "里面"
+          ClosingTag@1315..1319
+            Punctuation@1315..1316 "{"
+            Punctuation@1316..1317 "/"
+            Identifier@1317..1318 "b"
+            Punctuation@1318..1319 "}"
+          Text@1319..1323 "传来的。"
+          Newline@1323..1324 "\n"
+        CommandLine@1324..1337
+          Whitespace@1324..1328 "    "
+          Punctuation@1328..1329 "@"
+          Identifier@1329..1332 "end"
+          Whitespace@1332..1333 " "
+          Arguments@1333..1336
+            Value@1333..1336
+              Identifier@1333..1336 "bad"
+          Newline@1336..1337 "\n"

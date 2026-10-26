@@ -1,3 +1,4 @@
+/** Regression tests for workspace package contracts. */
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 import { describe, expect, it } from 'vitest'
 import { SUPPORTED_LANGUAGE_VERSION } from './index'

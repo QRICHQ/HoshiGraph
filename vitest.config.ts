@@ -1,8 +1,9 @@
+/** Workspace source resolution and recursive test discovery. */
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   resolve: {
-    // 工作区内的包直接从源码解析，测试前不需要先构建
+    // Resolve workspace packages from source so tests do not require a prior build.
     conditions: ['@hoshigraph/source'],
   },
   test: {

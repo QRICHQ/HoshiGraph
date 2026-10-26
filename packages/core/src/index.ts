@@ -1,7 +1,8 @@
+/** Runtime version and supported script language contract. */
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 
-/** 运行时版本 */
+/** Runtime version. */
 export const RUNTIME_VERSION = '0.0.0'
 
-/** 当前运行时支持的剧本语言版本 */
+/** Script language version supported by this runtime. */
 export const SUPPORTED_LANGUAGE_VERSION: string = LANGUAGE_VERSION

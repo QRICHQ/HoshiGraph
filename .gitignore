@@ -6,5 +6,5 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 
-# 游戏项目中的 AI 任务队列（见 docs/06-ai-services.md）
+# AI task queues in game projects (see docs/06-ai-services.md).
 .hoshi/jobs/
