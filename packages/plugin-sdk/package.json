@@ -1,0 +1,25 @@
+{
+  "name": "@hoshigraph/plugin-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "插件作者使用的类型与工具（见 docs/04-plugin-api.md）",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/core": "workspace:*"
+  }
+}

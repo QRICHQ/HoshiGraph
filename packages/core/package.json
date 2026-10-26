@@ -1,0 +1,25 @@
+{
+  "name": "@hoshigraph/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "运行时内核：剧情 VM、状态、存档与回滚、事件、时钟",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/script": "workspace:*"
+  }
+}

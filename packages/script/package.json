@@ -1,0 +1,22 @@
+{
+  "name": "@hoshigraph/script",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": ".hoshi 剧本语言：解析、编译、格式化",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@hoshigraph/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "命令行工具 hoshi",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/core": "workspace:*",
+    "@hoshigraph/script": "workspace:*",
+    "cac": "^7.1.0"
+  },
+  "bin": {
+    "hoshi": "./dist/index.mjs"
+  }
+}
