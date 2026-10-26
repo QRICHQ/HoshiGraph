@@ -52,7 +52,7 @@ export function textContent(reader: Reader, quote = ''): GreenElement[] {
         } else if (inner.at('@')) {
           kind = 'InlineCommand'
           content.push(inner.take('Punctuation', 1))
-          const name = inner.name()
+          const name = inner.commandName()
           if (name) content.push(name)
           else inner.error(DiagnosticMessages[DiagnosticCode.ExpectedSyntax].inlineCommandName)
           if (!inner.done && !INLINE_SPACES.test(inner.rest))

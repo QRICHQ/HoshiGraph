@@ -90,7 +90,7 @@ export function argumentsList(reader: Reader): GreenNode {
     ) {
       children.push(
         reader.complete('PrepositionArgument', [
-          reader.take('Identifier', name.length),
+          reader.take('Keyword', name.length),
           ...reader.spaces(),
           value(reader),
         ]),

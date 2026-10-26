@@ -48,6 +48,7 @@ export type SyntaxKind =
   | 'IndexExpression'
   | 'CallExpression'
   | 'Assignment'
+  | 'CallStatement'
   | 'ForClause'
   | 'InlineTag'
   | 'ClosingTag'

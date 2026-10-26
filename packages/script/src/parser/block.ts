@@ -104,36 +104,43 @@ export function parseBlocks(text: string, diagnostics: DiagnosticSink): GreenNod
   const base: Frame = { column: 0, block: root, context: {} }
   const frames: Frame[] = [base]
   let width = 0
-  // Resolve blank-line ownership once to avoid quadratic lookahead across blank runs.
+  // Resolve trivia lookahead once, including runs of comments and blanks.
   const blankTargets: number[] = []
+  const codeTargets: number[] = []
   let followingIndex = lines.length
+  let followingCode = lines.length
   for (let i = lines.length - 1; i >= 0; i--) {
     if (lines[i]?.body) followingIndex = i
+    if (lines[i]?.body && !lines[i]?.body.startsWith('//')) followingCode = i
     blankTargets[i] = followingIndex
+    codeTargets[i] = followingCode
   }
   let positionedTarget = -1
   let inconsistentTarget = -1
+  let triviaDepth = Number.POSITIVE_INFINITY
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     if (!line) continue
     checkIndent(line, diagnostics)
     const blank = !line.body
     const targetIndex = blank ? (blankTargets[i] ?? lines.length) : i
-    const target = lines[targetIndex]
+    const next = lines[targetIndex]
+    const comment = next?.body.startsWith('//') ?? false
+    const codeIndex = comment ? (codeTargets[targetIndex] ?? lines.length) : targetIndex
+    const target = lines[codeIndex]
     const column = target?.column ?? 0
     let frame = frames.at(-1) ?? base
-    // Position blanks for their next nonblank line without repeating that stack transition.
-    if (positionedTarget !== targetIndex) {
-      positionedTarget = targetIndex
+    // Only code determines stack transitions; comments may anticipate a new block.
+    if (target && positionedTarget !== codeIndex && (!comment || column > frame.column)) {
+      positionedTarget = codeIndex
       const dedenting = column < frame.column
       while (frames.length > 1 && column < frame.column) {
         frames.pop()
         frame = frames.at(-1) ?? base
       }
-      const comment = target?.body.startsWith('//') && !frame.context.speaker
       if (dedenting && column !== frame.column) {
-        if (target && !comment) {
-          inconsistentTarget = targetIndex
+        if (target) {
+          inconsistentTarget = codeIndex
           diagnostics.report(
             DiagnosticCode.InconsistentIndent,
             DiagnosticMessages[DiagnosticCode.InconsistentIndent].dedent,
@@ -141,7 +148,7 @@ export function parseBlocks(text: string, diagnostics: DiagnosticSink): GreenNod
             target.start + target.indent.length,
           )
         }
-      } else if (column > frame.column && (!comment || frame.last?.parsed.canBlock)) {
+      } else if (column > frame.column) {
         const previous = frame.last
         const allowed = previous?.parsed.canBlock ?? false
         const block: Builder = {
@@ -171,7 +178,20 @@ export function parseBlocks(text: string, diagnostics: DiagnosticSink): GreenNod
         frames.push(frame)
       }
     }
-    const comment = line.body.startsWith('//') && !frame.context.speaker
+    if (comment) {
+      // A trivia run may move outward, but cannot re-enter an earlier subtree.
+      const limit = Math.max(next?.column ?? 0, column)
+      let low = 0
+      let high = Math.min(frames.length, triviaDepth + 1)
+      while (low + 1 < high) {
+        const middle = (low + high) >>> 1
+        if ((frames[middle]?.column ?? 0) <= limit) low = middle
+        else high = middle
+      }
+      triviaDepth = low
+      frame = frames[low] ?? base
+    } else if (!target) frame = base
+    if (!blank && !comment) triviaDepth = Number.POSITIVE_INFINITY
     if (!blank && !comment && line.column > 0) {
       if (!width) width = line.column
       else if (line.column % width !== 0 && inconsistentTarget !== i)
@@ -251,7 +271,7 @@ export function parseBlocks(text: string, diagnostics: DiagnosticSink): GreenNod
       base.last = undefined
     }
     frame.block.children.push(builder)
-    if (!blank) frame.last = { builder, parsed }
+    if (!blank && !comment) frame.last = { builder, parsed }
   }
   return freezeTree(root)
 }

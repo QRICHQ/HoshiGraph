@@ -288,7 +288,7 @@ SourceFile@0..2331
                   Whitespace@780..792 "            "
                   Punctuation@792..793 "$"
                   Whitespace@793..794 " "
-                  Assignment@794..804
+                  CallStatement@794..804
                     CallExpression@794..804
                       IdentifierExpression@794..798
                         Identifier@794..798 "take"
@@ -451,7 +451,7 @@ SourceFile@0..2331
                               Quote@1162..1163 "\""
                         Whitespace@1163..1164 " "
                         PrepositionArgument@1164..1169
-                          Identifier@1164..1166 "as"
+                          Keyword@1164..1166 "as"
                           Whitespace@1166..1167 " "
                           Value@1167..1169
                             Identifier@1167..1169 "ok"
@@ -506,7 +506,7 @@ SourceFile@0..2331
                           Whitespace@1314..1334 "                    "
                           Punctuation@1334..1335 "$"
                           Whitespace@1335..1336 " "
-                          Assignment@1336..1347
+                          CallStatement@1336..1347
                             CallExpression@1336..1347
                               IdentifierExpression@1336..1340
                                 Identifier@1336..1340 "give"
@@ -670,7 +670,7 @@ SourceFile@0..2331
                   Whitespace@1676..1688 "            "
                   Punctuation@1688..1689 "$"
                   Whitespace@1689..1690 " "
-                  Assignment@1690..1701
+                  CallStatement@1690..1701
                     CallExpression@1690..1701
                       IdentifierExpression@1690..1694
                         Identifier@1690..1694 "take"
@@ -865,7 +865,7 @@ SourceFile@0..2331
                   Whitespace@2019..2031 "            "
                   Punctuation@2031..2032 "$"
                   Whitespace@2032..2033 " "
-                  Assignment@2033..2043
+                  CallStatement@2033..2043
                     CallExpression@2033..2043
                       IdentifierExpression@2033..2037
                         Identifier@2033..2037 "give"
@@ -958,7 +958,7 @@ SourceFile@0..2331
           Identifier@2211..2224 "corridor_dawn"
         Whitespace@2224..2225 " "
         PrepositionArgument@2225..2238
-          Identifier@2225..2229 "with"
+          Keyword@2225..2229 "with"
           Whitespace@2229..2230 " "
           CallValue@2230..2238
             Identifier@2230..2234 "fade"
@@ -997,7 +997,7 @@ SourceFile@0..2331
           Identifier@2283..2288 "black"
         Whitespace@2288..2289 " "
         PrepositionArgument@2289..2302
-          Identifier@2289..2293 "with"
+          Keyword@2289..2293 "with"
           Whitespace@2293..2294 " "
           CallValue@2294..2302
             Identifier@2294..2298 "fade"

@@ -91,3 +91,33 @@ it('R3：表达式字面量使用 Keyword，词形运算符仍使用 Operator', 
     'null',
   ])
 })
+
+it.each(['$', '@set'])('调用语句与赋值节点区分并保持紧区间：%s', (prefix) => {
+  const root = cleanReviewed(`${prefix} give("灯泡")  // tail\n${prefix} obj.items[0] += 1`)
+  const call = nodes(root, 'CallStatement')[0]
+  expect(call?.children().map((child) => child.kind)).toEqual(['CallExpression'])
+  expect(call && print(call)).toBe('give("灯泡")')
+  expect(nodes(root, 'Assignment')).toHaveLength(1)
+  expect(call?.parent?.children().map((child) => child.kind)).toEqual([
+    'Punctuation',
+    ...(prefix === '@set' ? ['Identifier'] : []),
+    'Whitespace',
+    'CallStatement',
+    'Whitespace',
+    'Comment',
+    'Newline',
+  ])
+})
+
+it.each(['$ value + 1', '@set value', '$', '@set'])(
+  '无赋值运算符的非法语句仍使用调用语句节点：%s',
+  (text) => {
+    const result = parse(text)
+    expect(print(result)).toBe(text)
+    expect(nodes(result.root, 'CallStatement')).toHaveLength(1)
+    expect(nodes(result.root, 'Assignment')).toHaveLength(0)
+    expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      DiagnosticCode.ExpectedSyntax,
+    ])
+  },
+)

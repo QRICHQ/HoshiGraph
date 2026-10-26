@@ -3,6 +3,10 @@ export const IDENTIFIER_START: string = '[\\p{L}_]'
 export const IDENTIFIER_PART: string = '[\\p{L}\\p{N}_]'
 export const IDENTIFIER_SOURCE: string = `${IDENTIFIER_START}${IDENTIFIER_PART}*`
 export const IDENTIFIER: RegExp = new RegExp(`^${IDENTIFIER_SOURCE}`, 'u')
+export const COMMAND_NAME: RegExp = new RegExp(
+  `^${IDENTIFIER_SOURCE}(?:\\.${IDENTIFIER_SOURCE})?`,
+  'u',
+)
 export const INLINE_SPACE_SOURCE: string = '[ \\t\\u3000]'
 export const INLINE_SPACES: RegExp = new RegExp(`^${INLINE_SPACE_SOURCE}+`)
 export const INDENT: RegExp = new RegExp(`^${INLINE_SPACE_SOURCE}*`)

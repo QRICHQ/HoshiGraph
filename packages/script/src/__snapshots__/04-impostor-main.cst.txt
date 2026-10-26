@@ -57,7 +57,7 @@ SourceFile@0..1337
         Identifier@239..247 "visitors"
       Whitespace@247..248 " "
       PrepositionArgument@248..268
-        Identifier@248..252 "from"
+        Keyword@248..252 "from"
         Whitespace@252..253 " "
         Value@253..268
           StringValue@253..268
@@ -84,7 +84,7 @@ SourceFile@0..1337
           Identifier@286..303 "guard_booth_night"
         Whitespace@303..304 " "
         PrepositionArgument@304..317
-          Identifier@304..308 "with"
+          Keyword@304..308 "with"
           Whitespace@308..309 " "
           CallValue@309..317
             Identifier@309..313 "fade"
@@ -166,7 +166,7 @@ SourceFile@0..1337
           Identifier@442..459 "guard_booth_night"
         Whitespace@459..460 " "
         PrepositionArgument@460..475
-          Identifier@460..464 "with"
+          Keyword@460..464 "with"
           Whitespace@464..465 " "
           CallValue@465..475
             Identifier@465..469 "fade"
@@ -184,7 +184,7 @@ SourceFile@0..1337
       ForClause@482..509
         Identifier@482..483 "v"
         Whitespace@483..484 " "
-        Identifier@484..486 "in"
+        Keyword@484..486 "in"
         Whitespace@486..487 " "
         IndexExpression@487..509
           MemberExpression@487..502
@@ -226,7 +226,7 @@ SourceFile@0..1337
                 Punctuation@557..558 ")"
             Whitespace@558..559 " "
             PrepositionArgument@559..569
-              Identifier@559..561 "as"
+              Keyword@559..561 "as"
               Whitespace@561..562 " "
               Value@562..569
                 Identifier@562..569 "verdict"
@@ -500,7 +500,7 @@ SourceFile@0..1337
               Identifier@1074..1078 "dawn"
             Whitespace@1078..1079 " "
             PrepositionArgument@1079..1092
-              Identifier@1079..1083 "with"
+              Keyword@1079..1083 "with"
               Whitespace@1083..1084 " "
               CallValue@1084..1092
                 Identifier@1084..1088 "fade"
@@ -546,7 +546,7 @@ SourceFile@0..1337
               Identifier@1167..1171 "dawn"
             Whitespace@1171..1172 " "
             PrepositionArgument@1172..1185
-              Identifier@1172..1176 "with"
+              Keyword@1172..1176 "with"
               Whitespace@1176..1177 " "
               CallValue@1177..1185
                 Identifier@1177..1181 "fade"

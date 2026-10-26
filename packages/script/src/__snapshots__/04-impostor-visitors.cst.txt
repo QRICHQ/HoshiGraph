@@ -26,7 +26,8 @@ SourceFile@0..671
             Punctuation@146..147 "."
             Identifier@147..152 "tired"
           Punctuation@152..153 ":"
-        Text@153..173 " 晚上好。302 的田中，加班回来晚了。"
+        Whitespace@153..154 " "
+        Text@154..173 "晚上好。302 的田中，加班回来晚了。"
         Newline@173..174 "\n"
     LocalSection@174..212
       LabelLine@174..184
@@ -41,7 +42,8 @@ SourceFile@0..671
             Punctuation@190..191 "."
             Identifier@191..197 "normal"
           Punctuation@197..198 ":"
-        Text@198..202 " 证件？"
+        Whitespace@198..199 " "
+        Text@199..202 "证件？"
         InlineTag@202..209
           Punctuation@202..203 "{"
           Identifier@203..204 "w"
@@ -69,7 +71,8 @@ SourceFile@0..671
             Value@240..244
               Identifier@240..244 "sigh"
           Punctuation@244..245 ":"
-        Text@245..255 " 项目上线，你懂的。"
+        Whitespace@245..246 " "
+        Text@246..255 "项目上线，你懂的。"
         Newline@255..256 "\n"
     LocalSection@256..287
       LabelLine@256..266
@@ -84,7 +87,8 @@ SourceFile@0..671
             Punctuation@272..273 "."
             Identifier@273..278 "smile"
           Punctuation@278..279 ":"
-        Text@279..286 " 谢了，晚安。"
+        Whitespace@279..280 " "
+        Text@280..286 "谢了，晚安。"
         Newline@286..287 "\n"
     LocalSection@287..341
       LabelLine@287..298
@@ -104,7 +108,8 @@ SourceFile@0..671
             Value@312..317
               Identifier@312..317 "shake"
           Punctuation@317..318 ":"
-        Text@318..330 " 喂！我可是住在这里的！"
+        Whitespace@318..319 " "
+        Text@319..330 "喂！我可是住在这里的！"
         Newline@330..331 "\n"
       TextLine@331..341
         Text@331..340 "他骂骂咧咧地走了。"
@@ -132,7 +137,8 @@ SourceFile@0..671
             Punctuation@379..380 "."
             Identifier@380..386 "normal"
           Punctuation@386..387 ":"
-        Text@387..392 " 晚上好。"
+        Whitespace@387..388 " "
+        Text@388..392 "晚上好。"
         InlineTag@392..399
           Punctuation@392..393 "{"
           Identifier@393..394 "w"
@@ -168,7 +174,8 @@ SourceFile@0..671
             Value@447..453
               Identifier@447..453 "twitch"
           Punctuation@453..454 ":"
-        Text@454..458 " 证件，"
+        Whitespace@454..455 " "
+        Text@455..458 "证件，"
         InlineTag@458..469
           Punctuation@458..459 "{"
           Identifier@459..464 "speed"
@@ -199,7 +206,8 @@ SourceFile@0..671
             Punctuation@511..512 "."
             Identifier@512..517 "smile"
           Punctuation@517..518 ":"
-        Text@518..526 " 今天的月亮，很"
+        Whitespace@518..519 " "
+        Text@519..526 "今天的月亮，很"
         InlineTag@526..534
           Punctuation@526..527 "{"
           Identifier@527..533 "glitch"
@@ -225,7 +233,8 @@ SourceFile@0..671
             Punctuation@568..569 "."
             Identifier@569..574 "smile"
           Punctuation@574..575 ":"
-        Text@575..580 " 谢谢你。"
+        Whitespace@575..576 " "
+        Text@576..580 "谢谢你。"
         InlineTag@580..587
           Punctuation@580..581 "{"
           Identifier@581..582 "w"
@@ -267,7 +276,8 @@ SourceFile@0..671
             Punctuation@643..644 "."
             Identifier@644..649 "blank"
           Punctuation@649..650 ":"
-        Text@650..653 " ……"
+        Whitespace@650..651 " "
+        Text@651..653 "……"
         Newline@653..654 "\n"
       TextLine@654..671
         Text@654..670 "它在门外站了很久，才慢慢地走开。"

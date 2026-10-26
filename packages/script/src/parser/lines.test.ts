@@ -1,7 +1,7 @@
 /** Regression tests for lines. */
 
 import { expect, it } from 'vitest'
-import { SyntaxNode } from '../index'
+import { DiagnosticCode, parse, print, SyntaxNode } from '../index'
 import { clean, cleanResult, cleanReviewed, descendants, find, kinds, nodes } from '../test-support'
 
 it.each([
@@ -19,8 +19,8 @@ it.each([
   expect(kinds(text)).toContain(kind)
 })
 
-it('列表项默认分支和带引号分支保留文本', () => {
-  const root = clean('@match result\n    - *\n    - "lent"')
+it('普通列表项默认分支和带引号分支保留文本', () => {
+  const root = clean('@choice\n    - *\n    - "lent"')
   expect(descendants(root, 'ListItem')).toHaveLength(2)
   expect(descendants(root, 'StringValue')).toHaveLength(0)
 })
@@ -112,3 +112,72 @@ it('R2：DisplayName 与 Attribute、Action 平级，as 角色名不误判', () 
   ])
   expect(descendants(root, 'DisplayName')).toHaveLength(2)
 })
+
+it('说话人前缀后的空白独立于文本，空内容仍为普通台词行', () => {
+  const root = cleanReviewed('hina: 那个……\r\nhina:\t内容  \nhina:   ')
+  const lines = nodes(root, 'TextLine').sort((a, b) => a.offset - b.offset)
+  expect(lines[0]?.children().map((child) => child.kind)).toEqual([
+    'SpeakerPrefix',
+    'Whitespace',
+    'Text',
+    'Newline',
+  ])
+  expect(lines[1]?.children().map((child) => child.kind)).toEqual([
+    'SpeakerPrefix',
+    'Whitespace',
+    'Text',
+    'Whitespace',
+    'Newline',
+  ])
+  expect(lines[2]?.children().map((child) => child.kind)).toEqual(['SpeakerPrefix', 'Whitespace'])
+  expect(descendants(root, 'Text').map(print)).toEqual(['那个……', '内容'])
+})
+
+it('循环中的 in 是关键字，表达式成员仍是标识符', () => {
+  const root = cleanReviewed('@for item in items.in')
+  const clause = nodes(root, 'ForClause')[0]
+  expect(clause?.children().map((child) => child.kind)).toEqual([
+    'Identifier',
+    'Whitespace',
+    'Keyword',
+    'Whitespace',
+    'MemberExpression',
+  ])
+  find(root, 'Keyword', 'in')
+  find(root, 'Identifier', 'in')
+})
+
+it('全称指令名为单个路径，行内外均使用通用参数', () => {
+  const root = cleanReviewed(
+    '@room.hotspot door\ntext {@room.hotspot door}\n@房间.热点\n@core.if true\n@core.set f()\n@core.for item\n@core.match result\n    - "text"\n@core.state\n    x = 1',
+  )
+  expect(descendants(root, 'Path').map(print)).toEqual([
+    'room.hotspot',
+    'room.hotspot',
+    '房间.热点',
+    'core.if',
+    'core.set',
+    'core.for',
+    'core.match',
+    'core.state',
+  ])
+  expect(nodes(root, 'Arguments')).toHaveLength(8)
+  expect(nodes(root, 'ForClause')).toHaveLength(0)
+  expect(nodes(root, 'CallStatement')).toHaveLength(0)
+  expect(nodes(root, 'LiteralExpression')).toHaveLength(0)
+  find(root, 'Text', '"text"')
+  find(root, 'Value', '1')
+})
+
+it.each(['room.hotspot.extra', 'room/hotspot', 'room.', '.hotspot', 'room.1'])(
+  '全称指令名只接受一层点分标识符：%s',
+  (name) => {
+    for (const text of [`@${name} door`, `text {@${name} door}`]) {
+      const result = parse(text)
+      expect(print(result)).toBe(text)
+      expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+        DiagnosticCode.ExpectedSyntax,
+      )
+    }
+  },
+)

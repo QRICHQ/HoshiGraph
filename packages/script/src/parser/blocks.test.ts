@@ -130,3 +130,93 @@ it('R6–R8：独立 CR、128 层上限及文件末尾空行归属保持不变',
     result.diagnostics.filter((item) => item.code === DiagnosticCode.NestingLimit),
   ).toHaveLength(1)
 })
+
+it.each([
+  ['\n', false],
+  ['\r\n', false],
+  ['\n', true],
+  ['\r\n', true],
+] as const)('注释提前进入后续代码打开的块，空行跟随注释：%j，空行 %s', (newline, blanks) => {
+  const lines = blanks ? ['@if x', '', '// note', '', '    -> a'] : ['@if x', '// note', '    -> a']
+  const root = cleanReviewed(lines.join(newline))
+  const block = nodes(root, 'Block')[0]
+  expect(block?.parent?.kind).toBe('CommandLine')
+  expect(block?.children().map((child) => child.kind)).toEqual([
+    ...(blanks ? ['BlankLine'] : []),
+    'CommentLine',
+    ...(blanks ? ['BlankLine'] : []),
+    'JumpLine',
+  ])
+  expect(nodes(root, 'ErrorBlock')).toHaveLength(0)
+})
+
+it('中间列注释不弹出选项块，也不替代前一个代码行', () => {
+  const root = cleanReviewed(
+    '@choice\n    - a\n        $ x = 1\n  // note\n    @on timeout\n        -> a\n    // tail\n-> b',
+  )
+  const block = nodes(root, 'Block')[0]
+  expect(nodes(root, 'CommentLine').map((comment) => comment.parent)).toEqual([block, block])
+  expect(find(root, 'CommandLine', '    @on timeout\n        -> a\n').parent).toBe(block)
+  expect(nodes(root, 'ErrorBlock')).toHaveLength(0)
+})
+
+it('只有更深注释时不打开块，文件末尾注释按现有帧归属', () => {
+  for (const text of ['@cmd\n    // note\n@end', '@cmd\n    // note', 'hina:\n    // note']) {
+    const root = cleanReviewed(text)
+    expect(nodes(root, 'Block')).toHaveLength(0)
+    expect(nodes(root, 'ErrorBlock')).toHaveLength(0)
+    expect(nodes(root, 'SpeakerBlock')).toHaveLength(0)
+    expect(nodes(root, 'CommentLine')[0]?.parent).toBe(root)
+  }
+  const root = cleanReviewed('# a\n@cmd\n    text\n    // end\n\n')
+  expect(nodes(root, 'CommentLine')[0]?.parent?.kind).toBe('Block')
+  expect(nodes(root, 'BlankLine')[0]?.parent?.kind).toBe('GlobalSection')
+})
+
+it('连续注释只向外归属，空行跟随下一条非空行', () => {
+  const root = cleanReviewed('@a\n    text\n// outer\n\n    // inner\n\n@end')
+  expect(nodes(root, 'CommentLine').map((comment) => comment.parent)).toEqual([root, root])
+  expect(nodes(root, 'BlankLine').map((blank) => blank.parent)).toEqual([root, root])
+})
+
+it('注释和空行不推断缩进宽度，不产生缩进层级诊断', () => {
+  const root = cleanReviewed('@a\n  // note\n   \n    @b\n       // deep\n    @c\n // end')
+  expect(nodes(root, 'Block')).toHaveLength(1)
+  for (const comment of nodes(root, 'CommentLine')) {
+    expect(comment.children().some((child) => ['Block', 'ErrorBlock'].includes(child.kind))).toBe(
+      false,
+    )
+  }
+})
+
+it('注释不遮住代码行的非法所有者和不一致回退诊断', () => {
+  for (const [text, code, offending] of [
+    ['text\n// note\n    -> a', DiagnosticCode.UnexpectedIndent, '    -> a'],
+    [
+      '@a\n    @b\n        text\n // note\n      wrong',
+      DiagnosticCode.InconsistentIndent,
+      '      wrong',
+    ],
+  ]) {
+    const result = parse(text ?? '')
+    expect(print(result)).toBe(text)
+    expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([code])
+    expect(result.diagnostics[0]?.range.start).toBe(text?.indexOf(offending ?? ''))
+    for (const comment of nodes(result.root, 'CommentLine'))
+      expect(nodes(comment, 'ErrorBlock')).toHaveLength(0)
+  }
+})
+
+it('说话人块保留整行注释，其余符号行和转义注释仍是台词', () => {
+  const root = cleanReviewed(
+    'hina:\n// first\n    @show\n  // middle\n    \\// spoken\n    # label\n    $ call()\n    text // spoken\n    // end\n@end',
+  )
+  const block = nodes(root, 'Block')[0]
+  expect(nodes(root, 'SpeakerBlock')).toHaveLength(1)
+  expect(nodes(root, 'CommentLine')).toHaveLength(3)
+  for (const comment of nodes(root, 'CommentLine')) expect(comment.parent).toBe(block)
+  expect(nodes(root, 'BlockLine')).toHaveLength(5)
+  expect(nodes(root, 'CommandLine')).toHaveLength(1)
+  find(root, 'Text', 'text // spoken')
+  find(root, 'Escape', '\\/')
+})

@@ -1,7 +1,7 @@
 /** Regression tests for values. */
 import { expect, it } from 'vitest'
 import { DiagnosticCode, parse, print } from '../index'
-import { clean, cleanResult, descendants, nodes } from '../test-support'
+import { clean, cleanResult, cleanReviewed, descendants, find, nodes } from '../test-support'
 
 it('通用参数的所有值形式及固定介词', () => {
   const root = clean(
@@ -62,4 +62,62 @@ it.each([
   const quote = text.indexOf("'")
   expect(result.diagnostics[0]?.range).toEqual({ start: quote, end: quote + 1 })
   expect(descendants(result.root, 'Error').some((error) => print(error).includes("'"))).toBe(true)
+})
+
+it('所有介词使用关键字，标志和路径仍使用值', () => {
+  const root = cleanReviewed(
+    '@cmd at center with fade(1s) to right on hina as result from file in 1s loop within in.path',
+  )
+  expect(descendants(root, 'Keyword').map(print)).toEqual([
+    'at',
+    'with',
+    'to',
+    'on',
+    'as',
+    'from',
+    'in',
+  ])
+  find(root, 'Value', 'loop')
+  find(root, 'Identifier', 'within')
+  find(root, 'Path', 'in.path')
+})
+
+it('match 的直接列表项解析值并保留修饰符和尾注释', () => {
+  const root = cleanReviewed(
+    '@match result\n    - "a // b" [if ready] // note\n        -> a\n    - 3\n    - *\n    - kind.name\n    - fade(1s)\n    - $(x + 1)\n    - -2',
+  )
+  const items = nodes(root, 'ListItem').sort((a, b) => a.offset - b.offset)
+  expect(items.map((item) => item.children()[3]?.kind)).toEqual([
+    'Value',
+    'Value',
+    'Value',
+    'Value',
+    'CallValue',
+    'ExpressionValue',
+    'Value',
+  ])
+  find(root, 'StringValue', '"a // b"')
+  find(root, 'Number', '3')
+  find(root, 'Operator', '*')
+  find(root, 'Number', '-2')
+  expect(nodes(root, 'ModifierGroup')).toHaveLength(1)
+  expect(descendants(root, 'Comment').map(print)).toEqual(['// note'])
+  expect(items[0]?.children().at(-1)?.kind).toBe('Block')
+})
+
+it('match 值语法只依赖直接所有者，非法值保留错误', () => {
+  const root = cleanReviewed(
+    '@match result\n    - *\n        - "nested text"\n    @choice\n        - "choice text"',
+  )
+  expect(nodes(root, 'StringValue')).toHaveLength(0)
+  find(root, 'Text', '"nested text"')
+  find(root, 'Text', '"choice text"')
+  const text = '@match result\n    - ? [once] // note'
+  const result = parse(text)
+  expect(print(result)).toBe(text)
+  expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+    DiagnosticCode.ExpectedSyntax,
+  ])
+  expect(nodes(result.root, 'Error')).toHaveLength(1)
+  expect(nodes(result.root, 'ModifierGroup')).toHaveLength(1)
 })

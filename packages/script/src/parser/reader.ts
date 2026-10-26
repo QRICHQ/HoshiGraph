@@ -9,7 +9,7 @@ import {
   token,
 } from '../syntax/green'
 import type { SyntaxKind } from '../syntax/kinds'
-import { IDENTIFIER, INLINE_SPACES } from './patterns'
+import { COMMAND_NAME, IDENTIFIER, INLINE_SPACES } from './patterns'
 
 /** A cursor whose speculative state consists of position and diagnostic count. */
 export class Reader {
@@ -45,6 +45,10 @@ export class Reader {
   name(): GreenToken | undefined {
     const match = IDENTIFIER.exec(this.rest)
     return match ? this.take('Identifier', match[0].length) : undefined
+  }
+  commandName(): GreenToken | undefined {
+    const name = COMMAND_NAME.exec(this.rest)?.[0]
+    return name ? this.take(name.includes('.') ? 'Path' : 'Identifier', name.length) : undefined
   }
   /** Callers own the whitespace preceding an operand or value. */
   readInto(children: GreenElement[], parse: (reader: Reader) => GreenNode): GreenNode {

@@ -47,7 +47,7 @@ SourceFile@0..1768
           Identifier@232..241 "courtroom"
         Whitespace@241..242 " "
         PrepositionArgument@242..255
-          Identifier@242..246 "with"
+          Keyword@242..246 "with"
           Whitespace@246..247 " "
           CallValue@247..255
             Identifier@247..251 "fade"
@@ -78,7 +78,7 @@ SourceFile@0..1768
           Path@292..304 "judge.normal"
         Whitespace@304..305 " "
         PrepositionArgument@305..314
-          Identifier@305..307 "at"
+          Keyword@305..307 "at"
           Whitespace@307..308 " "
           Value@308..314
             Identifier@308..314 "center"
@@ -87,7 +87,8 @@ SourceFile@0..1768
       SpeakerPrefix@315..321
         Identifier@315..320 "judge"
         Punctuation@320..321 ":"
-      Text@321..344 " 那么，开始议论吧。议题是——音乐教室的钥匙。"
+      Whitespace@321..322 " "
+      Text@322..344 "那么，开始议论吧。议题是——音乐教室的钥匙。"
       Newline@344..345 "\n"
     CommandLine@345..357
       Punctuation@345..346 "@"
@@ -114,7 +115,7 @@ SourceFile@0..1768
             Duration@380..384 "180s"
         Whitespace@384..385 " "
         PrepositionArgument@385..394
-          Identifier@385..387 "as"
+          Keyword@385..387 "as"
           Whitespace@387..388 " "
           Value@388..394
             Identifier@388..394 "result"
@@ -128,7 +129,8 @@ SourceFile@0..1768
               Punctuation@402..403 "."
               Identifier@403..409 "normal"
             Punctuation@409..410 ":"
-          Text@410..431 " 音乐教室的钥匙，平时都挂在教师办公室里。"
+          Whitespace@410..411 " "
+          Text@411..431 "音乐教室的钥匙，平时都挂在教师办公室里。"
           Newline@431..432 "\n"
         TextLine@432..487
           Whitespace@432..436 "    "
@@ -143,7 +145,8 @@ SourceFile@0..1768
               Value@447..451
                 Identifier@447..451 "tilt"
             Punctuation@451..452 ":"
-          Text@452..460 " 那天下午，钥匙"
+          Whitespace@452..453 " "
+          Text@453..460 "那天下午，钥匙"
           InlineTag@460..471
             Punctuation@460..461 "{"
             Identifier@461..465 "weak"
@@ -167,7 +170,8 @@ SourceFile@0..1768
               Punctuation@494..495 "."
               Identifier@495..499 "smug"
             Punctuation@499..500 ":"
-          Text@500..512 " 而合唱部一直练到六点，"
+          Whitespace@500..501 " "
+          Text@501..512 "而合唱部一直练到六点，"
           InlineTag@512..525
             Punctuation@512..513 "{"
             Identifier@513..517 "weak"
@@ -191,7 +195,8 @@ SourceFile@0..1768
               Punctuation@549..550 "."
               Identifier@550..556 "normal"
             Punctuation@556..557 ":"
-          Text@557..573 " 所以，犯人只可能是合唱部的人！"
+          Whitespace@557..558 " "
+          Text@558..573 "所以，犯人只可能是合唱部的人！"
           Newline@573..574 "\n"
         BlankLine@574..575
           Newline@574..575 "\n"
@@ -218,7 +223,8 @@ SourceFile@0..1768
                   Value@608..613
                     Identifier@608..613 "point"
                 Punctuation@613..614 ":"
-              Text@614..619 " 等一下！"
+              Whitespace@614..615 " "
+              Text@615..619 "等一下！"
               Newline@619..620 "\n"
             CommandLine@620..672
               Whitespace@620..628 "        "
@@ -239,7 +245,7 @@ SourceFile@0..1768
                       Quote@662..663 "\""
                 Whitespace@663..664 " "
                 PrepositionArgument@664..671
-                  Identifier@664..666 "as"
+                  Keyword@664..666 "as"
                   Whitespace@666..667 " "
                   Value@667..671
                     Identifier@667..671 "item"
@@ -267,7 +273,8 @@ SourceFile@0..1768
                   SpeakerPrefix@710..716
                     Identifier@710..715 "chiyo"
                     Punctuation@715..716 ":"
-                  Text@716..741 " 值日表上写得很清楚——那天合唱部根本没有借钥匙！"
+                  Whitespace@716..717 " "
+                  Text@717..741 "值日表上写得很清楚——那天合唱部根本没有借钥匙！"
                   Newline@741..742 "\n"
                 TextLine@742..791
                   Whitespace@742..754 "            "
@@ -286,7 +293,8 @@ SourceFile@0..1768
                           Identifier@775..781 "strong"
                         Punctuation@781..782 ")"
                     Punctuation@782..783 ":"
-                  Text@783..790 " 什、什么？！"
+                  Whitespace@783..784 " "
+                  Text@784..790 "什、什么？！"
                   Newline@790..791 "\n"
                 CommandLine@791..817
                   Whitespace@791..803 "            "
@@ -374,7 +382,8 @@ SourceFile@0..1768
                           Value@1018..1023
                             Identifier@1018..1023 "point"
                         Punctuation@1023..1024 ":"
-                      Text@1024..1047 " 那天六点十五分，有人看见音乐教室的灯还亮着！"
+                      Whitespace@1024..1025 " "
+                      Text@1025..1047 "那天六点十五分，有人看见音乐教室的灯还亮着！"
                       Newline@1047..1048 "\n"
                     TextLine@1048..1083
                       Whitespace@1048..1064 "                "
@@ -384,7 +393,8 @@ SourceFile@0..1768
                           Punctuation@1067..1068 "."
                           Identifier@1068..1077 "surprised"
                         Punctuation@1077..1078 ":"
-                      Text@1078..1082 " ……！"
+                      Whitespace@1078..1079 " "
+                      Text@1079..1082 "……！"
                       Newline@1082..1083 "\n"
                     CommandLine@1083..1118
                       Whitespace@1083..1099 "                "
@@ -442,7 +452,8 @@ SourceFile@0..1768
               SpeakerPrefix@1206..1212
                 Identifier@1206..1211 "judge"
                 Punctuation@1211..1212 ":"
-              Text@1212..1233 " ……发言就这些了。千夜同学，你有异议吗？"
+              Whitespace@1212..1213 " "
+              Text@1213..1233 "……发言就这些了。千夜同学，你有异议吗？"
               Newline@1233..1234 "\n"
     BlankLine@1234..1235
       Newline@1234..1235 "\n"
@@ -458,7 +469,11 @@ SourceFile@0..1768
           Whitespace@1249..1253 "    "
           Punctuation@1253..1254 "-"
           Whitespace@1254..1255 " "
-          Text@1255..1261 "\"lent\""
+          Value@1255..1261
+            StringValue@1255..1261
+              Quote@1255..1256 "\""
+              Text@1256..1260 "lent"
+              Quote@1260..1261 "\""
           Newline@1261..1262 "\n"
           Block@1262..1294
             JumpLine@1262..1294
@@ -472,7 +487,11 @@ SourceFile@0..1768
           Whitespace@1294..1298 "    "
           Punctuation@1298..1299 "-"
           Whitespace@1299..1300 " "
-          Text@1300..1311 "\"after_six\""
+          Value@1300..1311
+            StringValue@1300..1311
+              Quote@1300..1301 "\""
+              Text@1301..1310 "after_six"
+              Quote@1310..1311 "\""
           Newline@1311..1312 "\n"
           Block@1312..1347
             JumpLine@1312..1347
@@ -519,7 +538,8 @@ SourceFile@0..1768
             Punctuation@1401..1402 "."
             Identifier@1402..1407 "angry"
           Punctuation@1407..1408 ":"
-        Text@1408..1422 " 千夜同学，请不要信口开河。"
+        Whitespace@1408..1409 " "
+        Text@1409..1422 "千夜同学，请不要信口开河。"
         Newline@1422..1423 "\n"
       StateLine@1423..1436
         Punctuation@1423..1424 "$"
@@ -583,7 +603,8 @@ SourceFile@0..1768
       SpeakerPrefix@1552..1558
         Identifier@1552..1557 "chiyo"
         Punctuation@1557..1558 ":"
-      Text@1558..1581 " 既然钥匙没有借出去，那它一直都在办公室里——"
+      Whitespace@1558..1559 " "
+      Text@1559..1581 "既然钥匙没有借出去，那它一直都在办公室里——"
       Newline@1581..1582 "\n"
     TextLine@1582..1612
       SpeakerPrefix@1582..1594
@@ -592,7 +613,8 @@ SourceFile@0..1768
           Punctuation@1587..1588 "."
           Identifier@1588..1593 "think"
         Punctuation@1593..1594 ":"
-      Text@1594..1611 " 能自由进出办公室的人，只有一个。"
+      Whitespace@1594..1595 " "
+      Text@1595..1611 "能自由进出办公室的人，只有一个。"
       Newline@1611..1612 "\n"
     CommandLine@1612..1617
       Punctuation@1612..1613 "@"
@@ -621,7 +643,8 @@ SourceFile@0..1768
       SpeakerPrefix@1662..1668
         Identifier@1662..1667 "chiyo"
         Punctuation@1667..1668 ":"
-      Text@1668..1686 " 六点之后的那个人，才是真正的犯人。"
+      Whitespace@1668..1669 " "
+      Text@1669..1686 "六点之后的那个人，才是真正的犯人。"
       Newline@1686..1687 "\n"
     CommandLine@1687..1692
       Punctuation@1687..1688 "@"
@@ -647,7 +670,7 @@ SourceFile@0..1768
           Identifier@1716..1721 "black"
         Whitespace@1721..1722 " "
         PrepositionArgument@1722..1735
-          Identifier@1722..1726 "with"
+          Keyword@1722..1726 "with"
           Whitespace@1726..1727 " "
           CallValue@1727..1735
             Identifier@1727..1731 "fade"
@@ -660,7 +683,8 @@ SourceFile@0..1768
       SpeakerPrefix@1736..1742
         Identifier@1736..1741 "judge"
         Punctuation@1741..1742 ":"
-      Text@1742..1748 " 审判结束。"
+      Whitespace@1742..1743 " "
+      Text@1743..1748 "审判结束。"
       Newline@1748..1749 "\n"
     TextLine@1749..1763
       Text@1749..1762 "……我们投出了错误的一票。"

@@ -12,9 +12,9 @@ import { argumentsList, value } from './values'
 
 /** Text-derived context inherited from the immediately owning block. */
 export interface LineContext {
-  /** Immediate owning command; selects property-value grammar. */
+  /** Immediate owning command; selects property and list-item grammar. */
   readonly command?: string
-  /** Whether this block treats every nonblank line as speaker text. */
+  /** Whether this block treats every nontrivia line as speaker text. */
   readonly speaker?: boolean
 }
 /** Per-line syntax and structural decisions used by the block parser. */
@@ -89,7 +89,7 @@ function label(reader: Reader, children: GreenElement[], count: number): void {
 
 function command(reader: Reader, children: GreenElement[]): string {
   children.push(reader.take('Punctuation', 1))
-  const name = reader.name()
+  const name = reader.commandName()
   if (!name) {
     reader.error(DiagnosticMessages[DiagnosticCode.ExpectedSyntax].commandName)
     return ''
@@ -109,7 +109,7 @@ function command(reader: Reader, children: GreenElement[]): string {
     else reader.error(DiagnosticMessages[DiagnosticCode.ExpectedSyntax].loopVariable)
     parts.push(...reader.spaces())
     const keyword = reader.name()
-    if (keyword) parts.push(keyword)
+    if (keyword) parts.push(keyword.text === 'in' ? token('Keyword', keyword.text) : keyword)
     if (keyword?.text !== 'in')
       reader.error(DiagnosticMessages[DiagnosticCode.ExpectedSyntax].loopIn)
     reader.readInto(parts, expression)
@@ -153,8 +153,8 @@ export function parseLine(
   let kind: SyntaxKind = 'TextLine'
   let count: 0 | 1 | 2 = 0
   if (!body) kind = 'BlankLine'
-  else if (context.speaker) kind = 'BlockLine'
   else if (classified.startsWith('//')) kind = 'CommentLine'
+  else if (context.speaker) kind = 'BlockLine'
   else if (classified.startsWith('\\')) kind = 'EscapedLine'
   else if (classified.startsWith('@')) kind = 'CommandLine'
   else if (classified.startsWith('$')) kind = 'StateLine'
@@ -168,7 +168,7 @@ export function parseLine(
   const isText = ['TextLine', 'EscapedLine', 'BlockLine', 'BlankLine', 'CommentLine'].includes(kind)
   const boundary = isText
     ? { comment: body.length, brackets: [] }
-    : boundaries(body, kind === 'ListItem')
+    : boundaries(body, kind === 'ListItem' && context.command !== 'match')
   const content = body.slice(0, boundary.comment)
   const hasModifiers = ['CommandLine', 'ListItem', 'JumpLine'].includes(kind)
   const modifierStart = hasModifiers ? modifiers(content, boundary.brackets) : content.length
@@ -203,7 +203,7 @@ export function parseLine(
     if (kind === 'TextLine') {
       const parsed = prefix(reader, false)
       if (parsed) {
-        children.push(parsed)
+        children.push(parsed, ...reader.spaces())
         speaker = !reader.rest.trim()
       }
     }
@@ -211,7 +211,8 @@ export function parseLine(
       const parsed = prefix(reader, true)
       if (parsed) children.push(parsed, ...reader.spaces())
     }
-    for (const child of textContent(reader)) children.push(child)
+    if (kind === 'ListItem' && context.command === 'match') children.push(value(reader))
+    else for (const child of textContent(reader)) children.push(child)
   }
   reader.finish(children)
   if (modifierStart < content.length) {

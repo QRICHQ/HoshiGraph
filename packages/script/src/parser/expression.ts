@@ -216,5 +216,5 @@ export function assignment(reader: Reader): GreenNode {
   }
   if (left.kind !== 'CallExpression')
     reader.error(DiagnosticMessages[DiagnosticCode.ExpectedSyntax].stateStatement)
-  return reader.complete('Assignment', children)
+  return reader.complete('CallStatement', children)
 }

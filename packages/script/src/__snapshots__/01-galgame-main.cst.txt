@@ -144,7 +144,7 @@ SourceFile@0..2595
           Identifier@393..410 "classroom_evening"
         Whitespace@410..411 " "
         PrepositionArgument@411..424
-          Identifier@411..415 "with"
+          Keyword@411..415 "with"
           Whitespace@415..416 " "
           CallValue@416..424
             Identifier@416..420 "fade"
@@ -225,7 +225,8 @@ SourceFile@0..2595
           Text@577..580 "？？？"
           Quote@580..581 "\""
         Punctuation@581..582 ":"
-      Text@582..587 " 那个……"
+      Whitespace@582..583 " "
+      Text@583..587 "那个……"
       Newline@587..588 "\n"
     BlankLine@588..589
       Newline@588..589 "\n"
@@ -238,13 +239,13 @@ SourceFile@0..2595
           Path@595..611 "hina.uniform.shy"
         Whitespace@611..612 " "
         PrepositionArgument@612..620
-          Identifier@612..614 "at"
+          Keyword@612..614 "at"
           Whitespace@614..615 " "
           Value@615..620
             Identifier@615..620 "right"
         Whitespace@620..621 " "
         PrepositionArgument@621..640
-          Identifier@621..625 "with"
+          Keyword@621..625 "with"
           Whitespace@625..626 " "
           CallValue@626..640
             Identifier@626..634 "dissolve"
@@ -270,7 +271,8 @@ SourceFile@0..2595
           Value@656..660
             Identifier@656..660 "peek"
         Punctuation@660..661 ":"
-      Text@661..665 " 请问，"
+      Whitespace@661..662 " "
+      Text@662..665 "请问，"
       Interpolation@665..674
         Punctuation@665..666 "{"
         Punctuation@666..667 "$"
@@ -320,7 +322,8 @@ SourceFile@0..2595
           Value@740..744
             Identifier@740..744 "jump"
         Punctuation@744..745 ":"
-      Text@745..752 " 啊！真的在！"
+      Whitespace@745..746 " "
+      Text@746..752 "啊！真的在！"
       Newline@752..753 "\n"
     BlankLine@753..754
       Newline@753..754 "\n"
@@ -394,7 +397,8 @@ SourceFile@0..2595
                   Value@889..895
                     Identifier@889..895 "bounce"
                 Punctuation@895..896 ":"
-              Text@896..901 " 太好了！"
+              Whitespace@896..897 " "
+              Text@897..901 "太好了！"
               Newline@901..902 "\n"
             JumpLine@902..923
               Whitespace@902..910 "        "
@@ -418,7 +422,8 @@ SourceFile@0..2595
                   Punctuation@951..952 "."
                   Identifier@952..955 "sad"
                 Punctuation@955..956 ":"
-              Text@956..962 " 这样啊……"
+              Whitespace@956..957 " "
+              Text@957..962 "这样啊……"
               InlineTag@962..969
                 Punctuation@962..963 "{"
                 Identifier@963..964 "w"
@@ -454,7 +459,7 @@ SourceFile@0..2595
           Identifier@1029..1048 "school_gate_evening"
         Whitespace@1048..1049 " "
         PrepositionArgument@1049..1062
-          Identifier@1049..1053 "with"
+          Keyword@1049..1053 "with"
           Whitespace@1053..1054 " "
           CallValue@1054..1062
             Identifier@1054..1058 "fade"
@@ -479,7 +484,7 @@ SourceFile@0..2595
           Path@1087..1106 "hina.uniform.normal"
         Whitespace@1106..1107 " "
         PrepositionArgument@1107..1114
-          Identifier@1107..1109 "at"
+          Keyword@1107..1109 "at"
           Whitespace@1109..1110 " "
           Value@1110..1114
             Identifier@1110..1114 "left"
@@ -496,7 +501,8 @@ SourceFile@0..2595
           Value@1127..1131
             Identifier@1127..1131 "wave"
         Punctuation@1131..1132 ":"
-      Text@1132..1136 " 前辈！"
+      Whitespace@1132..1133 " "
+      Text@1133..1136 "前辈！"
       InlineTag@1136..1143
         Punctuation@1136..1137 "{"
         Identifier@1137..1138 "w"
@@ -548,7 +554,7 @@ SourceFile@0..2595
           Identifier@1208..1222 "street_evening"
         Whitespace@1222..1223 " "
         PrepositionArgument@1223..1236
-          Identifier@1223..1227 "with"
+          Keyword@1223..1227 "with"
           Whitespace@1227..1228 " "
           CallValue@1228..1236
             Identifier@1228..1232 "fade"
@@ -566,7 +572,7 @@ SourceFile@0..2595
           Path@1243..1262 "hina.uniform.normal"
         Whitespace@1262..1263 " "
         PrepositionArgument@1263..1272
-          Identifier@1263..1265 "at"
+          Keyword@1263..1265 "at"
           Whitespace@1265..1266 " "
           Value@1266..1272
             Identifier@1266..1272 "center"
@@ -585,7 +591,8 @@ SourceFile@0..2595
           Punctuation@1292..1293 "."
           Identifier@1293..1298 "think"
         Punctuation@1298..1299 ":"
-      Text@1299..1308 " 前辈，你相信……"
+      Whitespace@1299..1300 " "
+      Text@1300..1308 "前辈，你相信……"
       InlineTag@1308..1315
         Punctuation@1308..1309 "{"
         Identifier@1309..1310 "w"
@@ -642,7 +649,8 @@ SourceFile@0..2595
                   Value@1398..1401
                     Identifier@1398..1401 "shy"
                 Punctuation@1401..1402 ":"
-              Text@1402..1407 " ……嗯。"
+              Whitespace@1402..1403 " "
+              Text@1403..1407 "……嗯。"
               Newline@1407..1408 "\n"
         ListItem@1408..1467
           Whitespace@1408..1412 "    "
@@ -659,7 +667,8 @@ SourceFile@0..2595
                   Punctuation@1431..1432 "."
                   Identifier@1432..1435 "sad"
                 Punctuation@1435..1436 ":"
-              Text@1436..1441 " 是吗……"
+              Whitespace@1436..1437 " "
+              Text@1437..1441 "是吗……"
               Newline@1441..1442 "\n"
             StateLine@1442..1467
               Whitespace@1442..1450 "        "
@@ -696,7 +705,8 @@ SourceFile@0..2595
                   Punctuation@1518..1519 "."
                   Identifier@1519..1524 "smile"
                 Punctuation@1524..1525 ":"
-              Text@1525..1537 " 没关系，不用急着回答。"
+              Whitespace@1525..1526 " "
+              Text@1526..1537 "没关系，不用急着回答。"
               Newline@1537..1538 "\n"
     BlankLine@1538..1539
       Newline@1538..1539 "\n"
@@ -816,7 +826,8 @@ SourceFile@0..2595
           Value@1738..1743
             Identifier@1738..1743 "shake"
         Punctuation@1743..1744 ":"
-      Text@1744..1751 " 呀！下雨了！"
+      Whitespace@1744..1745 " "
+      Text@1745..1751 "呀！下雨了！"
       Newline@1751..1752 "\n"
     BlankLine@1752..1753
       Newline@1752..1753 "\n"
@@ -862,7 +873,8 @@ SourceFile@0..2595
                   Punctuation@1829..1830 "."
                   Identifier@1830..1835 "blush"
                 Punctuation@1835..1836 ":"
-              Text@1836..1844 " 可是前辈你……"
+              Whitespace@1836..1837 " "
+              Text@1837..1844 "可是前辈你……"
               Newline@1844..1845 "\n"
             TextLine@1845..1865
               Whitespace@1845..1853 "        "
@@ -885,7 +897,7 @@ SourceFile@0..2595
                   Identifier@1895..1912 "convenience_store"
                 Whitespace@1912..1913 " "
                 PrepositionArgument@1913..1932
-                  Identifier@1913..1917 "with"
+                  Keyword@1913..1917 "with"
                   Whitespace@1917..1918 " "
                   CallValue@1918..1932
                     Identifier@1918..1926 "dissolve"
@@ -904,7 +916,7 @@ SourceFile@0..2595
                   Path@1947..1963 "hina.uniform.wet"
                 Whitespace@1963..1964 " "
                 PrepositionArgument@1964..1973
-                  Identifier@1964..1966 "at"
+                  Keyword@1964..1966 "at"
                   Whitespace@1966..1967 " "
                   Value@1967..1973
                     Identifier@1967..1973 "center"
@@ -922,7 +934,8 @@ SourceFile@0..2595
                   Value@1994..2000
                     Identifier@1994..2000 "shiver"
                 Punctuation@2000..2001 ":"
-              Text@2001..2005 " 哈啾！"
+              Whitespace@2001..2002 " "
+              Text@2002..2005 "哈啾！"
               InlineTag@2005..2012
                 Punctuation@2005..2006 "{"
                 Identifier@2006..2007 "w"
@@ -947,7 +960,8 @@ SourceFile@0..2595
                   Punctuation@2046..2047 "."
                   Identifier@2047..2050 "sad"
                 Punctuation@2050..2051 ":"
-              Text@2051..2054 " ……"
+              Whitespace@2051..2052 " "
+              Text@2052..2054 "……"
               Newline@2054..2055 "\n"
             StateLine@2055..2080
               Whitespace@2055..2063 "        "
@@ -984,7 +998,7 @@ SourceFile@0..2595
           Identifier@2127..2143 "riverside_sunset"
         Whitespace@2143..2144 " "
         PrepositionArgument@2144..2157
-          Identifier@2144..2148 "with"
+          Keyword@2144..2148 "with"
           Whitespace@2148..2149 " "
           CallValue@2149..2157
             Identifier@2149..2153 "fade"
@@ -1002,7 +1016,7 @@ SourceFile@0..2595
           Path@2164..2182 "hina.uniform.smile"
         Whitespace@2182..2183 " "
         PrepositionArgument@2183..2192
-          Identifier@2183..2185 "at"
+          Keyword@2183..2185 "at"
           Whitespace@2185..2186 " "
           Value@2186..2192
             Identifier@2186..2192 "center"
@@ -1107,7 +1121,7 @@ SourceFile@0..2595
           Identifier@2363..2375 "street_night"
         Whitespace@2375..2376 " "
         PrepositionArgument@2376..2391
-          Identifier@2376..2380 "with"
+          Keyword@2376..2380 "with"
           Whitespace@2380..2381 " "
           CallValue@2381..2391
             Identifier@2381..2385 "fade"
@@ -1131,7 +1145,8 @@ SourceFile@0..2595
           Value@2413..2417
             Identifier@2413..2417 "wave"
         Punctuation@2417..2418 ":"
-      Text@2418..2426 " 前辈，明天见！"
+      Whitespace@2418..2419 " "
+      Text@2419..2426 "前辈，明天见！"
       Newline@2426..2427 "\n"
     CommandLine@2427..2457
       Punctuation@2427..2428 "@"
@@ -1172,7 +1187,7 @@ SourceFile@0..2595
           Identifier@2481..2486 "black"
         Whitespace@2486..2487 " "
         PrepositionArgument@2487..2500
-          Identifier@2487..2491 "with"
+          Keyword@2487..2491 "with"
           Whitespace@2491..2492 " "
           CallValue@2492..2500
             Identifier@2492..2496 "fade"

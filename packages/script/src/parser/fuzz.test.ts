@@ -27,8 +27,20 @@ it('种子化 fuzz：2500 次字符及行变异，永不抛出且无损', () => 
     '\\',
     '😀',
   ]
+  const corpus = [
+    ...fixtures.map((fixture) => fixture.text),
+    '@if x\n// note\n    -> a',
+    '@choice\n    - a\n  // note\n    @on timeout\n        -> a',
+    '@a\n    text\n// outer\n\n    // inner\n@end',
+    'hina:\r\n// note\r\n    \\// text\r\n    // end',
+    '@cmd\n    // end',
+    'hina: 那个……\n$ give("灯泡")\n@set give("灯泡")',
+    '@for item in items\n    @room.hotspot door with fade(1s)',
+    'text {@room.hotspot door}\n@core.match x\n    - text',
+    '@match x\n    - "a // b" [once] // note\n    - 3\n    - *',
+  ]
   for (let iteration = 0; iteration < 2500; iteration++) {
-    let text = fixtures[iteration % fixtures.length]?.text ?? ''
+    let text = corpus[iteration % corpus.length] ?? ''
     for (let mutation = 0, count = 1 + integer(12); mutation < count; mutation++) {
       const offset = integer(text.length + 1)
       const inserted = garbage[integer(garbage.length)] ?? '{'
