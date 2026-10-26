@@ -168,5 +168,9 @@ it('R4：全部诊断代码都具有非空区间，半截行和空插值同样�
       seen.add(key)
     }
   }
-  expect([...codes].sort()).toEqual(Object.values(DiagnosticCode).sort())
+  expect([...codes].sort()).toEqual(
+    Object.values(DiagnosticCode)
+      .filter((code) => code.startsWith('HS1'))
+      .sort(),
+  )
 })

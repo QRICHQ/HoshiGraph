@@ -1,0 +1,2241 @@
+{
+  "version": 1,
+  "files": ["01-galgame-main.hoshi"],
+  "labels": {
+    "start": {
+      "name": "start",
+      "params": [],
+      "body": [
+        {
+          "id": "29fa3e9407d9e3d5",
+          "sig": "ee62b4f1b3b33165",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "black"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 290,
+            "e": 302
+          }
+        },
+        {
+          "id": "21c415940353ae0e",
+          "sig": "2f26fd4a9578df06",
+          "op": "audio.music",
+          "args": {
+            "asset": {
+              "ref": "asset",
+              "name": "bgm/afterschool"
+            },
+            "fade_in": {
+              "lit": 2000
+            },
+            "loop": {
+              "lit": true
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 303,
+            "e": 341
+          }
+        },
+        {
+          "id": "3b168c94117b3443",
+          "sig": "ff560b47f952bf12",
+          "op": "vn.input",
+          "args": {
+            "default": {
+              "text": [
+                {
+                  "text": "悠"
+                }
+              ]
+            },
+            "prompt": {
+              "text": [
+                {
+                  "text": "你的名字是？"
+                }
+              ]
+            },
+            "variable": {
+              "lit": "player"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 343,
+            "e": 384
+          }
+        },
+        {
+          "id": "34af63940e7f0db4",
+          "sig": "bf35a8edd7a2aabc",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "classroom_evening"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 1000
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 386,
+            "e": 424
+          }
+        },
+        {
+          "id": "4e01e2941ca6a181",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "放学后的教室，只剩下夕阳和我。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 426,
+            "e": 441
+          }
+        },
+        {
+          "id": "45cbb99418206bba",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "窗外传来棒球部的吆喝声，"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 400
+                  }
+                },
+                {
+                  "text": "远远的，像是另一个世界的事。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 442,
+            "e": 475
+          }
+        },
+        {
+          "id": "5ff7309426ffe2af",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "桌上放着一把折叠伞。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 477,
+            "e": 487
+          }
+        },
+        {
+          "id": "555007942066ef60",
+          "sig": "978fe5feec993531",
+          "op": "vn.choice",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 489,
+            "e": 496
+          },
+          "items": [
+            {
+              "id": "075ed0b653e3cc26",
+              "label": {
+                "text": [
+                  {
+                    "text": "带上折叠伞"
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "id": "5a6b7100d785d17b",
+                  "sig": "e8190471b67e4155",
+                  "op": "core.set",
+                  "args": {
+                    "operator": {
+                      "lit": "="
+                    },
+                    "target": {
+                      "expr": {
+                        "var": "took_umbrella",
+                        "scope": "state"
+                      }
+                    },
+                    "value": {
+                      "expr": {
+                        "lit": true
+                      }
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 517,
+                    "e": 539
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 501,
+                "e": 508
+              }
+            },
+            {
+              "id": "0ebaf9b657b05e2d",
+              "label": {
+                "text": [
+                  {
+                    "text": "不用了，天气预报说是晴天"
+                  }
+                ]
+              },
+              "body": [],
+              "src": {
+                "f": 0,
+                "s": 544,
+                "e": 558
+              }
+            }
+          ]
+        },
+        {
+          "id": "712f869430b9bb6d",
+          "sig": "072699da859c4fe9",
+          "op": "audio.sfx",
+          "args": {
+            "asset": {
+              "ref": "asset",
+              "name": "door_slide"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 560,
+            "e": 575
+          }
+        },
+        {
+          "id": "666c5d942a084d66",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "name": {
+              "text": [
+                {
+                  "text": "？？？"
+                }
+              ]
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "那个……"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 576,
+            "e": 587
+          }
+        },
+        {
+          "id": "821a68833dccf59e",
+          "sig": "868e17121e18b3a8",
+          "op": "stage.show",
+          "args": {
+            "character": {
+              "ref": "character",
+              "name": "hina",
+              "attrs": ["uniform", "shy"]
+            },
+            "position": {
+              "lit": "right"
+            },
+            "transition": {
+              "call": "dissolve",
+              "args": [
+                {
+                  "lit": 500
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 589,
+            "e": 640
+          }
+        },
+        {
+          "id": "8cdc9183447cb0a5",
+          "sig": "d3b1c749e73882ca",
+          "op": "vn.say",
+          "args": {
+            "motions": {
+              "list": [
+                {
+                  "call": "peek",
+                  "args": []
+                }
+              ]
+            },
+            "name": {
+              "text": [
+                {
+                  "text": "？？？"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "请问，"
+                },
+                {
+                  "expr": {
+                    "var": "player",
+                    "scope": "state"
+                  }
+                },
+                {
+                  "text": "前辈还在吗？"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 641,
+            "e": 680
+          }
+        },
+        {
+          "id": "9504b68348f6a244",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "我认出了她。"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 300
+                  }
+                },
+                {
+                  "text": "是隔壁班的学妹，"
+                },
+                {
+                  "tag": "ruby",
+                  "arg": {
+                    "lit": "ひな"
+                  }
+                },
+                {
+                  "text": "日菜"
+                },
+                {
+                  "close": "ruby"
+                },
+                {
+                  "text": "。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 682,
+            "e": 722
+          }
+        },
+        {
+          "id": "9c45df834cac6c93",
+          "sig": "f0342c6572787961",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "surprised"
+                }
+              ]
+            },
+            "motions": {
+              "list": [
+                {
+                  "call": "jump",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "啊！真的在！"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 724,
+            "e": 752
+          }
+        },
+        {
+          "id": "a6210c835298004a",
+          "sig": "25c2af91c5176c60",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "shy"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "那个，我、我有东西想交给前辈……"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 764,
+            "e": 785
+          }
+        },
+        {
+          "id": "ad7e358356664551",
+          "sig": "d6f429cddb5a509c",
+          "op": "vn.say",
+          "args": {
+            "motions": {
+              "list": [
+                {
+                  "call": "fidget",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "但是在这里有点……"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 790,
+            "e": 807
+          }
+        },
+        {
+          "id": "b8325a835d09bc30",
+          "sig": "88ec7ac987c89653",
+          "op": "vn.say",
+          "args": {
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "能不能，一起走一段路？"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 812,
+            "e": 823
+          }
+        },
+        {
+          "id": "c04d838361792a3f",
+          "sig": "978fe5feec993531",
+          "op": "vn.choice",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 825,
+            "e": 832
+          },
+          "items": [
+            {
+              "id": "3a71dcb84c76acf1",
+              "label": {
+                "text": [
+                  {
+                    "text": "当然可以"
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "id": "9368d8822dbb02f8",
+                  "sig": "69375946f44a72e2",
+                  "op": "core.set",
+                  "args": {
+                    "operator": {
+                      "lit": "+="
+                    },
+                    "target": {
+                      "expr": {
+                        "var": "affection",
+                        "scope": "state"
+                      }
+                    },
+                    "value": {
+                      "expr": {
+                        "lit": 1
+                      }
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 852,
+                    "e": 868
+                  }
+                },
+                {
+                  "id": "9b840182322a7107",
+                  "sig": "021e3e0ac961837d",
+                  "op": "vn.say",
+                  "args": {
+                    "attrs": {
+                      "list": [
+                        {
+                          "lit": "smile"
+                        }
+                      ]
+                    },
+                    "motions": {
+                      "list": [
+                        {
+                          "call": "bounce",
+                          "args": []
+                        }
+                      ]
+                    },
+                    "speaker": {
+                      "ref": "character",
+                      "name": "hina"
+                    },
+                    "text": {
+                      "text": [
+                        {
+                          "text": "太好了！"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 877,
+                    "e": 901
+                  }
+                },
+                {
+                  "id": "82318a822402ead2",
+                  "sig": "88938e4f1677a68c",
+                  "op": "core.jump",
+                  "args": {
+                    "target": {
+                      "ref": "label",
+                      "name": "walk_home"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 910,
+                    "e": 922
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 837,
+                "e": 843
+              }
+            },
+            {
+              "id": "2fafb3b845c6f1ea",
+              "label": {
+                "text": [
+                  {
+                    "text": "我还有社团活动……"
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "id": "3f05cc6e97f22af5",
+                  "sig": "838acb5176c58f83",
+                  "op": "vn.say",
+                  "args": {
+                    "attrs": {
+                      "list": [
+                        {
+                          "lit": "sad"
+                        }
+                      ]
+                    },
+                    "speaker": {
+                      "ref": "character",
+                      "name": "hina"
+                    },
+                    "text": {
+                      "text": [
+                        {
+                          "text": "这样啊……"
+                        },
+                        {
+                          "tag": "w",
+                          "arg": {
+                            "lit": 500
+                          }
+                        },
+                        {
+                          "text": "那、那我在校门口等你！"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 947,
+                    "e": 980
+                  }
+                },
+                {
+                  "id": "3882a36e94dd89ae",
+                  "sig": "6c0d694b76d755ec",
+                  "op": "core.jump",
+                  "args": {
+                    "target": {
+                      "ref": "label",
+                      "name": "wait_at_gate"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 989,
+                    "e": 1004
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 927,
+                "e": 938
+              }
+            }
+          ]
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 282,
+        "e": 289
+      }
+    },
+    "wait_at_gate": {
+      "name": "wait_at_gate",
+      "params": [],
+      "body": [
+        {
+          "id": "664a32e840e12eaa",
+          "sig": "34f35bcc8463f063",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "school_gate_evening"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 1000
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1022,
+            "e": 1062
+          }
+        },
+        {
+          "id": "6da65be844adc0b1",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "社团活动结束时，天已经快黑了。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1064,
+            "e": 1079
+          }
+        },
+        {
+          "id": "785b80e84b52ea90",
+          "sig": "539da717a0148a5b",
+          "op": "stage.show",
+          "args": {
+            "character": {
+              "ref": "character",
+              "name": "hina",
+              "attrs": ["uniform", "normal"]
+            },
+            "position": {
+              "lit": "left"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1081,
+            "e": 1114
+          }
+        },
+        {
+          "id": "7ec3a9e84e50c41f",
+          "sig": "24b0cae923da018f",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "smile"
+                }
+              ]
+            },
+            "motions": {
+              "list": [
+                {
+                  "call": "wave",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "前辈！"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 300
+                  }
+                },
+                {
+                  "text": "这边！"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1115,
+            "e": 1146
+          }
+        },
+        {
+          "id": "42428ee82c1470fe",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "她真的一直在等。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1148,
+            "e": 1156
+          }
+        },
+        {
+          "id": "4d05b7e832c5df05",
+          "sig": "6e9e0360bb34f647",
+          "op": "core.set",
+          "args": {
+            "operator": {
+              "lit": "+="
+            },
+            "target": {
+              "expr": {
+                "var": "affection",
+                "scope": "state"
+              }
+            },
+            "value": {
+              "expr": {
+                "lit": 1
+              }
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1157,
+            "e": 1173
+          }
+        },
+        {
+          "id": "537adce835ce3c24",
+          "sig": "a355566652fd0d91",
+          "op": "core.jump",
+          "args": {
+            "target": {
+              "ref": "label",
+              "name": "walk_home"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1174,
+            "e": 1186
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 1007,
+        "e": 1021
+      }
+    },
+    "walk_home": {
+      "name": "walk_home",
+      "params": [],
+      "body": [
+        {
+          "id": "5d89907425c303ea",
+          "sig": "56f956c04b898ea8",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "street_evening"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 1000
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1201,
+            "e": 1236
+          }
+        },
+        {
+          "id": "684bb9742c72bef1",
+          "sig": "6b70970dc159e813",
+          "op": "stage.show",
+          "args": {
+            "character": {
+              "ref": "character",
+              "name": "hina",
+              "attrs": ["uniform", "normal"]
+            },
+            "position": {
+              "lit": "center"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1237,
+            "e": 1272
+          }
+        },
+        {
+          "id": "6f9ade743034bfd0",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "我们并肩走在回家的路上。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1274,
+            "e": 1286
+          }
+        },
+        {
+          "id": "7968077436140f5f",
+          "sig": "127d3e1f067ed53e",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "think"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "前辈，你相信……"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 500
+                  }
+                },
+                {
+                  "text": "约定这种东西吗？"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1288,
+            "e": 1323
+          }
+        },
+        {
+          "id": "3ce7ec7413d96f3e",
+          "sig": "30dc6a2713339563",
+          "op": "vn.choice",
+          "args": {
+            "timeout": {
+              "lit": 6000
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1325,
+            "e": 1343
+          },
+          "handlers": [
+            {
+              "id": "8ae3cdbbe5a10618",
+              "event": "timeout",
+              "args": [],
+              "body": [
+                {
+                  "id": "d06ff58ae77b218a",
+                  "sig": "d177da447a335d36",
+                  "op": "vn.say",
+                  "args": {
+                    "text": {
+                      "text": [
+                        {
+                          "text": "我还在犹豫，她已经先开口了。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1491,
+                    "e": 1505
+                  }
+                },
+                {
+                  "id": "db321e8aee2adc91",
+                  "sig": "bcdb25c33b3f1a6f",
+                  "op": "vn.say",
+                  "args": {
+                    "attrs": {
+                      "list": [
+                        {
+                          "lit": "smile"
+                        }
+                      ]
+                    },
+                    "speaker": {
+                      "ref": "character",
+                      "name": "hina"
+                    },
+                    "text": {
+                      "text": [
+                        {
+                          "text": "没关系，不用急着回答。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1514,
+                    "e": 1537
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1471,
+                "e": 1482
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "d4de72f9cc696b14",
+              "label": {
+                "text": [
+                  {
+                    "text": "相信"
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "id": "f8460e6c41c7d8d9",
+                  "sig": "69375946f44a72e2",
+                  "op": "core.set",
+                  "args": {
+                    "operator": {
+                      "lit": "+="
+                    },
+                    "target": {
+                      "expr": {
+                        "var": "affection",
+                        "scope": "state"
+                      }
+                    },
+                    "value": {
+                      "expr": {
+                        "lit": 1
+                      }
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1361,
+                    "e": 1377
+                  }
+                },
+                {
+                  "id": "ee5ce56c3bd00e92",
+                  "sig": "8c4fa21a97874c7d",
+                  "op": "vn.say",
+                  "args": {
+                    "attrs": {
+                      "list": [
+                        {
+                          "lit": "blush"
+                        }
+                      ]
+                    },
+                    "motions": {
+                      "list": [
+                        {
+                          "call": "shy",
+                          "args": []
+                        }
+                      ]
+                    },
+                    "speaker": {
+                      "ref": "character",
+                      "name": "hina"
+                    },
+                    "text": {
+                      "text": [
+                        {
+                          "text": "……嗯。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1386,
+                    "e": 1407
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1348,
+                "e": 1352
+              }
+            },
+            {
+              "id": "dcf99bf9d0d8d923",
+              "label": {
+                "text": [
+                  {
+                    "text": "不太相信"
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "id": "9ff286c2ae512f3c",
+                  "sig": "838acb5176c58f83",
+                  "op": "vn.say",
+                  "args": {
+                    "attrs": {
+                      "list": [
+                        {
+                          "lit": "sad"
+                        }
+                      ]
+                    },
+                    "speaker": {
+                      "ref": "character",
+                      "name": "hina"
+                    },
+                    "text": {
+                      "text": [
+                        {
+                          "text": "是吗……"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1427,
+                    "e": 1441
+                  }
+                },
+                {
+                  "id": "aa99afc2b4ea228b",
+                  "sig": "5a9b3308d8b9f734",
+                  "op": "core.set",
+                  "args": {
+                    "operator": {
+                      "lit": "-="
+                    },
+                    "target": {
+                      "expr": {
+                        "var": "affection",
+                        "scope": "state"
+                      }
+                    },
+                    "value": {
+                      "expr": {
+                        "lit": 1
+                      }
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1450,
+                    "e": 1466
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1412,
+                "e": 1418
+              }
+            }
+          ]
+        },
+        {
+          "id": "4444157417a60145",
+          "sig": "cef85ac0d61c4d47",
+          "op": "core.call",
+          "args": {
+            "target": {
+              "ref": "label",
+              "name": "rain_event"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1539,
+            "e": 1555
+          }
+        },
+        {
+          "id": "4e1f3a741d918764",
+          "sig": "5ce425ea04f5a0fb",
+          "op": "core.if",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 1557,
+            "e": 1575
+          },
+          "branches": [
+            {
+              "id": "1368d6dbf39acbb4",
+              "cond": {
+                "binary": ">=",
+                "left": {
+                  "var": "affection",
+                  "scope": "state"
+                },
+                "right": {
+                  "lit": 3
+                }
+              },
+              "body": [
+                {
+                  "id": "abedb02b73f30aa8",
+                  "sig": "b7646b27bdc0cb7a",
+                  "op": "core.jump",
+                  "args": {
+                    "target": {
+                      "ref": "label",
+                      "name": "good_end"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1580,
+                    "e": 1591
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1557,
+                "e": 1575
+              }
+            },
+            {
+              "id": "19cfffdbf696f243",
+              "cond": {
+                "binary": ">=",
+                "left": {
+                  "var": "affection",
+                  "scope": "state"
+                },
+                "right": {
+                  "lit": 1
+                }
+              },
+              "body": [
+                {
+                  "id": "e62d9c563d3a60e5",
+                  "sig": "2d3c33ddb8ca766c",
+                  "op": "core.jump",
+                  "args": {
+                    "target": {
+                      "ref": "label",
+                      "name": "normal_end"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1617,
+                    "e": 1630
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1592,
+                "e": 1612
+              }
+            },
+            {
+              "id": "007d88dbe86f6c0e",
+              "body": [
+                {
+                  "id": "e25d991d6052d4ee",
+                  "sig": "c2bbf98f8c264f8e",
+                  "op": "core.jump",
+                  "args": {
+                    "target": {
+                      "ref": "label",
+                      "name": "bad_end"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1641,
+                    "e": 1651
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1631,
+                "e": 1636
+              }
+            }
+          ]
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 1189,
+        "e": 1200
+      }
+    },
+    "rain_event": {
+      "name": "rain_event",
+      "params": [],
+      "body": [
+        {
+          "id": "c95ef64dfca7a020",
+          "sig": "61267071c85fd6dd",
+          "op": "stage.weather",
+          "args": {
+            "fade_in": {
+              "lit": 3000
+            },
+            "weather": {
+              "lit": "rain"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1667,
+            "e": 1691
+          }
+        },
+        {
+          "id": "d0a01f4e005d6a6f",
+          "sig": "df13bd9dd5d5ab92",
+          "op": "audio.sfx",
+          "args": {
+            "asset": {
+              "ref": "asset",
+              "name": "rain_start"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1692,
+            "e": 1707
+          }
+        },
+        {
+          "id": "b673a84df17c407a",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "雨毫无预兆地落了下来。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1709,
+            "e": 1720
+          }
+        },
+        {
+          "id": "bea9d14df6027641",
+          "sig": "06ec57128c475341",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "surprised"
+                }
+              ]
+            },
+            "motions": {
+              "list": [
+                {
+                  "call": "shake",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "呀！下雨了！"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1722,
+            "e": 1751
+          }
+        },
+        {
+          "id": "a557524de7dae274",
+          "sig": "978fe5feec993531",
+          "op": "vn.choice",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 1753,
+            "e": 1760
+          },
+          "items": [
+            {
+              "id": "aa279f01b99bc3b0",
+              "label": {
+                "text": [
+                  {
+                    "text": "把伞借给她"
+                  }
+                ]
+              },
+              "mods": [
+                {
+                  "name": "if",
+                  "arg": {
+                    "var": "took_umbrella",
+                    "scope": "state"
+                  }
+                }
+              ],
+              "body": [
+                {
+                  "id": "6c37e48255827d47",
+                  "sig": "69375946f44a72e2",
+                  "op": "core.set",
+                  "args": {
+                    "operator": {
+                      "lit": "+="
+                    },
+                    "target": {
+                      "expr": {
+                        "var": "affection",
+                        "scope": "state"
+                      }
+                    },
+                    "value": {
+                      "expr": {
+                        "lit": 1
+                      }
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1800,
+                    "e": 1816
+                  }
+                },
+                {
+                  "id": "641dbb825114c238",
+                  "sig": "f24d058a69129115",
+                  "op": "vn.say",
+                  "args": {
+                    "attrs": {
+                      "list": [
+                        {
+                          "lit": "blush"
+                        }
+                      ]
+                    },
+                    "speaker": {
+                      "ref": "character",
+                      "name": "hina"
+                    },
+                    "text": {
+                      "text": [
+                        {
+                          "text": "可是前辈你……"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1825,
+                    "e": 1844
+                  }
+                },
+                {
+                  "id": "5cce96824d52c159",
+                  "sig": "128ccbd80c82ecec",
+                  "op": "vn.say",
+                  "args": {
+                    "text": {
+                      "text": [
+                        {
+                          "text": "没关系，我跑回去就好。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1853,
+                    "e": 1864
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1765,
+                "e": 1791
+              }
+            },
+            {
+              "id": "b242c801be0b31bf",
+              "label": {
+                "text": [
+                  {
+                    "text": "一起去便利店躲雨"
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "id": "efcac1b6936ee912",
+                  "sig": "a9f48c6decee786a",
+                  "op": "stage.scene",
+                  "args": {
+                    "background": {
+                      "ref": "asset",
+                      "name": "convenience_store"
+                    },
+                    "transition": {
+                      "call": "dissolve",
+                      "args": [
+                        {
+                          "lit": 800
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1888,
+                    "e": 1932
+                  }
+                },
+                {
+                  "id": "f9b3eab69966b359",
+                  "sig": "02ea6210f26bd90f",
+                  "op": "stage.show",
+                  "args": {
+                    "character": {
+                      "ref": "character",
+                      "name": "hina",
+                      "attrs": ["uniform", "wet"]
+                    },
+                    "position": {
+                      "lit": "center"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1941,
+                    "e": 1973
+                  }
+                },
+                {
+                  "id": "01030fb69d28b438",
+                  "sig": "95352c9cf8d1c730",
+                  "op": "vn.say",
+                  "args": {
+                    "attrs": {
+                      "list": [
+                        {
+                          "lit": "smile"
+                        }
+                      ]
+                    },
+                    "motions": {
+                      "list": [
+                        {
+                          "call": "shiver",
+                          "args": []
+                        }
+                      ]
+                    },
+                    "speaker": {
+                      "ref": "character",
+                      "name": "hina"
+                    },
+                    "text": {
+                      "text": [
+                        {
+                          "text": "哈啾！"
+                        },
+                        {
+                          "tag": "w",
+                          "arg": {
+                            "lit": 300
+                          }
+                        },
+                        {
+                          "text": "……让前辈见笑了。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1982,
+                    "e": 2021
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1869,
+                "e": 1879
+              }
+            },
+            {
+              "id": "98165101af2a07ca",
+              "label": {
+                "text": [
+                  {
+                    "text": "冒雨跑回家"
+                  }
+                ]
+              },
+              "body": [
+                {
+                  "id": "9ec4af4af439e369",
+                  "sig": "838acb5176c58f83",
+                  "op": "vn.say",
+                  "args": {
+                    "attrs": {
+                      "list": [
+                        {
+                          "lit": "sad"
+                        }
+                      ]
+                    },
+                    "speaker": {
+                      "ref": "character",
+                      "name": "hina"
+                    },
+                    "text": {
+                      "text": [
+                        {
+                          "text": "……"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 2042,
+                    "e": 2054
+                  }
+                },
+                {
+                  "id": "9767864af06b9e62",
+                  "sig": "5a9b3308d8b9f734",
+                  "op": "core.set",
+                  "args": {
+                    "operator": {
+                      "lit": "-="
+                    },
+                    "target": {
+                      "expr": {
+                        "var": "affection",
+                        "scope": "state"
+                      }
+                    },
+                    "value": {
+                      "expr": {
+                        "lit": 1
+                      }
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 2063,
+                    "e": 2079
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 2026,
+                "e": 2033
+              }
+            }
+          ]
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 1654,
+        "e": 1666
+      }
+    },
+    "good_end": {
+      "name": "good_end",
+      "params": [],
+      "body": [
+        {
+          "id": "1c509d652621597e",
+          "sig": "ca77ee6bba97e909",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "riverside_sunset"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 2000
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2120,
+            "e": 2157
+          }
+        },
+        {
+          "id": "2713c6652cd2c785",
+          "sig": "21459fbdc9f368c2",
+          "op": "stage.show",
+          "args": {
+            "character": {
+              "ref": "character",
+              "name": "hina",
+              "attrs": ["uniform", "smile"]
+            },
+            "position": {
+              "lit": "center"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2158,
+            "e": 2192
+          }
+        },
+        {
+          "id": "2d88eb652fdb24a4",
+          "sig": "562560b942e56ab4",
+          "op": "audio.music",
+          "args": {
+            "asset": {
+              "ref": "asset",
+              "name": "bgm/promise"
+            },
+            "fade": {
+              "lit": 2000
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2193,
+            "e": 2219
+          }
+        },
+        {
+          "id": "38301465367417f3",
+          "sig": "88ec7ac987c89653",
+          "op": "vn.say",
+          "args": {
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "前辈，这个给你。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2231,
+            "e": 2239
+          }
+        },
+        {
+          "id": "405841653aee172a",
+          "sig": "571806d374ee7831",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "blush"
+                }
+              ]
+            },
+            "motions": {
+              "list": [
+                {
+                  "call": "fidget",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "是我自己做的……护身符。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2244,
+            "e": 2271
+          }
+        },
+        {
+          "id": "47b46a653ebaa931",
+          "sig": "88ec7ac987c89653",
+          "op": "vn.say",
+          "args": {
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "下次，"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 300
+                  }
+                },
+                {
+                  "text": "下次也一起回家吧。"
+                },
+                {
+                  "motion": "nod"
+                },
+                {
+                  "text": "约好了哦。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2276,
+            "e": 2306
+          }
+        },
+        {
+          "id": "52698f65455fd310",
+          "sig": "295d9eaa14cacce8",
+          "op": "core.call",
+          "args": {
+            "args": {
+              "list": [
+                {
+                  "lit": "good"
+                }
+              ]
+            },
+            "target": {
+              "ref": "label",
+              "name": "record_ending"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2308,
+            "e": 2335
+          }
+        },
+        {
+          "id": "58d1b865485dac9f",
+          "sig": "edbc88088ad1f07a",
+          "op": "core.end",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 2336,
+            "e": 2340
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 2109,
+        "e": 2119
+      }
+    },
+    "normal_end": {
+      "name": "normal_end",
+      "params": [],
+      "body": [
+        {
+          "id": "9cbbe4cba98abda8",
+          "sig": "7a3cfd86653c9a73",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "street_night"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 1500
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2356,
+            "e": 2391
+          }
+        },
+        {
+          "id": "a7630dcbb023b0f7",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "我们在路口道别。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2392,
+            "e": 2400
+          }
+        },
+        {
+          "id": "8d3796cba1443a02",
+          "sig": "24b0cae923da018f",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "smile"
+                }
+              ]
+            },
+            "motions": {
+              "list": [
+                {
+                  "call": "wave",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "hina"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "前辈，明天见！"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2401,
+            "e": 2426
+          }
+        },
+        {
+          "id": "9493bfcba510cc09",
+          "sig": "14d3939fa64c42be",
+          "op": "core.call",
+          "args": {
+            "args": {
+              "list": [
+                {
+                  "lit": "normal"
+                }
+              ]
+            },
+            "target": {
+              "ref": "label",
+              "name": "record_ending"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2427,
+            "e": 2456
+          }
+        },
+        {
+          "id": "7c1a40cb97a128fc",
+          "sig": "edbc88088ad1f07a",
+          "op": "core.end",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 2457,
+            "e": 2461
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 2343,
+        "e": 2355
+      }
+    },
+    "bad_end": {
+      "name": "bad_end",
+      "params": [],
+      "body": [
+        {
+          "id": "d802f20910203f0a",
+          "sig": "98700695ac36e738",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "black"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 2000
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2474,
+            "e": 2500
+          }
+        },
+        {
+          "id": "e2c51b0916cffa11",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "那天之后，我再也没在走廊上遇到过她。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2501,
+            "e": 2519
+          }
+        },
+        {
+          "id": "ea1440091a91faf0",
+          "sig": "5e55246c5dffee48",
+          "op": "core.call",
+          "args": {
+            "args": {
+              "list": [
+                {
+                  "lit": "bad"
+                }
+              ]
+            },
+            "target": {
+              "ref": "label",
+              "name": "record_ending"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2520,
+            "e": 2546
+          }
+        },
+        {
+          "id": "f22e69091effb5ff",
+          "sig": "edbc88088ad1f07a",
+          "op": "core.end",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 2547,
+            "e": 2551
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 2464,
+        "e": 2473
+      }
+    },
+    "record_ending": {
+      "name": "record_ending",
+      "params": ["id"],
+      "body": [
+        {
+          "id": "5af312e2bd88123e",
+          "sig": "ba3b6825fce515b2",
+          "op": "core.set",
+          "args": {
+            "operator": {
+              "lit": "="
+            },
+            "target": {
+              "expr": {
+                "index": {
+                  "var": "endings",
+                  "scope": "persistent"
+                },
+                "at": {
+                  "var": "id",
+                  "scope": "local"
+                }
+              }
+            },
+            "value": {
+              "expr": {
+                "lit": true
+              }
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2574,
+            "e": 2594
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 2554,
+        "e": 2573
+      }
+    }
+  },
+  "state": {
+    "affection": 0,
+    "took_umbrella": false,
+    "player": "悠"
+  },
+  "persistent": {
+    "endings": {}
+  },
+  "data": {},
+  "plugins": {
+    "audio": "1.0.0",
+    "stage": "1.0.0",
+    "vn": "1.0.0"
+  }
+}

@@ -1,0 +1,1556 @@
+{
+  "version": 1,
+  "files": ["03-escape-room-room.hoshi"],
+  "labels": {
+    "start": {
+      "name": "start",
+      "params": [],
+      "body": [
+        {
+          "id": "03704a5d885e5506",
+          "sig": "ee62b4f1b3b33165",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "black"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 228,
+            "e": 240
+          }
+        },
+        {
+          "id": "0acc735d8c2ae70d",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "深夜，我在旧书库里醒来。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 241,
+            "e": 253
+          }
+        },
+        {
+          "id": "14a7985d92166d2c",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "门被反锁了，手机也没有信号。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 254,
+            "e": 268
+          }
+        },
+        {
+          "id": "1be8c15d95cc377b",
+          "sig": "7bb377f3e30054d6",
+          "op": "timer.timer",
+          "args": {
+            "duration": {
+              "lit": 300000
+            },
+            "hud": {
+              "lit": "countdown"
+            },
+            "name": {
+              "lit": "escape"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 270,
+            "e": 302
+          },
+          "handlers": [
+            {
+              "id": "6cef577d8e5fd097",
+              "event": "timeout",
+              "args": [],
+              "mods": [
+                {
+                  "name": "interrupt"
+                }
+              ],
+              "body": [
+                {
+                  "id": "87869a0d80695a19",
+                  "sig": "e88e748058dbca26",
+                  "op": "core.jump",
+                  "args": {
+                    "target": {
+                      "ref": "label",
+                      "name": "bad_end"
+                    }
+                  },
+                  "mods": [
+                    {
+                      "name": "reset"
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 381,
+                    "e": 399
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 307,
+                "e": 330
+              }
+            }
+          ]
+        },
+        {
+          "id": "269dee5d9c716ef2",
+          "sig": "ba3e635d557f0e4f",
+          "op": "core.jump",
+          "args": {
+            "target": {
+              "ref": "label",
+              "name": "stacks"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 401,
+            "e": 410
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 220,
+        "e": 227
+      }
+    },
+    "stacks": {
+      "name": "stacks",
+      "params": [],
+      "body": [
+        {
+          "id": "5e385ea3b653c19d",
+          "sig": "20c42cc9cf5d2a53",
+          "op": "room.room",
+          "args": {
+            "bg": {
+              "ref": "asset",
+              "name": "library_stacks"
+            },
+            "name": {
+              "lit": "stacks"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 422,
+            "e": 452
+          },
+          "body": [
+            {
+              "id": "737f13e99a04cddd",
+              "sig": "78659410a98087b7",
+              "op": "room.hotspot",
+              "args": {
+                "mask": {
+                  "ref": "asset",
+                  "name": "lamp"
+                },
+                "name": {
+                  "lit": "台灯"
+                },
+                "sprite": {
+                  "expr": {
+                    "cond": {
+                      "var": "lamp_on",
+                      "scope": "state"
+                    },
+                    "then": {
+                      "lit": "lamp_on"
+                    },
+                    "else": {
+                      "lit": "lamp_off"
+                    }
+                  },
+                  "reactive": true
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 563,
+                "e": 584
+              },
+              "handlers": [
+                {
+                  "id": "0ed1d45d1815dde1",
+                  "event": "click",
+                  "args": [],
+                  "body": [
+                    {
+                      "id": "a6b3c846d548724f",
+                      "sig": "eb9c2919a5e70635",
+                      "op": "core.if",
+                      "args": {},
+                      "src": {
+                        "f": 0,
+                        "s": 666,
+                        "e": 677
+                      },
+                      "branches": [
+                        {
+                          "id": "00ac157354836bfd",
+                          "cond": {
+                            "var": "lamp_on",
+                            "scope": "state"
+                          },
+                          "body": [
+                            {
+                              "id": "b88b7cc21b81382f",
+                              "sig": "d7b06535ab4e2434",
+                              "op": "vn.say",
+                              "args": {
+                                "text": {
+                                  "text": [
+                                    {
+                                      "text": "灯光昏黄，勉强能看清书架。"
+                                    }
+                                  ]
+                                }
+                              },
+                              "src": {
+                                "f": 0,
+                                "s": 694,
+                                "e": 707
+                              }
+                            }
+                          ],
+                          "src": {
+                            "f": 0,
+                            "s": 666,
+                            "e": 677
+                          }
+                        },
+                        {
+                          "id": "f6c3ec734e8d54b6",
+                          "body": [
+                            {
+                              "id": "dd948f173320867a",
+                              "sig": "d7b06535ab4e2434",
+                              "op": "vn.say",
+                              "args": {
+                                "text": {
+                                  "text": [
+                                    {
+                                      "text": "按了好几下，没有反应。灯泡好像坏了。"
+                                    }
+                                  ]
+                                }
+                              },
+                              "src": {
+                                "f": 0,
+                                "s": 742,
+                                "e": 760
+                              }
+                            }
+                          ],
+                          "src": {
+                            "f": 0,
+                            "s": 720,
+                            "e": 725
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 644,
+                    "e": 653
+                  }
+                },
+                {
+                  "id": "084fab5d1502ef9a",
+                  "event": "use",
+                  "args": [
+                    {
+                      "lit": "灯泡"
+                    }
+                  ],
+                  "body": [
+                    {
+                      "id": "3c599612e187449a",
+                      "sig": "ba67e5c90b526866",
+                      "op": "core.set",
+                      "args": {
+                        "value": {
+                          "expr": {
+                            "call": "take",
+                            "args": [
+                              {
+                                "lit": "灯泡"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 792,
+                        "e": 804
+                      }
+                    },
+                    {
+                      "id": "42dbbf12e49a32e1",
+                      "sig": "675e4bc0a2056bcf",
+                      "op": "core.set",
+                      "args": {
+                        "operator": {
+                          "lit": "="
+                        },
+                        "target": {
+                          "expr": {
+                            "var": "lamp_on",
+                            "scope": "state"
+                          }
+                        },
+                        "value": {
+                          "expr": {
+                            "lit": true
+                          }
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 817,
+                        "e": 833
+                      }
+                    },
+                    {
+                      "id": "4d90e412eb3f5cc0",
+                      "sig": "66c157d0435d2cc0",
+                      "op": "audio.sfx",
+                      "args": {
+                        "asset": {
+                          "ref": "asset",
+                          "name": "click"
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 846,
+                        "e": 856
+                      }
+                    },
+                    {
+                      "id": "54d20d12eef5270f",
+                      "sig": "ae0184ca42d1076e",
+                      "op": "vn.say",
+                      "args": {
+                        "text": {
+                          "text": [
+                            {
+                              "text": "灯亮了。书架的阴影里，露出一个小抽屉。"
+                            }
+                          ]
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 869,
+                        "e": 888
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 769,
+                    "e": 779
+                  }
+                }
+              ]
+            },
+            {
+              "id": "6b48eae9957e9816",
+              "sig": "d0c3fe5db7769a25",
+              "op": "room.hotspot",
+              "args": {
+                "area": {
+                  "call": "rect",
+                  "args": [
+                    {
+                      "lit": 840
+                    },
+                    {
+                      "lit": 620
+                    },
+                    {
+                      "lit": 180
+                    },
+                    {
+                      "lit": 90
+                    }
+                  ]
+                },
+                "name": {
+                  "lit": "抽屉"
+                },
+                "sprite": {
+                  "expr": {
+                    "cond": {
+                      "var": "drawer_open",
+                      "scope": "state"
+                    },
+                    "then": {
+                      "lit": "drawer_open"
+                    },
+                    "else": {
+                      "lit": "drawer_closed"
+                    }
+                  },
+                  "reactive": true
+                }
+              },
+              "mods": [
+                {
+                  "name": "if",
+                  "arg": {
+                    "var": "lamp_on",
+                    "scope": "state"
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 894,
+                "e": 918
+              },
+              "handlers": [
+                {
+                  "id": "063b0808238299d2",
+                  "event": "click",
+                  "args": [],
+                  "body": [
+                    {
+                      "id": "952c358c3fe73822",
+                      "sig": "ee0c965dc80b82e1",
+                      "op": "core.if",
+                      "args": {},
+                      "src": {
+                        "f": 0,
+                        "s": 1050,
+                        "e": 1065
+                      },
+                      "branches": [
+                        {
+                          "id": "2b71251dd993b41a",
+                          "cond": {
+                            "var": "drawer_open",
+                            "scope": "state"
+                          },
+                          "body": [
+                            {
+                              "id": "91caeb3e409d5456",
+                              "sig": "d7b06535ab4e2434",
+                              "op": "vn.say",
+                              "args": {
+                                "text": {
+                                  "text": [
+                                    {
+                                      "text": "抽屉里已经空了。"
+                                    }
+                                  ]
+                                }
+                              },
+                              "src": {
+                                "f": 0,
+                                "s": 1082,
+                                "e": 1090
+                              }
+                            }
+                          ],
+                          "src": {
+                            "f": 0,
+                            "s": 1050,
+                            "e": 1065
+                          }
+                        },
+                        {
+                          "id": "31f34e1ddca6a261",
+                          "body": [
+                            {
+                              "id": "dc97cf92dc39a0fb",
+                              "sig": "b27bdfcdc1decda0",
+                              "op": "play.play",
+                              "args": {
+                                "answer": {
+                                  "lit": "0614"
+                                },
+                                "digits": {
+                                  "lit": 4
+                                },
+                                "play": {
+                                  "ref": "play",
+                                  "name": "code_lock"
+                                }
+                              },
+                              "result": "ok",
+                              "src": {
+                                "f": 0,
+                                "s": 1125,
+                                "e": 1169
+                              }
+                            },
+                            {
+                              "id": "d556a692d883d6ac",
+                              "sig": "aea129e3e61efe30",
+                              "op": "core.if",
+                              "args": {},
+                              "src": {
+                                "f": 0,
+                                "s": 1186,
+                                "e": 1192
+                              },
+                              "branches": [
+                                {
+                                  "id": "b767a98318289188",
+                                  "cond": {
+                                    "var": "ok",
+                                    "scope": "local"
+                                  },
+                                  "body": [
+                                    {
+                                      "id": "5a3eb91fabeb38f0",
+                                      "sig": "a923c14427b2b10e",
+                                      "op": "core.set",
+                                      "args": {
+                                        "operator": {
+                                          "lit": "="
+                                        },
+                                        "target": {
+                                          "expr": {
+                                            "var": "drawer_open",
+                                            "scope": "state"
+                                          }
+                                        },
+                                        "value": {
+                                          "expr": {
+                                            "lit": true
+                                          }
+                                        }
+                                      },
+                                      "src": {
+                                        "f": 0,
+                                        "s": 1213,
+                                        "e": 1233
+                                      }
+                                    },
+                                    {
+                                      "id": "6258e21fb058f3ff",
+                                      "sig": "c0b5a67a4c4f0723",
+                                      "op": "audio.sfx",
+                                      "args": {
+                                        "asset": {
+                                          "ref": "asset",
+                                          "name": "drawer_open"
+                                        }
+                                      },
+                                      "src": {
+                                        "f": 0,
+                                        "s": 1254,
+                                        "e": 1270
+                                      }
+                                    },
+                                    {
+                                      "id": "482d6b1fa1797d0a",
+                                      "sig": "d4d0ee76a16296db",
+                                      "op": "vn.say",
+                                      "args": {
+                                        "text": {
+                                          "text": [
+                                            {
+                                              "text": "抽屉弹开了。里面是一把"
+                                            },
+                                            {
+                                              "tag": "b"
+                                            },
+                                            {
+                                              "text": "铜钥匙"
+                                            },
+                                            {
+                                              "close": "b"
+                                            },
+                                            {
+                                              "text": "。"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "src": {
+                                        "f": 0,
+                                        "s": 1291,
+                                        "e": 1313
+                                      }
+                                    },
+                                    {
+                                      "id": "52ef941fa8293811",
+                                      "sig": "c5d04a2ca041c690",
+                                      "op": "core.set",
+                                      "args": {
+                                        "value": {
+                                          "expr": {
+                                            "call": "give",
+                                            "args": [
+                                              {
+                                                "lit": "铜钥匙"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "src": {
+                                        "f": 0,
+                                        "s": 1334,
+                                        "e": 1347
+                                      }
+                                    }
+                                  ],
+                                  "src": {
+                                    "f": 0,
+                                    "s": 1186,
+                                    "e": 1192
+                                  }
+                                },
+                                {
+                                  "id": "bea8d2831bde5bd7",
+                                  "body": [
+                                    {
+                                      "id": "00a5d4cc31f09c8d",
+                                      "sig": "d4d0ee76a16296db",
+                                      "op": "vn.say",
+                                      "args": {
+                                        "text": {
+                                          "text": [
+                                            {
+                                              "text": "密码不对。"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "src": {
+                                        "f": 0,
+                                        "s": 1390,
+                                        "e": 1395
+                                      }
+                                    }
+                                  ],
+                                  "src": {
+                                    "f": 0,
+                                    "s": 1364,
+                                    "e": 1369
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          "src": {
+                            "f": 0,
+                            "s": 1103,
+                            "e": 1108
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 1028,
+                    "e": 1037
+                  }
+                }
+              ]
+            },
+            {
+              "id": "a61705e9b64956b7",
+              "sig": "7d646fc0750a3033",
+              "op": "room.hotspot",
+              "args": {
+                "area": {
+                  "call": "polygon",
+                  "args": [
+                    {
+                      "lit": 120
+                    },
+                    {
+                      "lit": 200
+                    },
+                    {
+                      "lit": 260
+                    },
+                    {
+                      "lit": 190
+                    },
+                    {
+                      "lit": 270
+                    },
+                    {
+                      "lit": 380
+                    },
+                    {
+                      "lit": 130
+                    },
+                    {
+                      "lit": 390
+                    }
+                  ]
+                },
+                "name": {
+                  "lit": "日历"
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 1401,
+                "e": 1412
+              },
+              "handlers": [
+                {
+                  "id": "61fd712caee978f3",
+                  "event": "click",
+                  "args": [],
+                  "mods": [
+                    {
+                      "name": "once"
+                    }
+                  ],
+                  "body": [
+                    {
+                      "id": "ac5ef3c655b9cc6d",
+                      "sig": "7f06ab434873ab81",
+                      "op": "vn.say",
+                      "args": {
+                        "text": {
+                          "text": [
+                            {
+                              "text": "一本停在六月的旧日历。"
+                            }
+                          ]
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1507,
+                        "e": 1518
+                      }
+                    },
+                    {
+                      "id": "a19bcac64f085e66",
+                      "sig": "7f06ab434873ab81",
+                      "op": "vn.say",
+                      "args": {
+                        "text": {
+                          "text": [
+                            {
+                              "text": "十四号被红笔圈了起来。"
+                            }
+                          ]
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1531,
+                        "e": 1542
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 1478,
+                    "e": 1494
+                  }
+                },
+                {
+                  "id": "5756482ca85085a4",
+                  "event": "click",
+                  "args": [],
+                  "body": [
+                    {
+                      "id": "01f8c901df823550",
+                      "sig": "7f06ab434873ab81",
+                      "op": "vn.say",
+                      "args": {
+                        "text": {
+                          "text": [
+                            {
+                              "text": "六月十四日。"
+                            },
+                            {
+                              "tag": "w",
+                              "arg": {
+                                "lit": 300
+                              }
+                            },
+                            {
+                              "text": "那天发生了什么？"
+                            }
+                          ]
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1573,
+                        "e": 1594
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 1551,
+                    "e": 1560
+                  }
+                }
+              ]
+            },
+            {
+              "id": "9ed5dce9b2938c68",
+              "sig": "041447ddec36536d",
+              "op": "room.hotspot",
+              "args": {
+                "mask": {
+                  "ref": "asset",
+                  "name": "door"
+                },
+                "name": {
+                  "lit": "门"
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 1600,
+                "e": 1620
+              },
+              "handlers": [
+                {
+                  "id": "f714d295957c901c",
+                  "event": "click",
+                  "args": [],
+                  "body": [
+                    {
+                      "id": "1cfb4f71a11e9a98",
+                      "sig": "7f06ab434873ab81",
+                      "op": "vn.say",
+                      "args": {
+                        "text": {
+                          "text": [
+                            {
+                              "text": "门锁着。"
+                            }
+                          ]
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1651,
+                        "e": 1655
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 1629,
+                    "e": 1638
+                  }
+                },
+                {
+                  "id": "fe55fb9599325a6b",
+                  "event": "use",
+                  "args": [
+                    {
+                      "lit": "铜钥匙"
+                    }
+                  ],
+                  "body": [
+                    {
+                      "id": "e4401cc51a516095",
+                      "sig": "85af97f915d9f1f7",
+                      "op": "core.set",
+                      "args": {
+                        "value": {
+                          "expr": {
+                            "call": "take",
+                            "args": [
+                              {
+                                "lit": "铜钥匙"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1688,
+                        "e": 1701
+                      }
+                    },
+                    {
+                      "id": "dc0af3c515ccddce",
+                      "sig": "b9c54e5518eb08dc",
+                      "op": "audio.sfx",
+                      "args": {
+                        "asset": {
+                          "ref": "asset",
+                          "name": "unlock"
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1714,
+                        "e": 1725
+                      }
+                    },
+                    {
+                      "id": "f55d6ac523f46403",
+                      "sig": "75d8f71b8fb8d145",
+                      "op": "core.jump",
+                      "args": {
+                        "target": {
+                          "ref": "label",
+                          "name": "corridor"
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1738,
+                        "e": 1749
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 1664,
+                    "e": 1675
+                  }
+                },
+                {
+                  "id": "e5dc84958bc2c4f6",
+                  "event": "use",
+                  "args": [
+                    {
+                      "wildcard": true
+                    }
+                  ],
+                  "body": [
+                    {
+                      "id": "4153e0701675b95e",
+                      "sig": "ae0184ca42d1076e",
+                      "op": "vn.say",
+                      "args": {
+                        "text": {
+                          "text": [
+                            {
+                              "text": "这个打不开门。"
+                            }
+                          ]
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1780,
+                        "e": 1787
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 1758,
+                    "e": 1767
+                  }
+                }
+              ]
+            },
+            {
+              "id": "96acb7e9ae17e7c9",
+              "sig": "cbda752fd5ad9ba1",
+              "op": "room.hotspot",
+              "args": {
+                "area": {
+                  "call": "rect",
+                  "args": [
+                    {
+                      "lit": 1600
+                    },
+                    {
+                      "lit": 80
+                    },
+                    {
+                      "lit": 200
+                    },
+                    {
+                      "lit": 120
+                    }
+                  ]
+                },
+                "name": {
+                  "lit": "通风口"
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 1793,
+                "e": 1805
+              },
+              "handlers": [
+                {
+                  "id": "d63c8da0a86d757d",
+                  "event": "click",
+                  "args": [],
+                  "body": [
+                    {
+                      "id": "cbd8689061aa5823",
+                      "sig": "20a9d4b995a8d24d",
+                      "op": "core.jump",
+                      "args": {
+                        "target": {
+                          "ref": "label",
+                          "name": "vent"
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 1874,
+                        "e": 1881
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 1852,
+                    "e": 1861
+                  }
+                }
+              ]
+            }
+          ],
+          "handlers": [
+            {
+              "id": "3be629ffcc47e471",
+              "event": "enter",
+              "args": [],
+              "mods": [
+                {
+                  "name": "once"
+                }
+              ],
+              "body": [
+                {
+                  "id": "83a16e45375e230f",
+                  "sig": "fb8fb1a349671d74",
+                  "op": "vn.say",
+                  "args": {
+                    "text": {
+                      "text": [
+                        {
+                          "text": "好暗……得先找到光源。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 482,
+                    "e": 493
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 457,
+                "e": 473
+              }
+            },
+            {
+              "id": "312400ffc598296a",
+              "event": "idle",
+              "args": [
+                {
+                  "lit": 30000
+                }
+              ],
+              "body": [
+                {
+                  "id": "fcee025bf8802a5a",
+                  "sig": "3829ef9cda3d8ba1",
+                  "op": "core.if",
+                  "args": {},
+                  "src": {
+                    "f": 0,
+                    "s": 520,
+                    "e": 532
+                  },
+                  "branches": [
+                    {
+                      "id": "e3b02047bb510ffa",
+                      "cond": {
+                        "unary": "!",
+                        "arg": {
+                          "var": "lamp_on",
+                          "scope": "state"
+                        }
+                      },
+                      "body": [
+                        {
+                          "id": "f2df247c886cbc4e",
+                          "sig": "79965ef40550ddb9",
+                          "op": "vn.say",
+                          "args": {
+                            "text": {
+                              "text": [
+                                {
+                                  "text": "（墙边好像有一盏台灯。）"
+                                }
+                              ]
+                            }
+                          },
+                          "src": {
+                            "f": 0,
+                            "s": 545,
+                            "e": 557
+                          }
+                        }
+                      ],
+                      "src": {
+                        "f": 0,
+                        "s": 520,
+                        "e": 532
+                      }
+                    }
+                  ]
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 499,
+                "e": 511
+              }
+            }
+          ]
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 413,
+        "e": 421
+      }
+    },
+    "vent": {
+      "name": "vent",
+      "params": [],
+      "body": [
+        {
+          "id": "4a8aa099cdc49273",
+          "sig": "b82c5a9cc8d630e9",
+          "op": "room.room",
+          "args": {
+            "bg": {
+              "ref": "asset",
+              "name": "vent_closeup"
+            },
+            "name": {
+              "lit": "vent"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 1891,
+            "e": 1917
+          },
+          "body": [
+            {
+              "id": "6afcd2a78281d475",
+              "sig": "5aa2145c264c2663",
+              "op": "room.hotspot",
+              "args": {
+                "area": {
+                  "call": "rect",
+                  "args": [
+                    {
+                      "lit": 700
+                    },
+                    {
+                      "lit": 400
+                    },
+                    {
+                      "lit": 160
+                    },
+                    {
+                      "lit": 160
+                    }
+                  ]
+                },
+                "name": {
+                  "lit": "灯泡"
+                }
+              },
+              "mods": [
+                {
+                  "name": "if",
+                  "arg": {
+                    "binary": "&&",
+                    "left": {
+                      "unary": "!",
+                      "arg": {
+                        "call": "has",
+                        "args": [
+                          {
+                            "lit": "灯泡"
+                          }
+                        ]
+                      }
+                    },
+                    "right": {
+                      "unary": "!",
+                      "arg": {
+                        "var": "lamp_on",
+                        "scope": "state"
+                      }
+                    }
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1922,
+                "e": 1962
+              },
+              "handlers": [
+                {
+                  "id": "af6a30bfc60160e9",
+                  "event": "click",
+                  "args": [],
+                  "body": [
+                    {
+                      "id": "22b70269926bfe67",
+                      "sig": "4348d8d876c0597f",
+                      "op": "core.set",
+                      "args": {
+                        "value": {
+                          "expr": {
+                            "call": "give",
+                            "args": [
+                              {
+                                "lit": "灯泡"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 2031,
+                        "e": 2043
+                      }
+                    },
+                    {
+                      "id": "1c4ed9698f6e24d8",
+                      "sig": "7f06ab434873ab81",
+                      "op": "vn.say",
+                      "args": {
+                        "text": {
+                          "text": [
+                            {
+                              "text": "通风口深处卡着一个灯泡。"
+                            }
+                          ]
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 2056,
+                        "e": 2068
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 2009,
+                    "e": 2018
+                  }
+                }
+              ]
+            },
+            {
+              "id": "6479a9a77f6d332e",
+              "sig": "e76ec6768271ba59",
+              "op": "room.hotspot",
+              "args": {
+                "area": {
+                  "call": "edge",
+                  "args": [
+                    {
+                      "lit": "bottom"
+                    }
+                  ]
+                },
+                "cursor": {
+                  "lit": "back"
+                },
+                "name": {
+                  "lit": "返回"
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 2074,
+                "e": 2085
+              },
+              "handlers": [
+                {
+                  "id": "1ecd0ba48fc36fba",
+                  "event": "click",
+                  "args": [],
+                  "body": [
+                    {
+                      "id": "1cd4fb4123d10eda",
+                      "sig": "ccb80d994f5366b3",
+                      "op": "core.jump",
+                      "args": {
+                        "target": {
+                          "ref": "label",
+                          "name": "stacks"
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 2162,
+                        "e": 2171
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 2140,
+                    "e": 2149
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 1884,
+        "e": 1890
+      }
+    },
+    "corridor": {
+      "name": "corridor",
+      "params": [],
+      "body": [
+        {
+          "id": "e37eaf48a771cebc",
+          "sig": "92a45a0cb1b71c00",
+          "op": "timer.timer",
+          "args": {
+            "name": {
+              "lit": "escape"
+            },
+            "stop": {
+              "lit": true
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2185,
+            "e": 2203
+          }
+        },
+        {
+          "id": "ee25d848ae0ac20b",
+          "sig": "cf662fe0db1dc09e",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "corridor_dawn"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 2000
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2204,
+            "e": 2238
+          }
+        },
+        {
+          "id": "d3f961489f299816",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "门外是熟悉的走廊。天快亮了。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2239,
+            "e": 2253
+          }
+        },
+        {
+          "id": "dc2f8a48a3afcddd",
+          "sig": "335e3f44007f2969",
+          "op": "core.end",
+          "args": {
+            "ending": {
+              "lit": "good"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2254,
+            "e": 2263
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 2174,
+        "e": 2184
+      }
+    },
+    "bad_end": {
+      "name": "bad_end",
+      "params": [],
+      "body": [
+        {
+          "id": "6141401bfc593a0d",
+          "sig": "809fd43487e72899",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "black"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 1000
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2276,
+            "e": 2302
+          }
+        },
+        {
+          "id": "59e5171bf88ca806",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "走廊里传来了脚步声。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2303,
+            "e": 2313
+          }
+        },
+        {
+          "id": "725d8e1c05fa8a7b",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "……来不及了。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2314,
+            "e": 2321
+          }
+        },
+        {
+          "id": "6b1c651c0244c02c",
+          "sig": "b254c5cbcedcc335",
+          "op": "core.end",
+          "args": {
+            "ending": {
+              "lit": "bad"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 2322,
+            "e": 2330
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 2266,
+        "e": 2275
+      }
+    }
+  },
+  "state": {
+    "lamp_on": false,
+    "drawer_open": false
+  },
+  "persistent": {},
+  "data": {},
+  "plugins": {
+    "audio": "1.0.0",
+    "inventory": "1.0.0",
+    "play": "1.0.0",
+    "room": "1.0.0",
+    "stage": "1.0.0",
+    "timer": "1.0.0",
+    "vn": "1.0.0"
+  }
+}

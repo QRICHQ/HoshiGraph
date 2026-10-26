@@ -1,0 +1,1580 @@
+{
+  "version": 1,
+  "files": ["04-impostor-main.hoshi", "04-impostor-visitors.hoshi"],
+  "labels": {
+    "start": {
+      "name": "start",
+      "params": [],
+      "body": [
+        {
+          "id": "859e6423a95c5a37",
+          "sig": "850c31c0809332b9",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "guard_booth_night"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 1000
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 279,
+            "e": 317
+          }
+        },
+        {
+          "id": "7e5d3b23a5a68fe8",
+          "sig": "965831a128099f1a",
+          "op": "audio.music",
+          "args": {
+            "asset": {
+              "ref": "asset",
+              "name": "bgm/night_shift"
+            },
+            "loop": {
+              "lit": true
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 318,
+            "e": 345
+          }
+        },
+        {
+          "id": "76341623a12aeb49",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "我是这栋公寓的夜班门卫。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 346,
+            "e": 358
+          }
+        },
+        {
+          "id": "6b71ed239a7b3042",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "规则只有一条："
+                },
+                {
+                  "tag": "b"
+                },
+                {
+                  "text": "不要给\"它们\"开门"
+                },
+                {
+                  "close": "b"
+                },
+                {
+                  "text": "。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 359,
+            "e": 383
+          }
+        },
+        {
+          "id": "64fcc0239772c58b",
+          "sig": "5c7cb587ef1b0b9f",
+          "op": "core.jump",
+          "args": {
+            "target": {
+              "ref": "label",
+              "name": "night_loop"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 384,
+            "e": 397
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 271,
+        "e": 278
+      }
+    },
+    "night_loop": {
+      "name": "night_loop",
+      "params": [],
+      "body": [
+        {
+          "id": "4a327ce199bb1496",
+          "sig": "19a85cecdec377ba",
+          "op": "vn.title",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "第 "
+                },
+                {
+                  "expr": {
+                    "var": "night",
+                    "scope": "state"
+                  }
+                },
+                {
+                  "text": " 夜"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 413,
+            "e": 434
+          }
+        },
+        {
+          "id": "5268a5e19e414a5d",
+          "sig": "3a2ee39514db3545",
+          "op": "stage.scene",
+          "args": {
+            "background": {
+              "ref": "asset",
+              "name": "guard_booth_night"
+            },
+            "transition": {
+              "call": "fade",
+              "args": [
+                {
+                  "lit": 500
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 435,
+            "e": 475
+          }
+        },
+        {
+          "id": "59b7cae1a2034b3c",
+          "sig": "5305492e7b07423f",
+          "op": "core.for",
+          "args": {
+            "iterable": {
+              "expr": {
+                "index": {
+                  "member": {
+                    "var": "visitors",
+                    "scope": "data"
+                  },
+                  "name": "nights"
+                },
+                "at": {
+                  "var": "night",
+                  "scope": "state"
+                }
+              }
+            },
+            "variable": {
+              "lit": "v"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 477,
+            "e": 509
+          },
+          "body": [
+            {
+              "id": "495f7288da221ca0",
+              "sig": "d0890bca08ff6b97",
+              "op": "audio.sfx",
+              "args": {
+                "asset": {
+                  "ref": "asset",
+                  "name": "doorbell"
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 514,
+                "e": 527
+              }
+            },
+            {
+              "id": "50a09b88ddd7e6ef",
+              "sig": "aa62627f9f3fadea",
+              "op": "play.play",
+              "args": {
+                "play": {
+                  "ref": "play",
+                  "name": "inspect"
+                },
+                "visitor": {
+                  "expr": {
+                    "var": "v",
+                    "scope": "local"
+                  }
+                }
+              },
+              "result": "verdict",
+              "src": {
+                "f": 0,
+                "s": 532,
+                "e": 569
+              }
+            },
+            {
+              "id": "36742488cef6bcfa",
+              "sig": "ba6f66227cdb2e5c",
+              "op": "core.if",
+              "args": {},
+              "src": {
+                "f": 0,
+                "s": 574,
+                "e": 595
+              },
+              "branches": [
+                {
+                  "id": "425cba85c92d2a86",
+                  "cond": {
+                    "binary": "==",
+                    "left": {
+                      "var": "verdict",
+                      "scope": "local"
+                    },
+                    "right": {
+                      "lit": "open"
+                    }
+                  },
+                  "body": [
+                    {
+                      "id": "9f8282ccfca7fd6e",
+                      "sig": "70bd1167a1a2a90c",
+                      "op": "core.if",
+                      "args": {},
+                      "src": {
+                        "f": 0,
+                        "s": 604,
+                        "e": 618
+                      },
+                      "branches": [
+                        {
+                          "id": "d119a1bdbf21629a",
+                          "cond": {
+                            "member": {
+                              "var": "v",
+                              "scope": "local"
+                            },
+                            "name": "impostor"
+                          },
+                          "body": [
+                            {
+                              "id": "5880aa398ec8a11a",
+                              "sig": "fc6a9a4c6fc9258d",
+                              "op": "core.set",
+                              "args": {
+                                "operator": {
+                                  "lit": "+="
+                                },
+                                "target": {
+                                  "expr": {
+                                    "var": "let_in_impostors",
+                                    "scope": "state"
+                                  }
+                                },
+                                "value": {
+                                  "expr": {
+                                    "lit": 1
+                                  }
+                                }
+                              },
+                              "src": {
+                                "f": 0,
+                                "s": 631,
+                                "e": 654
+                              }
+                            }
+                          ],
+                          "src": {
+                            "f": 0,
+                            "s": 604,
+                            "e": 618
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "a96babcd029fc7b5",
+                      "sig": "8a2916818d8624b6",
+                      "op": "core.call",
+                      "args": {
+                        "target": {
+                          "expr": {
+                            "binary": "+",
+                            "left": {
+                              "member": {
+                                "var": "v",
+                                "scope": "local"
+                              },
+                              "name": "script"
+                            },
+                            "right": {
+                              "lit": ".let_in"
+                            }
+                          }
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 663,
+                        "e": 692
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 574,
+                    "e": 595
+                  }
+                },
+                {
+                  "id": "49b8e385ccf9bc8d",
+                  "body": [
+                    {
+                      "id": "97df408534917073",
+                      "sig": "23a44c7f2a0136fc",
+                      "op": "core.if",
+                      "args": {},
+                      "src": {
+                        "f": 0,
+                        "s": 711,
+                        "e": 726
+                      },
+                      "branches": [
+                        {
+                          "id": "50708f25266e1ce5",
+                          "cond": {
+                            "unary": "!",
+                            "arg": {
+                              "member": {
+                                "var": "v",
+                                "scope": "local"
+                              },
+                              "name": "impostor"
+                            }
+                          },
+                          "body": [
+                            {
+                              "id": "b6592ce6113ab31b",
+                              "sig": "a3a83a842d15919c",
+                              "op": "core.set",
+                              "args": {
+                                "operator": {
+                                  "lit": "+="
+                                },
+                                "target": {
+                                  "expr": {
+                                    "var": "turned_away_residents",
+                                    "scope": "state"
+                                  }
+                                },
+                                "value": {
+                                  "expr": {
+                                    "lit": 1
+                                  }
+                                }
+                              },
+                              "src": {
+                                "f": 0,
+                                "s": 739,
+                                "e": 767
+                              }
+                            }
+                          ],
+                          "src": {
+                            "f": 0,
+                            "s": 711,
+                            "e": 726
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "8d3817852df87d24",
+                      "sig": "ef7fe47ab2b6d159",
+                      "op": "core.call",
+                      "args": {
+                        "target": {
+                          "expr": {
+                            "binary": "+",
+                            "left": {
+                              "member": {
+                                "var": "v",
+                                "scope": "local"
+                              },
+                              "name": "script"
+                            },
+                            "right": {
+                              "lit": ".refused"
+                            }
+                          }
+                        }
+                      },
+                      "src": {
+                        "f": 0,
+                        "s": 776,
+                        "e": 806
+                      }
+                    }
+                  ],
+                  "src": {
+                    "f": 0,
+                    "s": 697,
+                    "e": 702
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "645ef3e1a89c3e8b",
+          "sig": "4245be3613129417",
+          "op": "core.call",
+          "args": {
+            "target": {
+              "ref": "label",
+              "name": "night_report"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 808,
+            "e": 826
+          }
+        },
+        {
+          "id": "6ad420e1aba4a942",
+          "sig": "ade0c1d9c8672e66",
+          "op": "core.set",
+          "args": {
+            "operator": {
+              "lit": "+="
+            },
+            "target": {
+              "expr": {
+                "var": "night",
+                "scope": "state"
+              }
+            },
+            "value": {
+              "expr": {
+                "lit": 1
+              }
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 827,
+            "e": 839
+          }
+        },
+        {
+          "id": "759649e1b2546449",
+          "sig": "20ff5c77bc8e2f5c",
+          "op": "core.if",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 840,
+            "e": 853
+          },
+          "branches": [
+            {
+              "id": "f04630d91b6a510f",
+              "cond": {
+                "binary": ">",
+                "left": {
+                  "var": "night",
+                  "scope": "state"
+                },
+                "right": {
+                  "lit": 3
+                }
+              },
+              "body": [
+                {
+                  "id": "5988864d7bf05961",
+                  "sig": "0f0b07b1a4b797b6",
+                  "op": "core.jump",
+                  "args": {
+                    "target": {
+                      "ref": "label",
+                      "name": "ending"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 858,
+                    "e": 867
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 840,
+                "e": 853
+              }
+            }
+          ]
+        },
+        {
+          "id": "7dbf6ee1b6d008e8",
+          "sig": "5c7cb587ef1b0b9f",
+          "op": "core.jump",
+          "args": {
+            "target": {
+              "ref": "label",
+              "name": "night_loop"
+            }
+          },
+          "src": {
+            "f": 0,
+            "s": 868,
+            "e": 881
+          }
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 400,
+        "e": 412
+      }
+    },
+    "night_report": {
+      "name": "night_report",
+      "params": [],
+      "body": [
+        {
+          "id": "b92eda32bf41703e",
+          "sig": "1e4b5238f2a717f0",
+          "op": "vn.nvl",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 899,
+            "e": 903
+          },
+          "body": [
+            {
+              "id": "3914aba3cc6a567e",
+              "sig": "4f57dcd03d96e44e",
+              "op": "vn.say",
+              "args": {
+                "text": {
+                  "text": [
+                    {
+                      "text": "第 "
+                    },
+                    {
+                      "expr": {
+                        "var": "night",
+                        "scope": "state"
+                      }
+                    },
+                    {
+                      "text": " 夜结束。"
+                    }
+                  ]
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 908,
+                "e": 923
+              }
+            },
+            {
+              "id": "43d7d4a3d31bc485",
+              "sig": "4f57dcd03d96e44e",
+              "op": "vn.say",
+              "args": {
+                "text": {
+                  "text": [
+                    {
+                      "text": "放进来的\"它们\"："
+                    },
+                    {
+                      "expr": {
+                        "var": "let_in_impostors",
+                        "scope": "state"
+                      }
+                    }
+                  ]
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 928,
+                "e": 956
+              }
+            },
+            {
+              "id": "4a4cf9a3d62421a4",
+              "sig": "4f57dcd03d96e44e",
+              "op": "vn.say",
+              "args": {
+                "text": {
+                  "text": [
+                    {
+                      "text": "被拒之门外的住户："
+                    },
+                    {
+                      "expr": {
+                        "var": "turned_away_residents",
+                        "scope": "state"
+                      }
+                    }
+                  ]
+                }
+              },
+              "src": {
+                "f": 0,
+                "s": 961,
+                "e": 994
+              }
+            }
+          ]
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 884,
+        "e": 898
+      }
+    },
+    "ending": {
+      "name": "ending",
+      "params": [],
+      "body": [
+        {
+          "id": "337f9e164c7d274c",
+          "sig": "3488df4044e984b1",
+          "op": "core.if",
+          "args": {},
+          "src": {
+            "f": 0,
+            "s": 1006,
+            "e": 1062
+          },
+          "branches": [
+            {
+              "id": "746c10ff4e74c534",
+              "cond": {
+                "binary": "&&",
+                "left": {
+                  "binary": "==",
+                  "left": {
+                    "var": "let_in_impostors",
+                    "scope": "state"
+                  },
+                  "right": {
+                    "lit": 0
+                  }
+                },
+                "right": {
+                  "binary": "==",
+                  "left": {
+                    "var": "turned_away_residents",
+                    "scope": "state"
+                  },
+                  "right": {
+                    "lit": 0
+                  }
+                }
+              },
+              "body": [
+                {
+                  "id": "dce5da56972cd290",
+                  "sig": "701899e8ad9c4c10",
+                  "op": "stage.scene",
+                  "args": {
+                    "background": {
+                      "ref": "asset",
+                      "name": "dawn"
+                    },
+                    "transition": {
+                      "call": "fade",
+                      "args": [
+                        {
+                          "lit": 2000
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1067,
+                    "e": 1092
+                  }
+                },
+                {
+                  "id": "e34e03569a2aac1f",
+                  "sig": "4ca91607d92750ae",
+                  "op": "vn.say",
+                  "args": {
+                    "text": {
+                      "text": [
+                        {
+                          "text": "天亮了。所有人都平安无事。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1097,
+                    "e": 1110
+                  }
+                },
+                {
+                  "id": "cad48c568cbb16aa",
+                  "sig": "afea05f55008b194",
+                  "op": "core.end",
+                  "args": {
+                    "ending": {
+                      "lit": "perfect"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1115,
+                    "e": 1127
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1006,
+                "e": 1062
+              }
+            },
+            {
+              "id": "7ad339ff5170ebc3",
+              "cond": {
+                "binary": "==",
+                "left": {
+                  "var": "let_in_impostors",
+                  "scope": "state"
+                },
+                "right": {
+                  "lit": 0
+                }
+              },
+              "body": [
+                {
+                  "id": "db9a8661ef09faad",
+                  "sig": "701899e8ad9c4c10",
+                  "op": "stage.scene",
+                  "args": {
+                    "background": {
+                      "ref": "asset",
+                      "name": "dawn"
+                    },
+                    "transition": {
+                      "call": "fade",
+                      "args": [
+                        {
+                          "lit": 2000
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1160,
+                    "e": 1185
+                  }
+                },
+                {
+                  "id": "d43e5d61eb3d68a6",
+                  "sig": "4ca91607d92750ae",
+                  "op": "vn.say",
+                  "args": {
+                    "text": {
+                      "text": [
+                        {
+                          "text": "公寓里没有混进\"它们\"。"
+                        },
+                        {
+                          "tag": "w",
+                          "arg": {
+                            "lit": 500
+                          }
+                        },
+                        {
+                          "text": "但有些住户，再也没有回来。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1190,
+                    "e": 1222
+                  }
+                },
+                {
+                  "id": "ee6ad461fa1e929b",
+                  "sig": "ffa8e75887def10b",
+                  "op": "core.end",
+                  "args": {
+                    "ending": {
+                      "lit": "cold"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1227,
+                    "e": 1236
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1128,
+                "e": 1155
+              }
+            },
+            {
+              "id": "6180c2ff4349658e",
+              "body": [
+                {
+                  "id": "4abc8b73f114d956",
+                  "sig": "16d0959453713b1a",
+                  "op": "stage.scene",
+                  "args": {
+                    "background": {
+                      "ref": "asset",
+                      "name": "guard_booth_night"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1247,
+                    "e": 1271
+                  }
+                },
+                {
+                  "id": "52f2b473f59b0f1d",
+                  "sig": "f49d52c1a78858b5",
+                  "op": "audio.sfx",
+                  "args": {
+                    "asset": {
+                      "ref": "asset",
+                      "name": "knock_inside"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1276,
+                    "e": 1293
+                  }
+                },
+                {
+                  "id": "5da6d973fc3e85fc",
+                  "sig": "4ca91607d92750ae",
+                  "op": "vn.say",
+                  "args": {
+                    "text": {
+                      "text": [
+                        {
+                          "text": "敲门声……"
+                        },
+                        {
+                          "tag": "w",
+                          "arg": {
+                            "lit": 1000
+                          }
+                        },
+                        {
+                          "text": "是从"
+                        },
+                        {
+                          "tag": "b"
+                        },
+                        {
+                          "text": "里面"
+                        },
+                        {
+                          "close": "b"
+                        },
+                        {
+                          "text": "传来的。"
+                        }
+                      ]
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1298,
+                    "e": 1323
+                  }
+                },
+                {
+                  "id": "64e80273fff4504b",
+                  "sig": "257d4495edb3f72a",
+                  "op": "core.end",
+                  "args": {
+                    "ending": {
+                      "lit": "bad"
+                    }
+                  },
+                  "src": {
+                    "f": 0,
+                    "s": 1328,
+                    "e": 1336
+                  }
+                }
+              ],
+              "src": {
+                "f": 0,
+                "s": 1237,
+                "e": 1242
+              }
+            }
+          ]
+        }
+      ],
+      "src": {
+        "f": 0,
+        "s": 997,
+        "e": 1005
+      }
+    },
+    "v_tanaka": {
+      "name": "v_tanaka",
+      "params": [],
+      "body": [],
+      "src": {
+        "f": 1,
+        "s": 120,
+        "e": 130
+      }
+    },
+    "v_tanaka.greet": {
+      "name": "v_tanaka.greet",
+      "params": [],
+      "body": [
+        {
+          "id": "7968f3cb35d22509",
+          "sig": "3bd3d8cef59b6724",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "tired"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "tanaka"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "晚上好。302 的田中，加班回来晚了。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 140,
+            "e": 173
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 131,
+        "e": 139
+      }
+    },
+    "v_tanaka.ask_id": {
+      "name": "v_tanaka.ask_id",
+      "params": [],
+      "body": [
+        {
+          "id": "392521eebf3b704f",
+          "sig": "8b80bdc2ab3afb8f",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "normal"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "tanaka"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "证件？"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 300
+                  }
+                },
+                {
+                  "text": "给。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 184,
+            "e": 211
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 174,
+        "e": 183
+      }
+    },
+    "v_tanaka.ask_reason": {
+      "name": "v_tanaka.ask_reason",
+      "params": [],
+      "body": [
+        {
+          "id": "d18e52f3b46e7a24",
+          "sig": "32795e4ee0c21467",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "tired"
+                }
+              ]
+            },
+            "motions": {
+              "list": [
+                {
+                  "call": "sigh",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "tanaka"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "项目上线，你懂的。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 226,
+            "e": 255
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 212,
+        "e": 225
+      }
+    },
+    "v_tanaka.let_in": {
+      "name": "v_tanaka.let_in",
+      "params": [],
+      "body": [
+        {
+          "id": "9e87675bab1b9579",
+          "sig": "801fad465f45ee76",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "smile"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "tanaka"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "谢了，晚安。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 266,
+            "e": 286
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 256,
+        "e": 265
+      }
+    },
+    "v_tanaka.refused": {
+      "name": "v_tanaka.refused",
+      "params": [],
+      "body": [
+        {
+          "id": "1b4a9b32db7cc9d6",
+          "sig": "fc1a854f6ea31de1",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "angry"
+                }
+              ]
+            },
+            "motions": {
+              "list": [
+                {
+                  "call": "shake",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "tanaka"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "喂！我可是住在这里的！"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 298,
+            "e": 330
+          }
+        },
+        {
+          "id": "2380c432e002ff9d",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "他骂骂咧咧地走了。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 331,
+            "e": 340
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 287,
+        "e": 297
+      }
+    },
+    "v_suzuki_fake": {
+      "name": "v_suzuki_fake",
+      "params": [],
+      "body": [],
+      "src": {
+        "f": 1,
+        "s": 343,
+        "e": 358
+      }
+    },
+    "v_suzuki_fake.greet": {
+      "name": "v_suzuki_fake.greet",
+      "params": [],
+      "body": [
+        {
+          "id": "d65a4f2b38c85d7a",
+          "sig": "5db88244c760dcf6",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "normal"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "suzuki_fake"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "晚上好。"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 1000
+                  }
+                },
+                {
+                  "text": "302 的……"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 500
+                  }
+                },
+                {
+                  "text": "铃木。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 368,
+            "e": 416
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 359,
+        "e": 367
+      }
+    },
+    "v_suzuki_fake.ask_id": {
+      "name": "v_suzuki_fake.ask_id",
+      "params": [],
+      "body": [
+        {
+          "id": "888fa62d05df1e52",
+          "sig": "08596b72703c3e79",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "normal"
+                }
+              ]
+            },
+            "motions": {
+              "list": [
+                {
+                  "call": "twitch",
+                  "args": []
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "suzuki_fake"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "证件，"
+                },
+                {
+                  "tag": "speed",
+                  "arg": {
+                    "lit": 0.3
+                  }
+                },
+                {
+                  "text": "证件，"
+                },
+                {
+                  "tag": "speed",
+                  "arg": {
+                    "lit": 1
+                  }
+                },
+                {
+                  "text": "在这里。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 427,
+            "e": 485
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 417,
+        "e": 426
+      }
+    },
+    "v_suzuki_fake.ask_reason": {
+      "name": "v_suzuki_fake.ask_reason",
+      "params": [],
+      "body": [
+        {
+          "id": "f6ce8cfb25d50755",
+          "sig": "ad402574382f3a45",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "smile"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "suzuki_fake"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "今天的月亮，很"
+                },
+                {
+                  "tag": "glitch"
+                },
+                {
+                  "text": "好吃"
+                },
+                {
+                  "close": "glitch"
+                },
+                {
+                  "text": "。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 500,
+            "e": 546
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 486,
+        "e": 499
+      }
+    },
+    "v_suzuki_fake.let_in": {
+      "name": "v_suzuki_fake.let_in",
+      "params": [],
+      "body": [
+        {
+          "id": "d5caf4572aab35f0",
+          "sig": "ad402574382f3a45",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "smile"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "suzuki_fake"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "谢谢你。"
+                },
+                {
+                  "tag": "w",
+                  "arg": {
+                    "lit": 500
+                  }
+                },
+                {
+                  "command": {
+                    "op": "stage.flash",
+                    "args": {
+                      "color": {
+                        "lit": "red"
+                      },
+                      "duration": {
+                        "lit": 100
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 557,
+            "e": 604
+          }
+        },
+        {
+          "id": "dde51d572f18f0ff",
+          "sig": "c85d65075f086b8c",
+          "op": "audio.sfx",
+          "args": {
+            "asset": {
+              "ref": "asset",
+              "name": "scream_far"
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 605,
+            "e": 620
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 547,
+        "e": 556
+      }
+    },
+    "v_suzuki_fake.refused": {
+      "name": "v_suzuki_fake.refused",
+      "params": [],
+      "body": [
+        {
+          "id": "59e02de961b16531",
+          "sig": "091de935c7e0de2f",
+          "op": "vn.say",
+          "args": {
+            "attrs": {
+              "list": [
+                {
+                  "lit": "blank"
+                }
+              ]
+            },
+            "speaker": {
+              "ref": "character",
+              "name": "suzuki_fake"
+            },
+            "text": {
+              "text": [
+                {
+                  "text": "……"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 632,
+            "e": 653
+          }
+        },
+        {
+          "id": "528404e95de4d32a",
+          "sig": "c2df67b38a1ed671",
+          "op": "vn.say",
+          "args": {
+            "text": {
+              "text": [
+                {
+                  "text": "它在门外站了很久，才慢慢地走开。"
+                }
+              ]
+            }
+          },
+          "src": {
+            "f": 1,
+            "s": 654,
+            "e": 670
+          }
+        }
+      ],
+      "src": {
+        "f": 1,
+        "s": 621,
+        "e": 631
+      }
+    }
+  },
+  "state": {
+    "night": 1,
+    "let_in_impostors": 0,
+    "turned_away_residents": 0
+  },
+  "persistent": {},
+  "data": {
+    "visitors": "visitors.yaml"
+  },
+  "plugins": {
+    "audio": "1.0.0",
+    "effects": "1.0.0",
+    "play": "1.0.0",
+    "stage": "1.0.0",
+    "vn": "1.0.0"
+  }
+}

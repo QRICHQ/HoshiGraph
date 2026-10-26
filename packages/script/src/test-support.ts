@@ -2,6 +2,8 @@
 /** Shared fixtures and assertion helpers; no sample source is copied into the package. */
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect } from 'vitest'
+import type { BindEnvironment } from './bind/registry'
+import { compile } from './compile'
 import {
   LineIndex,
   type ParseResult,
@@ -11,6 +13,8 @@ import {
   type SyntaxKind,
   SyntaxNode,
 } from './index'
+import type { IRNode, IRProgram } from './ir/types'
+import { testEnvironment } from './test-environment'
 
 const fixtureRoot = new URL('../../../docs/syntax-stress-test/', import.meta.url)
 export const fixtures: { name: string; text: string }[] = readdirSync(fixtureRoot, {
@@ -108,4 +112,27 @@ export function randomGenerator(seed: number): () => number {
     state ^= state << 5
     return (state >>> 0) / 0x100000000
   }
+}
+
+/** Compile a single fragment with the sample vocabulary and fail with full diagnostics. */
+export function compiled(text: string, env: BindEnvironment = testEnvironment()): IRProgram {
+  const result = compile({ files: [{ path: 'test.hoshi', text }], env })
+  expect(result.problems).toEqual([])
+  expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+  expect(result.program).toBeDefined()
+  if (!result.program) throw new Error('Expected a compiled program')
+  return result.program
+}
+export function firstNode(program: IRProgram, label = 'start'): IRNode {
+  const node = program.labels[label]?.body[0]
+  expect(node).toBeDefined()
+  if (!node) throw new Error(`Expected a node in ${label}`)
+  return node
+}
+export function semanticIR(program: IRProgram): unknown {
+  return JSON.parse(
+    JSON.stringify(program, (key, value: unknown) =>
+      key === 'id' || key === 'src' ? undefined : value,
+    ),
+  )
 }
