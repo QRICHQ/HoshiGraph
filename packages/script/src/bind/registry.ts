@@ -1,5 +1,6 @@
 /** Structural plugin contract; plugin-sdk can supply compatible data without a dependency. */
 import { compilerMessage, type MessageParameters } from '../diagnostics'
+import { isIdentifier } from '../parser/patterns'
 import { coreCommands } from './builtins'
 
 export interface PluginSchemas {
@@ -133,7 +134,7 @@ export function createRegistry(
       report('HS2140', { plugin: plugin.id }, plugin.id)
       continue
     }
-    if (plugin.id === 'core' || !plugin.id) {
+    if (plugin.id === 'core' || !isIdentifier(plugin.id)) {
       report('HS2141', { plugin: plugin.id }, plugin.id)
       continue
     }

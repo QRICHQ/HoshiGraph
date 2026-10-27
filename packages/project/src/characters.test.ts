@@ -1,0 +1,104 @@
+import { expect, it } from 'vitest'
+import { loadCharacters } from './characters'
+import { tempProject, write } from './test-support'
+
+async function character(text: string, name = 'hina') {
+  const { root } = await tempProject()
+  const file = `characters/${name}.yaml`
+  await write(root, file, text)
+  return loadCharacters(root, [file])
+}
+it('有效角色只投影组和动作名，忽略描述字段', async () => {
+  expect(
+    await character(
+      'name: 日菜\ncolor: 42\nsprite:\n  type: layered\n  groups:\n    face: [smile, shy]\n    empty: []\nmotions:\n  peek: { any: [value] }\nunknown: true\n',
+    ),
+  ).toEqual({
+    characters: { hina: { groups: { face: ['smile', 'shy'], empty: [] }, motions: ['peek'] } },
+    diagnostics: [],
+  })
+})
+it('未提供动作时省略 motions，YAML 1.2 将 yes 当字符串', async () => {
+  expect(await character('name: yes\nsprite: {}')).toEqual({
+    characters: { hina: { groups: {} } },
+    diagnostics: [],
+  })
+})
+it('Unicode 标识符可以作为角色名', async () => {
+  expect((await character('{}', '日菜')).characters).toEqual({ 日菜: { groups: {} } })
+})
+it('非法文件名跳过角色', async () => {
+  const result = await character('{}', 'not-valid')
+  expect(result.characters).toEqual({})
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5106'])
+})
+it.each(['name: [', 'name: a\nname: b', '- item', 'null'])(
+  'YAML 语法、重复键和非映射有区间：%s',
+  async (text) => {
+    const result = await character(text)
+    expect(result.characters).toEqual({})
+    expect(result.diagnostics.length).toBeGreaterThan(0)
+    for (const diagnostic of result.diagnostics) {
+      expect(diagnostic.code).toBe('HS5104')
+      expect(diagnostic.range).toBeDefined()
+      expect(diagnostic.range?.start).toBeGreaterThanOrEqual(0)
+      expect(diagnostic.range?.end).toBeLessThanOrEqual(text.length)
+    }
+    if (text.includes('name: b'))
+      expect(result.diagnostics[0]?.range?.start).toBe(text.lastIndexOf('name'))
+  },
+)
+it.each([
+  ['name: 123', '123'],
+  ['name: ""', '""'],
+  ['sprite: 12', '12'],
+  ['sprite: {groups: 12}', '12'],
+  ['sprite: {groups: {face: 12}}', '12'],
+  ['sprite: {groups: {bad-name: []}}', 'bad-name'],
+  ['sprite: {groups: {face: [12]}}', '12'],
+  ['sprite: {groups: {face: [bad-name]}}', 'bad-name'],
+  ['motions: 12', '12'],
+  ['motions: {bad-name: null}', 'bad-name'],
+])('字段错误指向出错节点：%s', async (body, offending) => {
+  const text = `# 😀 保留 UTF-16 偏移\n${body}\n`
+  const result = await character(text)
+  expect(result.characters).toEqual({})
+  expect(result.diagnostics).toHaveLength(1)
+  const diagnostic = result.diagnostics[0]
+  expect(diagnostic?.code).toBe('HS5105')
+  expect(diagnostic?.range).toEqual({
+    start: text.indexOf(offending),
+    end: text.indexOf(offending) + offending.length,
+  })
+})
+it('跨组重复属性报告两个组及第二个属性区间', async () => {
+  const text = 'sprite:\n  groups:\n    face: [smile]\n    extra: [smile]\n'
+  const result = await character(text)
+  expect(result.characters).toEqual({})
+  expect(result.diagnostics).toMatchObject([
+    {
+      code: 'HS5107',
+      message: 'Attribute smile appears in groups face and extra',
+      range: { start: text.lastIndexOf('smile'), end: text.lastIndexOf('smile') + 5 },
+    },
+  ])
+})
+it('一个角色错误不影响另一个角色，同一文件多个字段错误全部报告', async () => {
+  const { root } = await tempProject()
+  await write(root, 'characters/bad.yaml', 'name: 3\nmotions: false')
+  await write(root, 'characters/good.yaml', '{}')
+  const result = await loadCharacters(root, ['characters/bad.yaml', 'characters/good.yaml'])
+  expect(result.characters).toEqual({ good: { groups: {} } })
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5105', 'HS5105'])
+})
+
+it('特殊角色名与组名保留为数据属性而不改变原型', async () => {
+  const result = await character('sprite:\n  groups:\n    __proto__: [smile]\n', '__proto__')
+  expect(result.diagnostics).toEqual([])
+  expect(Object.getPrototypeOf(result.characters)).toBe(Object.prototype)
+  expect(Object.keys(result.characters)).toEqual(['__proto__'])
+  const groups = Object.values(result.characters)[0]?.groups
+  expect(Object.getPrototypeOf(groups)).toBe(Object.prototype)
+  expect(Object.keys(groups ?? {})).toEqual(['__proto__'])
+  expect(Object.values(groups ?? {})).toEqual([['smile']])
+})

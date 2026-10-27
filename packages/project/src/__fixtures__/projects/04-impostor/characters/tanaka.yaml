@@ -1,0 +1,7 @@
+sprite:
+  groups:
+    face:
+      - normal
+      - tired
+      - smile
+      - angry

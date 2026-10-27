@@ -1,0 +1,334 @@
+# @hoshigraph/project
+
+项目加载：从磁盘上的游戏工程得到编译与运行所需的一切——根目录、剧本与锁文件列表、配置、角色表、插件 schema。只在 Node 中运行，由 `cli`、`hoshi mcp`（M2）、开发服务器（M2）与编辑器主进程（M4）共用；`cli` 只负责参数、交互与输出（D86）。
+
+本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。用户可见的项目结构见 [docs/01 §3](../../docs/01-architecture.md)，插件清单见 [docs/04 §3](../../docs/04-plugin-api.md)。
+
+---
+
+## 1. 阶段与 API
+
+加载分为互相独立的阶段，每个命令只运行它需要的阶段：
+
+| 阶段 | 函数 | 执行用户代码 | 使用者 |
+|---|---|---|---|
+| 找根目录 | `findProject(from)` | 否 | 全部命令 |
+| 文件发现 | `discoverFiles(root)` | 否 | `fmt`、`check`、`ids` |
+| 读源文件 | `readSource(root, path)` | 否 | `fmt`、`compileProject` |
+| 配置 | `loadConfig(location)` | 是（`hoshi.config.ts`） | `check`、`run`、`docs` |
+| 角色 | `loadCharacters(root, files)` | 否 | `check`、`run` |
+| 插件 | `loadPlugins(root, packages)` | 是（插件 runtime 入口） | `check`、`run`、`docs` |
+| 组合 | `loadProject(from)` | 是 | `check`、`run` |
+| 编译 | `compileProject(project)` | 否 | `check`、`run`、`ids` |
+
+`hoshi fmt` 只用前三个阶段：不执行配置、不加载插件，所以配置或插件坏了也能格式化（格式化器与插件无关，D78）。
+
+```ts
+interface ProjectLocation {
+  root: string           // 绝对路径
+  configPath: string     // 绝对路径，<root>/hoshi.config.ts
+}
+
+interface ProjectFiles {
+  scripts: string[]      // 'scripts/ch1/intro.hoshi'
+  locks: string[]        // 'scripts/ch1/intro.hoshi.lock'（含孤儿锁文件）
+  characters: string[]   // 'characters/hina.yaml'
+}
+
+interface ProjectConfig {         // 校验并补齐默认值之后
+  id?: string
+  title?: string
+  version?: string                // → CompileInput.gameVersion
+  entry: string                   // 入口标签，默认 'start'
+  plugins: string[]               // npm 包名，按配置顺序
+  aliases: Record<string, string> // → createRegistry 的别名
+  lint: LintOptions               // → CompileInput.lint
+}
+
+interface LoadedPlugin {
+  id: string
+  version: string                 // package.json 的 version
+  package: string                 // 包名
+  dir: string                     // 包目录（绝对路径）
+  manifest: PluginManifest
+  definition?: PluginDefinition   // 没有 runtime 部分的插件没有
+  schemas: PluginSchemas          // 纯数据，可以 JSON 序列化
+}
+
+interface Project {
+  location: ProjectLocation
+  files: ProjectFiles
+  config: ProjectConfig
+  characters: BindEnvironment['characters']
+  plugins: LoadedPlugin[]         // 依赖拓扑序（§6.6）
+  env: BindEnvironment
+}
+
+interface ProjectDiagnostic {
+  code: string                    // HS5xxx（§8）
+  severity: 'error' | 'warning' | 'info'
+  message: string
+  file?: string                   // 相对根目录的 POSIX 路径；找不到项目时没有
+  range?: TextRange               // 只有 YAML 文件的诊断有区间（§5）
+}
+
+function loadProject(from: string): Promise<{ project?: Project; diagnostics: ProjectDiagnostic[] }>
+function compileProject(project: Project): Promise<{ compile?: CompileResult; diagnostics: ProjectDiagnostic[] }>
+```
+
+- 除 `findProject` 外，每个阶段都返回 `{ 结果, diagnostics: ProjectDiagnostic[] }`，结果本身不携带诊断；`loadProject` 汇总各阶段的诊断。
+- 所有阶段**永不抛出**（编程错误除外）：失败表现为诊断。
+- `loadProject` 在找不到根目录或配置加载失败时不返回 `project`，只返回诊断；此时不加载插件、不编译——没有插件列表时编译只会产生大量无意义的"未知指令"。其余失败（某个角色文件、某个插件）只让对应的部分缺席，`project` 照常返回。
+- 所有路径在结果中都是**相对根目录的 POSIX 路径**，与操作系统无关；它们就是传给 `compile()` 的文件路径，也出现在 IR 的 `files` 与锁文件路径中。
+- 结果中的列表按确定的顺序排列（路径按码元序、插件按 §6.6），同一个项目在任何机器上加载结果相同。
+
+---
+
+## 2. 根目录
+
+`findProject(from)` 从 `from` 开始向上逐级查找，第一个含有普通文件 `hoshi.config.ts` 的目录就是根目录；到达文件系统根仍未找到时返回 `undefined`（`loadProject` 报 HS5001）。
+
+- 只认 `hoshi.config.ts` 一个文件名：不支持 `.js`、`.mts` 或 `package.json` 字段（只有一种写法）。
+- 嵌套的项目以最近的为准（例如仓库中的测试夹具项目）。
+
+---
+
+## 3. 文件发现
+
+`discoverFiles(root)` 只看文件系统，不读配置。
+
+| 内容 | 规则 |
+|---|---|
+| 剧本 | `scripts/` 下递归的所有 `*.hoshi` |
+| 锁文件 | `scripts/` 下递归的所有 `*.hoshi.lock`，包括没有对应剧本的孤儿锁文件（D76 要求照常读入） |
+| 角色 | `characters/*.yaml`，不递归 |
+
+- **剧本只在 `scripts/` 中**：目录名固定、不可配置。项目私有插件目录（M2）里可以有自己的 `examples/*.hoshi`，全树扫描会把它们误当成游戏剧本。
+- 遍历时跳过：名字以 `.` 开头的文件和目录、`node_modules`、符号链接（不跟随，避免循环和越出根目录）。
+- 扩展名区分大小写；角色只认 `.yaml`。
+- 不读取 `.gitignore`：项目包含哪些文件不应该取决于版本控制工具。
+- 两种容易误会的情况给出警告 HS5102（不是错误，文件照常被忽略）：根目录下直接放着的 `*.hoshi`（应当放进 `scripts/`）；被跳过的符号链接——`scripts/` 中的，以及 `scripts`、`characters` 本身是符号链接的情况（否则整个目录无声地消失，只剩一个令人困惑的"入口不存在"）。
+- `plugins/` 目录存在且含有非隐藏条目时警告 HS5103：项目私有插件随 M2 支持，M1 不会加载它们。
+
+`@data` 的路径相对于项目的 `data/` 目录（`@data visitors from "visitors.yaml"` → `data/visitors.yaml`）。数据表的读取与存在性检查随 M1 的无头运行器实现，不属于本包当前的范围。
+
+---
+
+## 4. 配置 `hoshi.config.ts`
+
+### 4.1 执行方式
+
+配置文件用 Node 自带的 TypeScript 类型擦除执行（`import()`，Node ≥ 24，不需要打包器或额外依赖）。因此：
+
+- 只能使用可擦除的语法：不能用 `enum`、`namespace`、参数属性；
+- 相对导入要写扩展名（`import { x } from './shared.ts'`），只导入类型时写 `import type`；
+- 不读 `tsconfig.json`，路径别名不生效。
+
+违反时 Node 给出的错误原样放进 HS5002 的消息（例如 `TypeScript enum is not supported in strip-only mode`）。
+
+配置文件是**声明**：默认导出一个对象，推荐用 `defineGame` 包一层以获得类型检查。
+
+```ts
+// hoshi.config.ts
+import { defineGame } from '@hoshigraph/plugin-sdk'
+
+export default defineGame({
+  title: '放学后的雨',
+  version: '0.1.0',
+  entry: { label: 'start' },
+  plugins: ['@hoshigraph/plugin-std-vn', '@hoshigraph/plugin-std-stage'],
+  aliases: { hotspot: 'room.hotspot' },
+  lint: { HS4101: 'off' },
+})
+```
+
+- 配置是项目自己的代码，与 `vite.config.ts` 一样被信任，不做沙箱隔离；但它**不应该有副作用**（读写文件、访问网络、依赖环境变量）：开发服务器和编辑器可能在任何时候重新执行它，执行次数与时机都不是约定的一部分。
+- `defineGame` 是恒等函数，只提供类型；加载器按结构校验默认导出，不要求一定经过 `defineGame`。
+- 默认导出可以是 `Promise`：不支持。默认导出必须直接是对象（HS5003）。
+
+### 4.2 字段（M1）
+
+| 字段 | 类型 | 默认值 | 用途 |
+|---|---|---|---|
+| `id` | 非空字符串 | — | 游戏标识（M2 起用于存档目录、导出） |
+| `title` | 非空字符串 | — | 游戏标题 |
+| `version` | 非空字符串 | — | 游戏版本；作为 `gameVersion` 写入锁文件墓碑的 `removedIn` |
+| `entry` | `{ label: 非空字符串 }` | `{ label: 'start' }` | 游戏入口（[03 §10.2](../../docs/03-runtime.md)）；玩法入口 `{ play }` 随 M6 支持 |
+| `plugins` | 包名数组，不重复 | `[]` | 运行时插件（§6）；不能是相对或绝对路径 |
+| `aliases` | `{ 短名: 全称 }` | `{}` | 解决短名冲突（[04 §3](../../docs/04-plugin-api.md)），合法性由注册表检查（HS2144） |
+| `lint` | `{ HS41xx: 'off' \| 'info' \| 'warning' \| 'error' }` | `{}` | 改写 lint 级别（D83）；键必须是 lint 代码 |
+
+- 已知字段类型不对：HS5004，配置整体视为加载失败（§1）。错误一次全部报出，而不是遇到第一个就停。
+- 未知的顶层字段：警告 HS5005，其余照常加载。以后的里程碑加入字段（`ai`、`migrate`、开屏与标题……）时扩充本表。
+- 入口标签不存在：HS5006，由 `compileProject` 在编译成功后报告（§7）。编译器本身没有默认入口（D82）；默认值 `start` 只在这里。
+
+---
+
+## 5. 角色 `characters/*.yaml`
+
+每个文件定义一个角色，**角色名就是文件名**（不含 `.yaml`），必须是剧本的标识符（`[\p{L}_][\p{L}\p{N}_]*`），否则 HS5106 并跳过该文件。
+
+```yaml
+# characters/hina.yaml
+name: 日菜
+sprite:
+  groups:
+    outfit: [uniform, casual]
+    face: [normal, smile, shy]
+motions:
+  peek: preset:peek_from_side
+```
+
+M1 只校验绑定需要的字段，其余字段（`color`、`side_image`、`sprite.type`、`idle`、`voice`……）原样忽略，由 M2 的舞台补全规范：
+
+| 字段 | 规则 |
+|---|---|
+| 文件 | YAML 1.2，顶层是映射；语法错误、重复键为 HS5104 |
+| `name` | 可选，非空字符串 |
+| `sprite.groups` | 可选，映射：组名（标识符）→ 属性名（标识符）的数组，可以为空数组 |
+| 属性名 | 在同一个角色的所有组中唯一（HS5107）：`hina.shy` 只按名字查组，同名会让结果取决于组的顺序 |
+| `motions` | 可选，映射：动作名（标识符）→ 任意值（M1 只用名字） |
+
+字段不合法时报 HS5105，该角色不进入角色表。YAML 文件的诊断带有区间（指向出错的节点），这是唯一带区间的项目诊断。
+
+结果：`characters[名字] = { groups: sprite.groups ?? {}, motions?: motions 的键 }`（没有 `motions` 时省略该键）。
+
+---
+
+## 6. 插件
+
+### 6.1 来源
+
+| 来源 | 写法 | 里程碑 |
+|---|---|---|
+| npm 包 | 配置的 `plugins` 列出包名 | M1 |
+| 项目私有插件 | `plugins/*.ts`（单文件）、`plugins/<名字>/`（目录） | M2 |
+| 套件带来的插件 | 套件清单的 `plugins` | M6 |
+
+三种来源最后都变成同一种 `LoadedPlugin`，之后的检查与排序（§6.4–§6.6）不区分来源。单文件插件没有清单，它的 `id` 来自 `definePlugin`，版本与依赖的写法随 M2 确定。
+
+### 6.2 定位包
+
+从根目录开始按 Node 的 `node_modules` 查找规则逐级向上找 `node_modules/<包名>/package.json`。**不经过包的 `exports`**：清单是 `package.json` 本身，很多包不在 `exports` 中暴露它。找不到时 HS5201。
+
+### 6.3 清单
+
+`package.json` 的 `hoshigraph` 字段（[04 §3](../../docs/04-plugin-api.md)）：
+
+| 字段 | M1 的校验 |
+|---|---|
+| `kind` | 必须是 `'plugin'`；套件和风格包不能写进 `plugins` |
+| `id` | 非空字符串；必须与 runtime 入口中 `definePlugin` 的 `id` 相同；语法由注册表检查（HS2141：必须是标识符，且不是 `core`） |
+| `engine` | 必需，合法的 semver 范围 |
+| `runtime` | 可选，相对路径，解析后必须在包目录内 |
+| `dependsOn`、`optionalDependsOn` | 可选，`{ 插件id: semver 范围 }` |
+| 其他字段 | M1 不校验 |
+
+`package.json` 本身的 `version` 必须是合法的 semver 版本，它就是插件的版本。任何一项不合法：HS5202（`file` 指向该 `package.json`，路径相对根目录，可能以 `../` 开头），插件不加载。
+
+### 6.4 加载 runtime 入口与收集 schema
+
+1. 用 `import()` 加载 `runtime` 指向的模块。**runtime 入口必须能在没有 DOM 的 Node 中导入**：导入时不访问 `window`、`document`，渲染相关的对象只在 `mount` 等回调中通过 `ctx` 取得。这与 M1 的无头运行器、`plugin-sdk/testing` 的要求相同，不是额外的约束。导入失败：HS5203。
+2. 默认导出按**结构**识别为插件定义：`{ id: string, setup: function }`。不使用 `instanceof` 或品牌标记，因为插件包可能自带一份打包进去的 `plugin-sdk`。
+3. 用 `core` 的 schema 收集器调用一次 `setup(api)`。`setup` 必须同步：返回 thenable、抛出异常、同一种类同名重复注册、`id` 与清单不同，都是 HS5204，插件不加载。
+4. 收集器把注册内容投影成 `script` 的 `PluginSchemas`：只保留编译需要的字段，结果是纯数据（`toEqual` 可比、可以 JSON 序列化，供 `hoshi docs --json` 使用）。运行时成员（`run`、`mount`、渲染组件……）留在 `definition` 中，由 VM 使用。
+
+注册接口在 M1 只有 schema 部分（[04 §4.1](../../docs/04-plugin-api.md)）：
+
+| 接口 | 进入 `PluginSchemas` 的内容 |
+|---|---|
+| `api.command(name, def)` | `CommandSchema` 的字段 |
+| `api.modifier(name, def)` | `ModifierSchema` 的字段 |
+| `api.tag(name, def)` | `TagSchema` 的字段 |
+| `api.motion(name, def)` | 名字 |
+| `api.transition(name, def)` | 名字 |
+| `api.fn(name, { minArgs, maxArgs?, call })` | `FunctionSchema` 的字段 |
+
+VM 与渲染随后的任务扩充 `PluginApi`（`slice`、`hook`、`ui.slot`……）时，收集器接受并忽略这些与编译无关的注册，不改变本节的投影规则。
+
+### 6.5 兼容性检查
+
+| 检查 | 诊断 | 插件是否仍然使用 |
+|---|---|---|
+| `engine` 不包含当前运行时版本（`core` 的 `RUNTIME_VERSION`） | HS5205 | 是 |
+| 必需依赖不存在或没有加载成功 | HS5206 | 是 |
+| 依赖（必需或可选）存在但版本不在范围内 | HS5207 | 是 |
+| 依赖成环 | HS5208 | 是 |
+| 同一个 `id` 出现在多个包中 | 注册表的 HS2140（`compile` 的 `problems`） | 第一个保留 |
+
+- 版本比较使用 semver 并开启 `includePrerelease`：预发布版本按普通版本参与范围比较（`1.1.0-beta.1` 满足 `^1.0.0`）。开发期间官方插件和引擎都是预发布版本，不开启时几乎所有范围都不成立。
+- 兼容性问题都是错误，但插件的 schema 仍然参与编译：版本不符的插件很可能仍然能正确描述它的指令，拿掉它只会让每一行用到它的剧本再多报一个"未知指令"，掩盖真正的原因。加载失败（§6.2–§6.4）的插件才缺席。
+- 可选依赖不存在时没有诊断。
+
+### 6.6 顺序
+
+`plugins` 按依赖拓扑序排列（必需依赖与存在的可选依赖都算边），没有先后约束的插件按 `id` 的码元序。同一个 `id` 出现多次时，依赖图只取配置中先出现的那个。成环的插件按 `id` 序排在所有可排序的插件之后。顺序与配置中 `plugins` 的书写顺序无关，因为插件也会来自套件和项目目录。
+
+### 6.7 组装 `BindEnvironment`
+
+```ts
+env = {
+  registry: createRegistry(plugins.map((p) => p.schemas), config.aliases),
+  characters,
+  // assets 在 M1 不提供：资源的命名与查找规则随 M2 的资源管理确定，play / screen 名字的检查随 M3
+}
+```
+
+---
+
+## 7. 编译 `compileProject`
+
+1. 用 `readSource` 读取全部剧本与锁文件。读取按严格 UTF-8 解码，BOM 保留在文本中交给解析器；无法读取或不是合法 UTF-8 时报 HS5101。**只要有一个文件读取失败就不编译**（结果中没有 `compile`）：缺了一个剧本，锁文件迁移会把它的全部实体当成已删除，产生墓碑甚至删除它的锁文件，`hoshi check` 写回之后这个文件的行 ID 就全部丢失。格式化器同样不会写无法读取的文件。
+2. 调用 `compile({ files, locks, env, entry: config.entry, lint: config.lint, gameVersion: config.version })`。
+3. 编译成功（`program` 存在）而 `program.labels` 中没有入口标签时，报 HS5006（`file: 'hoshi.config.ts'`）。编译失败时不做这项检查：没有程序就无法判断标签是否存在。
+
+`compileProject` 不写任何文件。锁文件的写入、`--frozen` 与输出格式属于 `cli`。
+
+---
+
+## 8. 诊断
+
+代码段 HS5xxx 属于本包（各包的代码段见 [docs/02 §13](../../docs/02-script-language.md)）。代码、英文消息与级别集中在 [src/diagnostics.ts](src/diagnostics.ts)。项目诊断的级别固定，不能像 lint 那样改写。
+
+| 代码 | 级别 | 含义 |
+|---|---|---|
+| HS5001 | 错误 | 当前目录及其上级都没有 `hoshi.config.ts` |
+| HS5002 | 错误 | 配置文件无法加载（语法、导入失败、执行时抛出） |
+| HS5003 | 错误 | 配置文件没有默认导出一个对象 |
+| HS5004 | 错误 | 配置字段的值不合法 |
+| HS5005 | 警告 | 未知的配置字段 |
+| HS5006 | 错误 | 入口标签不存在 |
+| HS5101 | 错误 | 文件无法读取或不是合法的 UTF-8 |
+| HS5102 | 警告 | 被忽略的文件：根目录下的 `*.hoshi`、被跳过的符号链接（`scripts/` 中的，或 `scripts`、`characters` 本身） |
+| HS5103 | 警告 | `plugins/` 中的项目私有插件尚不支持 |
+| HS5104 | 错误 | 角色文件不是合法的 YAML 映射 |
+| HS5105 | 错误 | 角色字段不合法 |
+| HS5106 | 错误 | 角色文件名不是标识符 |
+| HS5107 | 错误 | 同一个角色的不同属性组中有同名属性 |
+| HS5201 | 错误 | 找不到插件包（`file` 指向 `hoshi.config.ts`，包名写在那里） |
+| HS5202 | 错误 | 插件清单不合法 |
+| HS5203 | 错误 | 插件 runtime 入口无法导入 |
+| HS5204 | 错误 | 插件定义不合法（没有定义、`id` 不符、`setup` 抛出或异步、重复注册） |
+| HS5205 | 错误 | 插件不兼容当前引擎版本 |
+| HS5206 | 错误 | 缺少必需依赖 |
+| HS5207 | 错误 | 依赖版本不在范围内 |
+| HS5208 | 错误 | 插件依赖成环 |
+
+---
+
+## 9. 目录
+
+```
+src/
+├─ locate.ts       findProject
+├─ discover.ts     discoverFiles（§3）
+├─ source.ts       readSource（严格 UTF-8）
+├─ config.ts       loadConfig 与字段校验（§4）
+├─ characters.ts   loadCharacters（§5）
+├─ plugins/        定位包、清单校验、导入与收集、兼容性检查、排序（§6）
+├─ project.ts      loadProject、compileProject
+├─ diagnostics.ts  全部诊断代码、消息与级别
+└─ __fixtures__/
+   ├─ plugins/     压测样例用到的插件桩（工作区包）
+   └─ projects/    由四份压测样例搭成的真实项目
+```

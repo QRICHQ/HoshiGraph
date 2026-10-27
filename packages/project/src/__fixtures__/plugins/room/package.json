@@ -1,0 +1,12 @@
+{
+  "name": "@hoshigraph/fixture-plugin-room",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "hoshigraph": {
+    "kind": "plugin",
+    "id": "room",
+    "engine": ">=0.0.0",
+    "runtime": "./runtime.js"
+  }
+}

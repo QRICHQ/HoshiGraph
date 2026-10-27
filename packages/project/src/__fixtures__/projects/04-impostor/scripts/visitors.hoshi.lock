@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "labels": {
+    "v_tanaka.greet": [
+      {"id":"rpty3x2j","kind":"node","op":"vn.say","sig":"3bd3d8cef59b6724","textHash":"f7cd1179131da7ce","text":"晚上好。302 的田中，加班回来晚了。"}
+    ],
+    "v_tanaka.ask_id": [
+      {"id":"axa0ettq","kind":"node","op":"vn.say","sig":"8b80bdc2ab3afb8f","textHash":"a62f2ec2769fcfd5","text":"证件？给。"}
+    ],
+    "v_tanaka.ask_reason": [
+      {"id":"nq9r3ztt","kind":"node","op":"vn.say","sig":"32795e4ee0c21467","textHash":"fe0fe45331b17382","text":"项目上线，你懂的。"}
+    ],
+    "v_tanaka.let_in": [
+      {"id":"kt85ddjt","kind":"node","op":"vn.say","sig":"801fad465f45ee76","textHash":"370f357f117f0ff7","text":"谢了，晚安。"}
+    ],
+    "v_tanaka.refused": [
+      {"id":"yw1j1sqh","kind":"node","op":"vn.say","sig":"fc1a854f6ea31de1","textHash":"e00f863e1da438d4","text":"喂！我可是住在这里的！"},
+      {"id":"a5n123f6","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"91a1a48fcb772ef0","text":"他骂骂咧咧地走了。"}
+    ],
+    "v_suzuki_fake.greet": [
+      {"id":"pmh5kkts","kind":"node","op":"vn.say","sig":"5db88244c760dcf6","textHash":"3b28d54c38aed9ef","text":"晚上好。302 的……铃木。"}
+    ],
+    "v_suzuki_fake.ask_id": [
+      {"id":"snjnnc45","kind":"node","op":"vn.say","sig":"08596b72703c3e79","textHash":"937ca956b48bf8a6","text":"证件，证件，在这里。"}
+    ],
+    "v_suzuki_fake.ask_reason": [
+      {"id":"drr5pgj2","kind":"node","op":"vn.say","sig":"ad402574382f3a45","textHash":"84b0f50ae2463050","text":"今天的月亮，很好吃。"}
+    ],
+    "v_suzuki_fake.let_in": [
+      {"id":"dp2sekhn","kind":"node","op":"vn.say","sig":"ad402574382f3a45","textHash":"db739f634c966f3d","text":"谢谢你。"},
+      {"id":"x90r3cy0","kind":"node","op":"audio.sfx","sig":"c85d65075f086b8c"}
+    ],
+    "v_suzuki_fake.refused": [
+      {"id":"vxg144z4","kind":"node","op":"vn.say","sig":"091de935c7e0de2f","textHash":"6d21d4d936f757ac","text":"……"},
+      {"id":"wt2g9r4t","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"56578d15971a2205","text":"它在门外站了很久，才慢慢地走开。"}
+    ]
+  },
+  "tombstones": [],
+  "labelRenames": []
+}

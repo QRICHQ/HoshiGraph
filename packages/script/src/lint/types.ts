@@ -1,13 +1,18 @@
 import type { AstFile } from '../ast/types'
 import type { BindingContext } from '../bind/context'
 import type { BindEnvironment } from '../bind/registry'
-import type { Diagnostic, DiagnosticFix, MessageParameters } from '../diagnostics'
+import type {
+  Diagnostic,
+  DiagnosticFix,
+  LintDiagnosticCode,
+  MessageParameters,
+} from '../diagnostics'
 import type { FlowFacts } from '../flow'
 import type { IRProgram } from '../ir/types'
 import type { TextRange } from '../syntax/kinds'
 import type { SyntaxNode } from '../syntax/red'
 
-export type LintCode = 'HS4101' | 'HS4102' | 'HS4103' | 'HS4104'
+export type LintCode = LintDiagnosticCode
 export interface LintOptions {
   severity?: Partial<Record<LintCode, Diagnostic['severity'] | 'off'>>
 }

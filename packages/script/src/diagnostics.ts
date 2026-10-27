@@ -112,7 +112,7 @@ export const DiagnosticCode = {
   WildcardPosition: 'HS2133',
   /** A plugin id is registered twice. */
   DuplicatePlugin: 'HS2140',
-  /** A plugin id is empty or reserved. */
+  /** A plugin id must be an identifier and not core. */
   ReservedPlugin: 'HS2141',
   /** A plugin declares a core command name. */
   ReservedCommand: 'HS2142',
@@ -285,7 +285,8 @@ export const DiagnosticMessages = {
   HS2132: 'set requires an assignment or call statement',
   HS2133: 'Wildcard match item must be last',
   HS2140: ({ plugin }: { plugin: string }): string => `Duplicate plugin: ${plugin}`,
-  HS2141: ({ plugin }: { plugin: string }): string => `Invalid or reserved plugin id: ${plugin}`,
+  HS2141: ({ plugin }: { plugin: string }): string =>
+    `Plugin id ${plugin} must be an identifier and not core`,
   HS2142: ({ name }: { name: string }): string => `Core command ${name} is reserved`,
   HS2143: ({ plugin, command, name }: { plugin: string; command: string; name: string }): string =>
     `${plugin}.${command}.${name}: as is reserved for results`,
@@ -470,7 +471,7 @@ export class CompileDiagnostics {
 }
 
 /** Overrides share one table; every other compiler code is an error. */
-const severities: Partial<Record<CompilerCode, Diagnostic['severity']>> = {
+const severities = {
   HS2302: 'info',
   HS2401: 'error',
   HS3002: 'warning',
@@ -483,7 +484,12 @@ const severities: Partial<Record<CompilerCode, Diagnostic['severity']>> = {
   HS4102: 'warning',
   HS4103: 'warning',
   HS4104: 'warning',
-}
+} as const
+export type LintDiagnosticCode = Extract<keyof typeof severities, `HS41${string}`>
+export const lintCodes: readonly LintDiagnosticCode[] = Object.keys(severities).filter(
+  (code): code is LintDiagnosticCode => code.startsWith('HS41'),
+)
 export function diagnosticSeverity(code: CompilerCode): Diagnostic['severity'] {
-  return severities[code] ?? 'error'
+  const table: Partial<Record<CompilerCode, Diagnostic['severity']>> = severities
+  return table[code] ?? 'error'
 }

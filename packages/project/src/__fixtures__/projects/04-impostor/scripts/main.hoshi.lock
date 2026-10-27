@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "labels": {
+    "start": [
+      {"id":"t86dcxq0","kind":"node","op":"stage.scene","sig":"850c31c0809332b9"},
+      {"id":"s5rm8d2h","kind":"node","op":"audio.music","sig":"965831a128099f1a"},
+      {"id":"zgvnvkgk","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"6c24c333aed2c2ed","text":"我是这栋公寓的夜班门卫。"},
+      {"id":"ha8s9f8j","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"f782fa99da09f6db","text":"规则只有一条：不要给\"它们\"开门。"},
+      {"id":"ba71qsyj","kind":"node","op":"core.jump","sig":"5c7cb587ef1b0b9f"}
+    ],
+    "night_loop": [
+      {"id":"mcyafv81","kind":"node","op":"vn.title","sig":"19a85cecdec377ba","textHash":"14d4336fa5f99fec","text":"第 {…} 夜"},
+      {"id":"e5ppmz4b","kind":"node","op":"stage.scene","sig":"3a2ee39514db3545"},
+      {"id":"mbjvvrhj","kind":"node","op":"core.for","sig":"5305492e7b07423f"},
+      {"id":"qgk2m8d5","kind":"node","op":"audio.sfx","sig":"d0890bca08ff6b97"},
+      {"id":"bq8v2qvy","kind":"node","op":"play.play","sig":"aa62627f9f3fadea"},
+      {"id":"y42tq70c","kind":"node","op":"core.if","sig":"ba6f66227cdb2e5c"},
+      {"id":"hba1mcxm","kind":"branch","sig":"6978bfbd0d2ddbec"},
+      {"id":"ws32q05p","kind":"node","op":"core.if","sig":"70bd1167a1a2a90c"},
+      {"id":"bj93gjny","kind":"branch","sig":"2ab282a496a9be35"},
+      {"id":"q8sbn3f8","kind":"node","op":"core.set","sig":"fc6a9a4c6fc9258d"},
+      {"id":"y87wdqbj","kind":"node","op":"core.call","sig":"8a2916818d8624b6"},
+      {"id":"v2y836vb","kind":"branch","sig":"81303b963087bde0"},
+      {"id":"v2f9h3cy","kind":"node","op":"core.if","sig":"23a44c7f2a0136fc"},
+      {"id":"g873f8p4","kind":"branch","sig":"299b51b2c195c2cd"},
+      {"id":"vpqnn9vz","kind":"node","op":"core.set","sig":"a3a83a842d15919c"},
+      {"id":"yd0ysgaa","kind":"node","op":"core.call","sig":"ef7fe47ab2b6d159"},
+      {"id":"abqfttf3","kind":"node","op":"core.call","sig":"4245be3613129417"},
+      {"id":"jz6jmcg2","kind":"node","op":"core.set","sig":"ade0c1d9c8672e66"},
+      {"id":"p9gby80r","kind":"node","op":"core.if","sig":"20ff5c77bc8e2f5c"},
+      {"id":"tjnadhbm","kind":"branch","sig":"57e25942a6440549"},
+      {"id":"c2a24yqa","kind":"node","op":"core.jump","sig":"0f0b07b1a4b797b6"},
+      {"id":"sz0kwdsb","kind":"node","op":"core.jump","sig":"5c7cb587ef1b0b9f"}
+    ],
+    "night_report": [
+      {"id":"c2ftq49p","kind":"node","op":"vn.nvl","sig":"1e4b5238f2a717f0"},
+      {"id":"tayakwmn","kind":"node","op":"vn.say","sig":"4f57dcd03d96e44e","textHash":"9b97a5573dfae4c2","text":"第 {…} 夜结束。"},
+      {"id":"vjw7hyra","kind":"node","op":"vn.say","sig":"4f57dcd03d96e44e","textHash":"9acdcfd64f40c104","text":"放进来的\"它们\"：{…}"},
+      {"id":"yfqp893w","kind":"node","op":"vn.say","sig":"4f57dcd03d96e44e","textHash":"20e66b62c1a479b4","text":"被拒之门外的住户：{…}"}
+    ],
+    "ending": [
+      {"id":"nr7knr1g","kind":"node","op":"core.if","sig":"3488df4044e984b1"},
+      {"id":"rgmgs7aa","kind":"branch","sig":"b66a82f05d92215a"},
+      {"id":"mc5c84d2","kind":"node","op":"stage.scene","sig":"701899e8ad9c4c10"},
+      {"id":"gaqfmmcf","kind":"node","op":"vn.say","sig":"4ca91607d92750ae","textHash":"cd03130a07d4c35a","text":"天亮了。所有人都平安无事。"},
+      {"id":"mx5dbgh0","kind":"node","op":"core.end","sig":"afea05f55008b194"},
+      {"id":"sd8tsp8x","kind":"branch","sig":"7b53bdf2a6872a4e"},
+      {"id":"pvd5jd7s","kind":"node","op":"stage.scene","sig":"701899e8ad9c4c10"},
+      {"id":"hepkb0qd","kind":"node","op":"vn.say","sig":"4ca91607d92750ae","textHash":"50ee7b332205b0d5","text":"公寓里没有混进\"它们\"。但有些住户，再也没有回来。"},
+      {"id":"whqardcb","kind":"node","op":"core.end","sig":"ffa8e75887def10b"},
+      {"id":"p0v9748t","kind":"branch","sig":"0c0b628432e30a47"},
+      {"id":"rmxc1wnd","kind":"node","op":"stage.scene","sig":"16d0959453713b1a"},
+      {"id":"h77hhjct","kind":"node","op":"audio.sfx","sig":"f49d52c1a78858b5"},
+      {"id":"s31xg7nh","kind":"node","op":"vn.say","sig":"4ca91607d92750ae","textHash":"1cdb27520f02b35b","text":"敲门声……是从里面传来的。"},
+      {"id":"tkyhk47a","kind":"node","op":"core.end","sig":"257d4495edb3f72a"}
+    ]
+  },
+  "tombstones": [],
+  "labelRenames": []
+}

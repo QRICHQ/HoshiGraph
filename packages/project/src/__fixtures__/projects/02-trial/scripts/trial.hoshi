@@ -1,0 +1,84 @@
+// 样例 02：音乐教室的钥匙 —— 推理 / 审判辩论
+// 压测：插件块指令（@debate）、块内台词被插件解释为"发言"、插件文内标签（{weak}）、
+//      插件事件（@on weak / timeout / loop）、带样式的选项、出示证据（跨插件协作）、
+//      块的返回值（as）、@match 分支、局部子程序、可信度系统、屏幕特效
+
+@state
+    trust = 5
+
+
+# trial_start
+@scene courtroom with fade(1s)
+@music bgm/trial_debate loop
+
+@show judge.normal at center
+judge: 那么，开始议论吧。议题是——音乐教室的钥匙。
+@hide judge
+
+@debate 音乐教室的钥匙 timer=180s as result
+    rin.normal: 音乐教室的钥匙，平时都挂在教师办公室里。
+    rin.think ~tilt: 那天下午，钥匙{weak=lent}被借给了合唱部{/weak}，
+    rin.smug: 而合唱部一直练到六点，{weak=locked}之后马上就锁门了{/weak}。
+    rin.normal: 所以，犯人只可能是合唱部的人！
+
+    @on weak lent
+        chiyo ~point: 等一下！
+        @present evidence prompt="用哪个证据反驳？" as item
+        @if item == "值日表"
+            chiyo: 值日表上写得很清楚——那天合唱部根本没有借钥匙！
+            rin.surprised ~shake(strong): 什、什么？！
+            @resolve lent
+        @else
+            @call .penalty
+
+    @on weak locked
+        @choice style=rebuttal
+            - 锁门的时间和监控记录相矛盾
+                @call .penalty
+            - 六点之后还有人进过教室
+                chiyo ~point: 那天六点十五分，有人看见音乐教室的灯还亮着！
+                rin.surprised: ……！
+                @resolve after_six
+            - 返回
+
+    @on timeout
+        -> trial_failed [reset]
+
+    @on loop
+        judge: ……发言就这些了。千夜同学，你有异议吗？
+
+@match result
+    - "lent"
+        -> route_key_never_lent
+    - "after_six"
+        -> route_someone_after_six
+    - *
+        -> trial_failed [reset]    // 编译器无法证明 result 只有上面两种值：入口段落必须明确离开（D82）
+
+## penalty
+@shake screen strong
+@flash red 0.2s
+judge.angry: 千夜同学，请不要信口开河。
+$ trust -= 1
+@if trust <= 0
+    -> trial_failed [reset]    // 在被调用的段落里跳走，清空调用栈（见报告 Q2）
+
+
+# route_key_never_lent
+@scene courtroom
+chiyo: 既然钥匙没有借出去，那它一直都在办公室里——
+chiyo.think: 能自由进出办公室的人，只有一个。
+@end
+
+
+# route_someone_after_six
+@scene courtroom
+chiyo: 六点之后的那个人，才是真正的犯人。
+@end
+
+
+# trial_failed
+@scene black with fade(1s)
+judge: 审判结束。
+……我们投出了错误的一票。
+@end

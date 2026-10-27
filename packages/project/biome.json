@@ -1,0 +1,11 @@
+{
+  "$schema": "../../node_modules/@biomejs/biome/configuration_schema.json",
+  "root": false,
+  "extends": ["../../biome.json"],
+  "overrides": [
+    {
+      "includes": ["src/__fixtures__/projects/*/data/*.yaml"],
+      "formatter": { "enabled": false }
+    }
+  ]
+}

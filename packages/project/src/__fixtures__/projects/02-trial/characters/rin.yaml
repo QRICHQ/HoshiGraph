@@ -1,0 +1,9 @@
+name: 凛
+color: "#c9a0ff"
+sprite:
+  groups:
+    face:
+      - normal
+      - think
+      - smug
+      - surprised

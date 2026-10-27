@@ -39,7 +39,9 @@
       {"id":"smb24w98","kind":"item","sig":"55e7253fd14b4df4"},
       {"id":"ewt8waa7","kind":"node","op":"core.jump","sig":"29a12a56662c198e"},
       {"id":"ps2amqya","kind":"item","sig":"c829334241c890d8"},
-      {"id":"yzfhsepw","kind":"node","op":"core.jump","sig":"40c2186a6efccec0"}
+      {"id":"yzfhsepw","kind":"node","op":"core.jump","sig":"40c2186a6efccec0"},
+      {"id":"hb81yjwr","kind":"item","sig":"d1bf362bd8128b9e"},
+      {"id":"brr140yx","kind":"node","op":"core.jump","sig":"5db84d41b925b0ef"}
     ],
     "trial_start.penalty": [
       {"id":"y1vwmvpd","kind":"node","op":"stage.shake","sig":"2752035d2f246a4a"},

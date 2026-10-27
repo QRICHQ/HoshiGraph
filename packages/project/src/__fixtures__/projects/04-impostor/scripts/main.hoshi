@@ -1,0 +1,65 @@
+// 样例 04：深夜门卫 —— 伪人识别 / 文书检查
+// 压测：数据表驱动、@for 循环、TypeScript 玩法（@play inspect）、
+//      玩法回调剧情标签、动态跳转目标、字符串插值、章节标题卡、NVL 全屏文本、
+//      每夜结算、按统计结果分结局、跨文件标签引用
+
+@state
+    night = 1
+    let_in_impostors = 0
+    turned_away_residents = 0
+
+@data visitors from "visitors.yaml"
+
+
+# start
+@scene guard_booth_night with fade(1s)
+@music bgm/night_shift loop
+我是这栋公寓的夜班门卫。
+规则只有一条：{b}不要给"它们"开门{/b}。
+-> night_loop
+
+
+# night_loop
+@title "第 {$night} 夜"
+@scene guard_booth_night with fade(0.5s)
+
+@for v in visitors.nights[night]
+    @sfx doorbell
+    @play inspect visitor=$(v) as verdict
+    @if verdict == "open"
+        @if v.impostor
+            $ let_in_impostors += 1
+        @call $(v.script + ".let_in")
+    @else
+        @if !v.impostor
+            $ turned_away_residents += 1
+        @call $(v.script + ".refused")
+
+@call night_report
+$ night += 1
+@if night > 3
+    -> ending
+-> night_loop
+
+
+# night_report
+@nvl
+    第 {$night} 夜结束。
+    放进来的"它们"：{$let_in_impostors}
+    被拒之门外的住户：{$turned_away_residents}
+
+
+# ending
+@if let_in_impostors == 0 and turned_away_residents == 0
+    @scene dawn with fade(2s)
+    天亮了。所有人都平安无事。
+    @end perfect
+@elif let_in_impostors == 0
+    @scene dawn with fade(2s)
+    公寓里没有混进"它们"。{w=0.5}但有些住户，再也没有回来。
+    @end cold
+@else
+    @scene guard_booth_night
+    @sfx knock_inside
+    敲门声……{w=1}是从{b}里面{/b}传来的。
+    @end bad

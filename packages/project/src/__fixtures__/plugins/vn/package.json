@@ -1,0 +1,12 @@
+{
+  "name": "@hoshigraph/fixture-plugin-vn",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "hoshigraph": {
+    "kind": "plugin",
+    "id": "vn",
+    "engine": ">=0.0.0",
+    "runtime": "./runtime.js"
+  }
+}

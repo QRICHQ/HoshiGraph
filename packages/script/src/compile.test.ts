@@ -46,3 +46,19 @@ it.each(['01-galgame', '02-trial', '03-escape-room', '04-impostor'])(
     expect(compile({ files, env: testEnvironment(), locks }).locks).toEqual([])
   },
 )
+
+it.each(['01-galgame', '02-trial', '03-escape-room', '04-impostor'])(
+  '压测入口不能贯穿段落：%s',
+  (sample) => {
+    const entry = sample === '02-trial' ? 'trial_start' : 'start'
+    const result = compile({
+      files: fixtures
+        .filter((file) => file.name.startsWith(sample))
+        .map((file) => ({ path: `${file.name}.hoshi`, text: file.text })),
+      env: testEnvironment(),
+      entry,
+    })
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.code === 'HS2401')).toEqual([])
+    expect(result.program?.labels[entry]).toBeDefined()
+  },
+)

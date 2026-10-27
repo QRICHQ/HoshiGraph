@@ -1,0 +1,154 @@
+// 样例 01：放学后的约定 —— 短篇 galgame
+// 压测：状态声明、持久化变量、玩家输入、转场、分层立绘属性、动作、漫符、
+//      文内标签（停顿 / 注音 / 内联动作 / 内联指令）、插值、说话人块、
+//      神秘说话人、条件选项、限时选项、空分支、分支判断、调用与返回、
+//      带参数的标签、局部标签、音频、多结局
+
+@state
+    affection = 0
+    took_umbrella = false
+    player = "悠"
+
+@persistent
+    endings = {}
+
+
+# start
+@scene black
+@music bgm/afterschool loop fade_in=2s
+
+@input player prompt="你的名字是？" default="悠"
+
+@scene classroom_evening with fade(1s)
+
+放学后的教室，只剩下夕阳和我。
+窗外传来棒球部的吆喝声，{w=0.4}远远的，像是另一个世界的事。
+
+桌上放着一把折叠伞。
+
+@choice
+    - 带上折叠伞
+        $ took_umbrella = true
+    - 不用了，天气预报说是晴天
+
+@sfx door_slide
+"？？？": 那个……
+
+@show hina.uniform.shy at right with dissolve(0.5s)
+hina as "？？？" ~peek: 请问，{$player}前辈还在吗？
+
+我认出了她。{w=0.3}是隔壁班的学妹，{ruby=ひな}日菜{/ruby}。
+
+hina.surprised ~jump: 啊！真的在！
+
+hina:
+    .shy 那个，我、我有东西想交给前辈……
+    ~fidget 但是在这里有点……
+    能不能，一起走一段路？
+
+@choice
+    - 当然可以
+        $ affection += 1
+        hina.smile ~bounce: 太好了！
+        -> walk_home
+    - 我还有社团活动……
+        hina.sad: 这样啊……{w=0.5}那、那我在校门口等你！
+        -> wait_at_gate
+
+
+# wait_at_gate
+@scene school_gate_evening with fade(1s)
+
+社团活动结束时，天已经快黑了。
+
+@show hina.uniform.normal at left
+hina.smile ~wave: 前辈！{w=0.3}这边！
+
+她真的一直在等。
+$ affection += 1
+-> walk_home
+
+
+# walk_home
+@scene street_evening with fade(1s)
+@show hina.uniform.normal at center
+
+我们并肩走在回家的路上。
+
+hina.think: 前辈，你相信……{w=0.5}约定这种东西吗？
+
+@choice timeout=6s
+    - 相信
+        $ affection += 1
+        hina.blush ~shy: ……嗯。
+    - 不太相信
+        hina.sad: 是吗……
+        $ affection -= 1
+    @on timeout
+        我还在犹豫，她已经先开口了。
+        hina.smile: 没关系，不用急着回答。
+
+@call rain_event
+
+@if affection >= 3
+    -> good_end
+@elif affection >= 1
+    -> normal_end
+@else
+    -> bad_end
+
+
+# rain_event
+@weather rain fade_in=3s
+@sfx rain_start
+
+雨毫无预兆地落了下来。
+
+hina.surprised ~shake: 呀！下雨了！
+
+@choice
+    - 把伞借给她 [if took_umbrella]
+        $ affection += 1
+        hina.blush: 可是前辈你……
+        没关系，我跑回去就好。
+    - 一起去便利店躲雨
+        @scene convenience_store with dissolve(0.8s)
+        @show hina.uniform.wet at center
+        hina.smile ~shiver: 哈啾！{w=0.3}……让前辈见笑了。
+    - 冒雨跑回家
+        hina.sad: ……
+        $ affection -= 1
+// 走到段落末尾 = 隐式返回（见压测报告 R7）
+
+
+# good_end
+@scene riverside_sunset with fade(2s)
+@show hina.uniform.smile at center
+@music bgm/promise fade=2s
+
+hina:
+    前辈，这个给你。
+    .blush ~fidget 是我自己做的……护身符。
+    下次，{w=0.3}下次也一起回家吧。{~nod}约好了哦。
+
+@call record_ending("good")
+@end
+
+
+# normal_end
+@scene street_night with fade(1.5s)
+我们在路口道别。
+hina.smile ~wave: 前辈，明天见！
+@call record_ending("normal")
+@end
+
+
+# bad_end
+@scene black with fade(2s)
+那天之后，我再也没在走廊上遇到过她。
+@call record_ending("bad")
+@end
+
+
+# record_ending(id)
+$ endings[id] = true

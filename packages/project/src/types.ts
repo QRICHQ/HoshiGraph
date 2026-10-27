@@ -1,0 +1,46 @@
+import type { PluginDefinition } from '@hoshigraph/core'
+import type { BindEnvironment, LintOptions, PluginSchemas, TextRange } from '@hoshigraph/script'
+import type { PluginManifest } from './plugins/manifest'
+
+export interface ProjectLocation {
+  root: string
+  configPath: string
+}
+export interface ProjectFiles {
+  scripts: string[]
+  locks: string[]
+  characters: string[]
+}
+export interface ProjectConfig {
+  id?: string
+  title?: string
+  version?: string
+  entry: string
+  plugins: string[]
+  aliases: Record<string, string>
+  lint: LintOptions
+}
+export interface LoadedPlugin {
+  id: string
+  version: string
+  package: string
+  dir: string
+  manifest: PluginManifest
+  definition?: PluginDefinition
+  schemas: PluginSchemas
+}
+export interface Project {
+  location: ProjectLocation
+  files: ProjectFiles
+  config: ProjectConfig
+  characters: BindEnvironment['characters']
+  plugins: LoadedPlugin[]
+  env: BindEnvironment
+}
+export interface ProjectDiagnostic {
+  code: string
+  severity: 'error' | 'warning' | 'info'
+  message: string
+  file?: string
+  range?: TextRange
+}

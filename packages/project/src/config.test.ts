@@ -1,0 +1,136 @@
+import { expect, it } from 'vitest'
+import { loadConfig } from './config'
+import { loadProject } from './project'
+import { tempProject, write } from './test-support'
+
+async function config(source: string) {
+  const location = await tempProject()
+  await write(location.root, 'hoshi.config.ts', source)
+  return { location, result: await loadConfig(location) }
+}
+it('最小配置补齐所有默认值', async () => {
+  expect((await config('export default {}')).result).toEqual({
+    config: { entry: 'start', plugins: [], aliases: {}, lint: {} },
+    diagnostics: [],
+  })
+})
+it('完整配置转换入口和 lint 并保留字段', async () => {
+  const { result } = await config(
+    `export default { id: 'game', title: '游戏', version: 'release-one', entry: {label:'intro'}, plugins: ['@scope/a', 'b'], aliases: { short:'a.long' }, lint: {HS4101:'off',HS4102:'error',HS4103:'info',HS4104:'warning'} }`,
+  )
+  expect(result.diagnostics).toEqual([])
+  expect(result.config).toEqual({
+    id: 'game',
+    title: '游戏',
+    version: 'release-one',
+    entry: 'intro',
+    plugins: ['@scope/a', 'b'],
+    aliases: { short: 'a.long' },
+    lint: { severity: { HS4101: 'off', HS4102: 'error', HS4103: 'info', HS4104: 'warning' } },
+  })
+})
+it.each([
+  ['id', '3'],
+  ['id', "''"],
+  ['title', 'false'],
+  ['title', "''"],
+  ['version', '[]'],
+  ['version', "''"],
+  ['entry', "'start'"],
+  ['entry', '{}'],
+  ['entry', "{label:''}"],
+  ['entry', '{label:12}'],
+  ['plugins', "'a'"],
+  ['plugins', '[3]'],
+  ['plugins', "['a', 'a']"],
+  ['plugins', "['./local']"],
+  ['plugins', "['../local']"],
+  ['plugins', "['/local']"],
+  ['plugins', "['C:\\\\local']"],
+  ['plugins', "['a@1']"],
+  ['aliases', '[]'],
+  ['aliases', '{ short: 3 }'],
+  ['lint', "'off'"],
+  ['lint', "{HS9999:'off'}"],
+  ['lint', "{HS4101:'fatal'}"],
+])('字段 %s = %s 非法时不返回配置', async (field, value) => {
+  const { result } = await config(`export default { ${field}: ${value} }`)
+  expect(result.config).toBeUndefined()
+  expect(result.diagnostics).toHaveLength(1)
+  expect(result.diagnostics[0]).toMatchObject({
+    code: 'HS5004',
+    severity: 'error',
+    file: 'hoshi.config.ts',
+  })
+})
+it('所有字段错误一次报告，路径包含下标和点分段', async () => {
+  const { result } = await config(
+    `export default {id:1,title:2,version:3,entry:{label:4},plugins:['ok','ok','./bad'],aliases:{a:5},lint:{HS9999:'off',HS4101:0}}`,
+  )
+  expect(result.config).toBeUndefined()
+  expect(result.diagnostics).toHaveLength(9)
+  for (const field of [
+    'id',
+    'title',
+    'version',
+    'entry.label',
+    'plugins[1]',
+    'plugins[2]',
+    'aliases.a',
+    'lint.HS9999',
+    'lint.HS4101',
+  ])
+    expect(result.diagnostics.some((d) => d.message.includes(`field ${field}:`))).toBe(true)
+})
+it('未知顶层字段仅警告', async () => {
+  const { result } = await config('export default { future: true }')
+  expect(result.config).toBeDefined()
+  expect(result.diagnostics).toMatchObject([{ code: 'HS5005', severity: 'warning' }])
+})
+it.each([
+  'export const named = {}',
+  'export default null',
+  'export default []',
+  'export default 1',
+  'export default () => ({})',
+  'export default Promise.resolve({})',
+])('默认导出必须直接是对象：%s', async (source) => {
+  const { result } = await config(source)
+  expect(result.config).toBeUndefined()
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5003'])
+})
+it('执行异常只保留首行并剥离工程绝对路径', async () => {
+  const location = await tempProject()
+  await write(
+    location.root,
+    'hoshi.config.ts',
+    `throw new Error(${JSON.stringify(`${location.root}/broken.ts: bad\nsecond line`)}); export default {}`,
+  )
+  const result = await loadConfig(location)
+  expect(result.diagnostics).toMatchObject([
+    { code: 'HS5002', message: 'hoshi.config.ts failed to load: ./broken.ts: bad' },
+  ])
+})
+it('缺失相对导入报告 HS5002 且不泄漏临时路径', async () => {
+  const { result, location } = await config(`import './t'; export default {}`)
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5002'])
+  expect(result.diagnostics[0]?.message).not.toContain(location.root)
+  expect(result.diagnostics[0]?.message).toContain('./t')
+  expect(result.diagnostics[0]?.message).toContain('./hoshi.config.ts')
+})
+it.each([
+  'export default {plugins:["not-installed"],title:3}',
+  'export default null',
+  'throw new Error("broken")',
+])('配置失败仍发现文件，但不加载角色或插件：%s', async (source) => {
+  const location = await tempProject()
+  await write(location.root, 'hoshi.config.ts', source)
+  await write(location.root, 'outside.hoshi', '# start')
+  await write(location.root, 'characters/broken.yaml', '[')
+  const result = await loadProject(location.root)
+  expect(result.project).toBeUndefined()
+  expect(result.diagnostics.some((d) => d.code === 'HS5102')).toBe(true)
+  expect(result.diagnostics.some((d) => d.code.startsWith('HS52') || d.code === 'HS5104')).toBe(
+    false,
+  )
+})

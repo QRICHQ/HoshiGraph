@@ -1,0 +1,111 @@
+// 样例 03：旧书库 —— 点击解谜 / 密室逃脱
+// 压测：事件驱动的房间（@room）、热区（矩形 / 多边形 / 透明度遮罩 / 屏幕边缘）、
+//      热区属性行与响应式绑定、条件显示、一次性事件、道具使用与通配、
+//      跨房间的后台计时器、空闲提示、调用官方玩法插件（密码锁）、房间往返时的状态保持
+
+@state
+    lamp_on = false
+    drawer_open = false
+
+
+# start
+@scene black
+深夜，我在旧书库里醒来。
+门被反锁了，手机也没有信号。
+
+@timer escape 300s hud=countdown
+    @on timeout [interrupt]          // 判定失败的计时器要立即打断当前台词或选项（契约 C2.6）
+        -> bad_end [reset]
+
+-> stacks
+
+
+# stacks
+@room stacks bg=library_stacks
+    @on enter [once]
+        好暗……得先找到光源。
+
+    @on idle 30s
+        @if !lamp_on
+            （墙边好像有一盏台灯。）
+
+    @hotspot 台灯 mask=lamp
+        sprite=$(lamp_on ? "lamp_on" : "lamp_off")
+        @on click
+            @if lamp_on
+                灯光昏黄，勉强能看清书架。
+            @else
+                按了好几下，没有反应。灯泡好像坏了。
+        @on use 灯泡
+            $ take("灯泡")
+            $ lamp_on = true
+            @sfx click
+            灯亮了。书架的阴影里，露出一个小抽屉。
+
+    @hotspot 抽屉 [if lamp_on]
+        area=rect(840, 620, 180, 90)
+        sprite=$(drawer_open ? "drawer_open" : "drawer_closed")
+        @on click
+            @if drawer_open
+                抽屉里已经空了。
+            @else
+                @play code_lock digits=4 answer="0614" as ok
+                @if ok
+                    $ drawer_open = true
+                    @sfx drawer_open
+                    抽屉弹开了。里面是一把{b}铜钥匙{/b}。
+                    $ give("铜钥匙")
+                @else
+                    密码不对。
+
+    @hotspot 日历
+        area=polygon(120,200, 260,190, 270,380, 130,390)
+        @on click [once]
+            一本停在六月的旧日历。
+            十四号被红笔圈了起来。
+        @on click
+            六月十四日。{w=0.3}那天发生了什么？
+
+    @hotspot 门 mask=door
+        @on click
+            门锁着。
+        @on use 铜钥匙
+            $ take("铜钥匙")
+            @sfx unlock
+            -> corridor
+        @on use *
+            这个打不开门。
+
+    @hotspot 通风口
+        area=rect(1600, 80, 200, 120)
+        @on click
+            -> vent
+
+
+# vent
+@room vent bg=vent_closeup
+    @hotspot 灯泡 [if !has("灯泡") and !lamp_on]
+        area=rect(700, 400, 160, 160)
+        @on click
+            $ give("灯泡")
+            通风口深处卡着一个灯泡。
+
+    @hotspot 返回
+        area=edge(bottom)
+        cursor=back
+        @on click
+            -> stacks
+
+
+# corridor
+@timer escape stop
+@scene corridor_dawn with fade(2s)
+门外是熟悉的走廊。天快亮了。
+@end good
+
+
+# bad_end
+@scene black with fade(1s)
+走廊里传来了脚步声。
+……来不及了。
+@end bad

@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "labels": {
+    "trial_start": [
+      {"id":"vjn649ay","kind":"node","op":"stage.scene","sig":"6ff3aaa70bbc3520"},
+      {"id":"vjdczb2x","kind":"node","op":"audio.music","sig":"2ff32d250154f119"},
+      {"id":"dqe62x1t","kind":"node","op":"stage.show","sig":"507c4f30ec449164"},
+      {"id":"hs6z0njr","kind":"node","op":"vn.say","sig":"d2e83b1639246562","textHash":"3629868c013cf586","text":"那么，开始议论吧。议题是——音乐教室的钥匙。"},
+      {"id":"medm4tmr","kind":"node","op":"stage.hide","sig":"50851ab3dc715b7f"},
+      {"id":"meh6wm68","kind":"node","op":"debate.debate","sig":"8d3fe521648e91b7","textHash":"f44a2f6489afac68","text":"音乐教室的钥匙"},
+      {"id":"y68t9dcm","kind":"node","op":"vn.say","sig":"6eae6c6761031a4b","textHash":"cc36fc0baf12e733","text":"音乐教室的钥匙，平时都挂在教师办公室里。"},
+      {"id":"pry897cj","kind":"node","op":"vn.say","sig":"55c518cbf3935aad","textHash":"e6ca9d56de7f2b00","text":"那天下午，钥匙被借给了合唱部，"},
+      {"id":"z8p2thyc","kind":"node","op":"vn.say","sig":"8b82a448319e5e3c","textHash":"d60b8cb367da5b8c","text":"而合唱部一直练到六点，之后马上就锁门了。"},
+      {"id":"m6ee6zgb","kind":"node","op":"vn.say","sig":"6eae6c6761031a4b","textHash":"0aeaf9db99a37b64","text":"所以，犯人只可能是合唱部的人！"},
+      {"id":"t4b4jz3w","kind":"handler","sig":"04aa81eafc38bb72"},
+      {"id":"svq5jrdy","kind":"node","op":"vn.say","sig":"5f031f0035eb1a20","textHash":"88f9cfa23af98964","text":"等一下！"},
+      {"id":"rwkjzbsj","kind":"node","op":"debate.present","sig":"92c2efcdf6d3dddb","textHash":"449bd02b72faba59","text":"用哪个证据反驳？"},
+      {"id":"q05t196a","kind":"node","op":"core.if","sig":"babe50d51a7a8284"},
+      {"id":"zremyhv1","kind":"branch","sig":"48c3abf644b813ea"},
+      {"id":"gtxjspy3","kind":"node","op":"vn.say","sig":"7589f126a1d325e7","textHash":"e0996e72588ca297","text":"值日表上写得很清楚——那天合唱部根本没有借钥匙！"},
+      {"id":"vmgcjzbe","kind":"node","op":"vn.say","sig":"3721a91b16dc5178","textHash":"60a2b6571053e43b","text":"什、什么？！"},
+      {"id":"fzmsbpwh","kind":"node","op":"core.resolve","sig":"5a7279bc86510c9c"},
+      {"id":"mrxqtzsj","kind":"branch","sig":"038fe7abd2a09bf0"},
+      {"id":"yhkvbq5y","kind":"node","op":"core.call","sig":"b67459c29dda8c14"},
+      {"id":"zxhx8292","kind":"handler","sig":"3c55743122f5022f"},
+      {"id":"mwb1b9pa","kind":"node","op":"vn.choice","sig":"6e18bc42c398fd4b"},
+      {"id":"m1825prb","kind":"item","sig":"c921174ee712f052","textHash":"a22f5ec26256e7aa","text":"锁门的时间和监控记录相矛盾"},
+      {"id":"ddvmeyb2","kind":"node","op":"core.call","sig":"07aa19b05d643bde"},
+      {"id":"cd2pp86h","kind":"item","sig":"c921174ee712f052","textHash":"076b0ae88b7fa338","text":"六点之后还有人进过教室"},
+      {"id":"bhn63fqg","kind":"node","op":"vn.say","sig":"09ee2668a28de4ad","textHash":"d60b10a5779cc45d","text":"那天六点十五分，有人看见音乐教室的灯还亮着！"},
+      {"id":"sw9xn4yk","kind":"node","op":"vn.say","sig":"1b0e4203b322e590","textHash":"fb5f39a1d66d58e2","text":"……！"},
+      {"id":"gbaf8wer","kind":"node","op":"core.resolve","sig":"5d8a0438a77b9c08"},
+      {"id":"hvekzwd8","kind":"item","sig":"c921174ee712f052","textHash":"722b5f7925b25026","text":"返回"},
+      {"id":"n4pydhnt","kind":"handler","sig":"398a8a6e59d4665f"},
+      {"id":"sssyjg0x","kind":"node","op":"core.jump","sig":"ac81d8b3b81d738d"},
+      {"id":"r9p22qvx","kind":"handler","sig":"202dd129f2cf90dc"},
+      {"id":"d29xare0","kind":"node","op":"vn.say","sig":"9b457264c13456c1","textHash":"82f88b2b7fea8652","text":"……发言就这些了。千夜同学，你有异议吗？"},
+      {"id":"b1y5tye8","kind":"node","op":"core.match","sig":"9189e1ce87b4354d"},
+      {"id":"smb24w98","kind":"item","sig":"55e7253fd14b4df4"},
+      {"id":"ewt8waa7","kind":"node","op":"core.jump","sig":"29a12a56662c198e"},
+      {"id":"ps2amqya","kind":"item","sig":"c829334241c890d8"},
+      {"id":"yzfhsepw","kind":"node","op":"core.jump","sig":"40c2186a6efccec0"},
+      {"id":"hb81yjwr","kind":"item","sig":"d1bf362bd8128b9e"},
+      {"id":"brr140yx","kind":"node","op":"core.jump","sig":"5db84d41b925b0ef"}
+    ],
+    "trial_start.penalty": [
+      {"id":"y1vwmvpd","kind":"node","op":"stage.shake","sig":"2752035d2f246a4a"},
+      {"id":"ry430gfg","kind":"node","op":"stage.flash","sig":"65f4d8f313c22f26"},
+      {"id":"pbtkfk2s","kind":"node","op":"vn.say","sig":"76a2d44e20f36054","textHash":"6632d0b4f67d6cde","text":"千夜同学，请不要信口开河。"},
+      {"id":"d169epwy","kind":"node","op":"core.set","sig":"b32476e46f4bcb50"},
+      {"id":"vv22e61h","kind":"node","op":"core.if","sig":"b84c28f3eb90775e"},
+      {"id":"cqaqd6y4","kind":"branch","sig":"abcd9aea04901933"},
+      {"id":"wb6806gm","kind":"node","op":"core.jump","sig":"607cc901eafcbf56"}
+    ],
+    "route_key_never_lent": [
+      {"id":"v6prep3m","kind":"node","op":"stage.scene","sig":"a7b8152bd8f1f286"},
+      {"id":"jybbhwd2","kind":"node","op":"vn.say","sig":"98b1536ba4a640ed","textHash":"0e6db72f654a7833","text":"既然钥匙没有借出去，那它一直都在办公室里——"},
+      {"id":"csz0jb6h","kind":"node","op":"vn.say","sig":"31138b3394c2ae5a","textHash":"c00ac67e94dcbdc7","text":"能自由进出办公室的人，只有一个。"},
+      {"id":"bkm8p97q","kind":"node","op":"core.end","sig":"edbc88088ad1f07a"}
+    ],
+    "route_someone_after_six": [
+      {"id":"v01jf12e","kind":"node","op":"stage.scene","sig":"a7b8152bd8f1f286"},
+      {"id":"n18qqdz3","kind":"node","op":"vn.say","sig":"98b1536ba4a640ed","textHash":"a46457f891110b1d","text":"六点之后的那个人，才是真正的犯人。"},
+      {"id":"kbc5xswh","kind":"node","op":"core.end","sig":"edbc88088ad1f07a"}
+    ],
+    "trial_failed": [
+      {"id":"a34gdqyj","kind":"node","op":"stage.scene","sig":"809fd43487e72899"},
+      {"id":"wwmkecbj","kind":"node","op":"vn.say","sig":"d2e83b1639246562","textHash":"c1a1404fb0911a4b","text":"审判结束。"},
+      {"id":"whdje39p","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"0c0911379f87255b","text":"……我们投出了错误的一票。"},
+      {"id":"q04c7h6k","kind":"node","op":"core.end","sig":"edbc88088ad1f07a"}
+    ]
+  },
+  "tombstones": [],
+  "labelRenames": []
+}

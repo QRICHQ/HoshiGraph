@@ -1,0 +1,119 @@
+import { appendFile, cp, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { LineIndex } from '@hoshigraph/script'
+import { expect, it } from 'vitest'
+// Test-only relative import: independently checked runtime stubs must match script's reference schemas.
+import { sampleCharacters, samplePlugins } from '../../script/src/test-environment'
+import { compileProject, loadProject } from './index'
+import { tempProject } from './test-support'
+
+const fixtures = fileURLToPath(new URL('./__fixtures__/projects/', import.meta.url))
+const docs = fileURLToPath(new URL('../../../docs/syntax-stress-test/', import.meta.url))
+const snapshots = fileURLToPath(new URL('../../script/src/__snapshots__/', import.meta.url))
+const samples = ['01-galgame', '02-trial', '03-escape-room', '04-impostor']
+for (const sample of samples) {
+  it(`${sample}：剧本与文档逐字节一致，角色和插件匹配，诊断符合预期且 IR 和锁不漂移`, async () => {
+    const root = path.join(fixtures, sample)
+    const scriptNames = (await readdir(path.join(docs, sample)))
+      .filter((name) => name.endsWith('.hoshi'))
+      .sort()
+    expect(
+      (await readdir(path.join(root, 'scripts'))).filter((name) => name.endsWith('.hoshi')).sort(),
+    ).toEqual(scriptNames)
+    for (const file of scriptNames)
+      expect(await readFile(path.join(root, 'scripts', file))).toEqual(
+        await readFile(path.join(docs, sample, file)),
+      )
+    const loaded = await loadProject(root)
+    expect(loaded.diagnostics).toEqual([])
+    expect(loaded.project).toBeDefined()
+    if (!loaded.project) throw new Error('fixture did not load')
+    for (const plugin of loaded.project.plugins)
+      expect(plugin.schemas).toEqual(samplePlugins.find((schema) => schema.id === plugin.id))
+    for (const [name, character] of Object.entries(loaded.project.characters))
+      expect(character).toEqual(sampleCharacters[name])
+    const result = await compileProject(loaded.project)
+    if (!result.compile) throw new Error('source read failed')
+    expect(result.diagnostics).toEqual([])
+    expect(result.compile.diagnostics.filter((d) => d.severity !== 'info')).toEqual([])
+    const infos = await Promise.all(
+      result.compile.diagnostics.map(async (d) => ({
+        code: d.code,
+        file: d.file,
+        line:
+          new LineIndex(await readFile(path.join(root, d.file), 'utf8')).positionAt(d.range.start)
+            .line + 1,
+      })),
+    )
+    expect(infos).toEqual(
+      sample === '04-impostor'
+        ? [
+            { code: 'HS2302', file: 'scripts/main.hoshi', line: 18 },
+            { code: 'HS2302', file: 'scripts/main.hoshi', line: 49 },
+          ]
+        : [],
+    )
+    expect(result.compile.problems).toEqual([])
+    const expected = JSON.parse(await readFile(path.join(snapshots, `${sample}.ir.json`), 'utf8'))
+    expected.files = expected.files.map(
+      (file: string) => `scripts/${file.slice(sample.length + 1)}`,
+    )
+    expect(result.compile.program).toEqual(expected)
+    expect(result.compile.locks).toEqual([])
+  })
+}
+it('九个插件桩均被真实工程加载覆盖', async () => {
+  const ids = new Set<string>()
+  for (const sample of samples)
+    for (const plugin of (await loadProject(path.join(fixtures, sample))).project?.plugins ?? [])
+      ids.add(plugin.id)
+  expect([...ids].sort()).toEqual(samplePlugins.map((plugin) => plugin.id).sort())
+})
+it('审判工程未声明入口时只有一个 HS5006', async () => {
+  const { root } = await tempProject()
+  await cp(path.join(fixtures, '02-trial'), root, { recursive: true })
+  await symlink(
+    fileURLToPath(new URL('../node_modules', import.meta.url)),
+    path.join(root, 'node_modules'),
+    'dir',
+  )
+  const config = path.join(root, 'hoshi.config.ts')
+  await writeFile(
+    config,
+    (await readFile(config, 'utf8')).replace(/\s*entry: \{ label: 'trial_start' \},/, ''),
+  )
+  const loaded = await loadProject(root)
+  expect(loaded.diagnostics).toEqual([])
+  if (!loaded.project) throw new Error('fixture did not load')
+  const result = await compileProject(loaded.project)
+  if (!result.compile) throw new Error('source read failed')
+  expect(result.compile.diagnostics).toEqual([])
+  expect(result.compile.problems).toEqual([])
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5006'])
+})
+it('访客数据逐字节复制但不由加载器求值', async () => {
+  expect(await readFile(path.join(fixtures, '04-impostor/data/visitors.yaml'))).toEqual(
+    await readFile(path.join(docs, '04-impostor/visitors.yaml')),
+  )
+})
+
+it('访客剧本损坏时不生成编译结果或删除锁文件的更新', async () => {
+  const { root } = await tempProject()
+  await cp(path.join(fixtures, '04-impostor'), root, { recursive: true })
+  await symlink(
+    fileURLToPath(new URL('../node_modules', import.meta.url)),
+    path.join(root, 'node_modules'),
+    'dir',
+  )
+  const lockPath = path.join(root, 'scripts/visitors.hoshi.lock')
+  const originalLock = await readFile(lockPath)
+  await appendFile(path.join(root, 'scripts/visitors.hoshi'), new Uint8Array([0xff]))
+  const loaded = await loadProject(root)
+  expect(loaded.diagnostics).toEqual([])
+  if (!loaded.project) throw new Error('fixture did not load')
+  const result = await compileProject(loaded.project)
+  expect(result.diagnostics).toMatchObject([{ code: 'HS5101', file: 'scripts/visitors.hoshi' }])
+  expect(result).not.toHaveProperty('compile')
+  expect(await readFile(lockPath)).toEqual(originalLock)
+})

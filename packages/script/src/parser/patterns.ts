@@ -30,3 +30,8 @@ export const RECOVERY_WIDTH: Readonly<Record<string, number>> = Object.freeze({
   '\t': 4,
   '\u3000': 2,
 })
+
+/** Whether the entire text is a script identifier. */
+export function isIdentifier(text: string): boolean {
+  return IDENTIFIER.exec(text)?.[0] === text
+}

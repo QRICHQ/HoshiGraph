@@ -1,0 +1,83 @@
+import { type CompileResult, compile, createRegistry } from '@hoshigraph/script'
+import { loadCharacters } from './characters'
+import { loadConfig } from './config'
+import { ProjectDiagnostics } from './diagnostics'
+import { discoverFiles } from './discover'
+import { relativePath } from './internal'
+import { findProject } from './locate'
+import { loadPlugins } from './plugins'
+import { readSource } from './source'
+import type { Project, ProjectDiagnostic } from './types'
+
+export async function loadProject(
+  from: string,
+): Promise<{ project?: Project; diagnostics: ProjectDiagnostic[] }> {
+  const diagnostics = new ProjectDiagnostics()
+  const location = await findProject(from)
+  if (!location) {
+    diagnostics.report('HS5001', { dir: from })
+    return { diagnostics: diagnostics.items }
+  }
+  const discovered = await discoverFiles(location.root)
+  diagnostics.items.push(...discovered.diagnostics)
+  const configured = await loadConfig(location)
+  diagnostics.items.push(...configured.diagnostics)
+  if (!configured.config) return { diagnostics: diagnostics.items }
+  const { config } = configured
+  const { files } = discovered
+  const characters = await loadCharacters(location.root, files.characters)
+  const plugins = await loadPlugins(
+    location.root,
+    config.plugins,
+    relativePath(location.root, location.configPath),
+  )
+  diagnostics.items.push(...characters.diagnostics, ...plugins.diagnostics)
+  const env = {
+    characters: characters.characters,
+    registry: createRegistry(
+      plugins.plugins.map((plugin) => plugin.schemas),
+      config.aliases,
+    ),
+  }
+  return {
+    project: {
+      location,
+      files,
+      config,
+      characters: characters.characters,
+      plugins: plugins.plugins,
+      env,
+    },
+    diagnostics: diagnostics.items,
+  }
+}
+export async function compileProject(
+  project: Project,
+): Promise<{ compile?: CompileResult; diagnostics: ProjectDiagnostic[] }> {
+  const diagnostics = new ProjectDiagnostics()
+  async function read(paths: string[]): Promise<{ path: string; text: string }[]> {
+    const files: { path: string; text: string }[] = []
+    for (const path of paths) {
+      const source = await readSource(project.location.root, path)
+      diagnostics.items.push(...source.diagnostics)
+      if (source.text !== undefined) files.push({ path, text: source.text })
+    }
+    return files
+  }
+  const files = await read(project.files.scripts)
+  const locks = await read(project.files.locks)
+  // An incomplete input set would migrate unreadable files' IDs as deleted.
+  if (diagnostics.items.some((diagnostic) => diagnostic.code === 'HS5101'))
+    return { diagnostics: diagnostics.items }
+  const result = compile({
+    files,
+    locks,
+    env: project.env,
+    entry: project.config.entry,
+    lint: project.config.lint,
+    gameVersion: project.config.version,
+  })
+  if (result.program && !Object.hasOwn(result.program.labels, project.config.entry))
+    diagnostics.report('HS5006', { label: project.config.entry }, { file: 'hoshi.config.ts' })
+  return { compile: result, diagnostics: diagnostics.items }
+}

@@ -1,0 +1,30 @@
+// 每位访客的台词：由 inspect 玩法按需调用（greet / ask_* / let_in / refused）
+// 数据（证件、是否为伪人、破绽）放在 visitors.yaml，行为放在 plays/inspect.ts
+
+# v_tanaka
+## greet
+tanaka.tired: 晚上好。302 的田中，加班回来晚了。
+## ask_id
+tanaka.normal: 证件？{w=0.3}给。
+## ask_reason
+tanaka.tired ~sigh: 项目上线，你懂的。
+## let_in
+tanaka.smile: 谢了，晚安。
+## refused
+tanaka.angry ~shake: 喂！我可是住在这里的！
+他骂骂咧咧地走了。
+
+
+# v_suzuki_fake
+## greet
+suzuki_fake.normal: 晚上好。{w=1.0}302 的……{w=0.5}铃木。
+## ask_id
+suzuki_fake.normal ~twitch: 证件，{speed=0.3}证件，{speed=1}在这里。
+## ask_reason
+suzuki_fake.smile: 今天的月亮，很{glitch}好吃{/glitch}。
+## let_in
+suzuki_fake.smile: 谢谢你。{w=0.5}{@flash red 0.1s}
+@sfx scream_far
+## refused
+suzuki_fake.blank: ……
+它在门外站了很久，才慢慢地走开。

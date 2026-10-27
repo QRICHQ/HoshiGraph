@@ -1,0 +1,24 @@
+# 每夜的访客。台词写在 visitors.hoshi，这里只放数据
+nights:
+  1:
+    - id: tanaka
+      name: 田中
+      room: "302"
+      script: v_tanaka
+      id_photo: id/tanaka.png
+      impostor: false
+      anomalies: []
+    - id: suzuki_fake
+      name: 铃木
+      room: "302"                       # 302 住的是田中：房间号对不上
+      script: v_suzuki_fake
+      id_photo: id/suzuki.png
+      impostor: true
+      anomalies: [room_mismatch, no_shadow, pupils]
+  2: []
+  3: []
+
+# 住户名册：检查界面里用来核对房间号
+residents:
+  "301": 佐藤
+  "302": 田中

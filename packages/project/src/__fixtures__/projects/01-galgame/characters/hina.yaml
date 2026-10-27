@@ -1,0 +1,29 @@
+name: 日菜
+color: "#f29bb8"
+sprite:
+  type: layered
+  root: sprites/hina
+  groups:
+    outfit:
+      - uniform
+      - casual
+    face:
+      - normal
+      - smile
+      - shy
+      - surprised
+      - sad
+      - think
+      - blush
+    extra:
+      - wet
+motions:
+  peek: preset:peek_from_side
+  fidget: preset:sway(small)
+  shy: preset:shrink(0.97)
+idle:
+  - blink
+  - breathe
+voice:
+  tts:
+    voice: hina_v1

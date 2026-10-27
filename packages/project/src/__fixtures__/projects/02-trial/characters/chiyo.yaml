@@ -1,0 +1,7 @@
+name: 千夜
+color: "#7fb8ff"
+sprite:
+  groups:
+    face:
+      - normal
+      - think
