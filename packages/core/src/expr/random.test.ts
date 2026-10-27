@@ -1,0 +1,96 @@
+import { expect, it } from 'vitest'
+import { RuntimeError } from '../diagnostics'
+import { mix64, SeededRandom, sampleInteger } from './random'
+
+const gamma = 0x9e3779b97f4a7c15n
+it('标准 SplitMix64 混合器匹配全部参考向量及高位浮点数', () => {
+  expect(mix64(gamma)).toBe(0xe220a8397b1dcdafn)
+  const expected = [
+    6457827717110365317n,
+    3203168211198807973n,
+    9817491932198370423n,
+    4593380528125082431n,
+    16408922859458223821n,
+  ]
+  const rng = new SeededRandom({ seed: 1234567, counter: 0 })
+  for (const [i, raw] of expected.entries()) {
+    expect(mix64(1234567n + BigInt(i + 1) * gamma)).toBe(raw)
+    expect(rng.next()).toBe(Number(raw >> 11n) / 2 ** 53)
+  }
+  expect(rng.state).toEqual({ seed: 1234567, counter: 5 })
+  expect(mix64(gamma + (1n << 64n))).toBe(mix64(gamma))
+})
+it('种子与计数器完整恢复同一随机流，外部状态副本不能修改游标', () => {
+  const first = new SeededRandom({ seed: Number.MAX_SAFE_INTEGER, counter: 43 })
+  const second = new SeededRandom(first.state)
+  const snapshot = first.state
+  snapshot.counter = 0
+  for (let i = 0; i < 100; i++) {
+    expect(first.next()).toBe(second.next())
+    expect(first.int(-17, 29)).toBe(second.int(-17, 29))
+    expect(first.pick([null, false, 2])).toBe(second.pick([null, false, 2]))
+  }
+  expect(first.state).toEqual(second.state)
+  expect(first.state.counter).toBe(343)
+})
+it('掷骰覆盖且仅包含一到六，每次普通抽取推进计数', () => {
+  const rng = new SeededRandom({ seed: 0, counter: 0 })
+  const values = new Set(Array.from({ length: 6000 }, () => rng.int(1, 6)))
+  expect([...values].sort()).toEqual([1, 2, 3, 4, 5, 6])
+  expect(rng.state.counter).toBe(6000)
+  expect(rng.int(5, 5)).toBe(5)
+  expect(rng.pick(['only'])).toBe('only')
+  expect(rng.state.counter).toBe(6002)
+})
+it('极限整数范围用 BigInt 计算宽度，拒绝区间可消耗多个抽取', () => {
+  const m = Number.MAX_SAFE_INTEGER
+  const rng = new SeededRandom({ seed: 1, counter: 0 })
+  for (let i = 0; i < 1000; i++) {
+    const n = rng.int(-m, m)
+    expect(Number.isSafeInteger(n)).toBe(true)
+    expect(n).toBeGreaterThanOrEqual(-m)
+    expect(n).toBeLessThanOrEqual(m)
+  }
+  expect(sampleInteger(-m, m, () => 0n)).toBe(-m)
+  expect(sampleInteger(-m, m, () => 2n * BigInt(m))).toBe(m)
+  let draws = 0
+  expect(sampleInteger(1, 6, () => (++draws === 1 ? (1n << 64n) - 1n : 5n))).toBe(6)
+  expect(draws).toBe(2)
+  // A fixed seed whose first full-width draw lies in the rejected tail for this width.
+  const rejected = new SeededRandom({ seed: 4137, counter: 0 })
+  const width = BigInt(m) + 2n
+  const limit = (1n << 64n) - ((1n << 64n) % width)
+  let count = 0
+  let raw: bigint
+  do {
+    count++
+    raw = mix64(4137n + BigInt(count) * gamma)
+  } while (raw >= limit)
+  expect(count).toBeGreaterThan(1)
+  expect(rejected.int(-1, m)).toBe(Number(-1n + (raw % width)))
+  expect(rejected.state.counter).toBe(count)
+})
+it.each([
+  [1.5, 2],
+  [2, 1],
+  [0, Infinity],
+  [NaN, 1],
+  [-(2 ** 53), 0],
+])('非法随机范围 %j 不推进计数', (a, b) => {
+  const rng = new SeededRandom({ seed: 0, counter: 0 })
+  expect(() => rng.int(a, b)).toThrow(expect.objectContaining({ code: 'HS6014' }))
+  expect(rng.state.counter).toBe(0)
+})
+it('拒绝非法种子、计数与计数耗尽，空列表不推进计数', () => {
+  for (const n of [-1, 1.5, Infinity, NaN, 2 ** 53]) {
+    expect(() => new SeededRandom({ seed: n, counter: 0 })).toThrow(RuntimeError)
+    expect(() => new SeededRandom({ seed: 0, counter: n })).toThrow(RuntimeError)
+  }
+  const rng = new SeededRandom({ seed: 0, counter: 0 })
+  expect(() => rng.pick([])).toThrow(RuntimeError)
+  expect(rng.state.counter).toBe(0)
+  const end = new SeededRandom({ seed: 0, counter: Number.MAX_SAFE_INTEGER - 1 })
+  end.next()
+  expect(() => end.next()).toThrow(expect.objectContaining({ code: 'HS6015' }))
+  expect(end.state.counter).toBe(Number.MAX_SAFE_INTEGER)
+})

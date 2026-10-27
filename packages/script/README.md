@@ -281,6 +281,14 @@ BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 - 括号保留为 `ParenthesizedExpression`；`and` / `or` / `not` 保留原写法。规范化（例如 `and` → `&&`）是降解阶段的工作。
 - 表达式中的字符串仍然是 `StringValue`；其中出现的文内标签由降解阶段报错。
 
+### 6.1 函数 schema 与效果绑定
+
+`FunctionSchema` 包含 `minArgs: number`、`maxArgs?: number` 与 `effect?: 'read' | 'random' | 'write'`；省略 `effect` 按 `read`。内置 `random`、`randint`、`pick` 声明为 `random`，其他内置函数为 `read`。插件收集保留 `effect`，`createRegistry` 通过 `registry.problems` 的 HS2145 报告非法效果值；此项不校验其他函数 schema 字段。
+
+绑定器允许独立调用语句（无 target 的 `core.set`）最外层调用 `write` 函数；其参数及其他表达式不允许 `write`。`IRValue` 标为 `reactive: true` 的表达式只允许 `read`，包含嵌套和未执行分支中的调用。`@when` 尚未实现，后续复用响应式检查。效果不会写入 IR，不改变执行签名或锁文件。
+
+公共导出 `canonicalJson(value: JsonValue): string` 复用现有规范 JSON 实现，供运行时文字转换使用。
+
 ---
 
 ## 7. 文本内容与文内标签
@@ -377,6 +385,16 @@ BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 | HS1012 | 超过 128 层嵌套 |
 | HS1013 | 局部标签之前没有全局标签 |
 | HS1014 | `??` 与逻辑运算符不加括号混用 |
+
+### 9.1 函数效果诊断
+
+| 代码 | 含义 | 位置 |
+|---|---|---|
+| HS2145 | 函数 schema 的 `effect` 不是 `read`、`random` 或 `write` | `registry.problems`，附插件名，无源码区间 |
+| HS2218 | `write` 函数未处于无目标调用语句的最外层 | 调用表达式 |
+| HS2219 | 响应式表达式调用 `random` 或 `write` 函数 | 调用表达式 |
+
+以上错误均阻止生成 `program`。响应式位置的写调用报告 HS2219，不重复报告 HS2218。
 
 ---
 

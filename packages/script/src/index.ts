@@ -12,6 +12,7 @@ export type { CompileDiagnostic, Diagnostic, DiagnosticFix } from './diagnostics
 export { DiagnosticCode, lintCodes } from './diagnostics'
 export { applyFixes } from './edit'
 export { type FormatResult, format } from './format'
+export { canonicalJson } from './ir/hash'
 export { locate } from './ir/source-map'
 export type * from './ir/types'
 export type { LintCode, LintOptions } from './lint'

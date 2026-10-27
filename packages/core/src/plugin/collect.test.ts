@@ -1,3 +1,4 @@
+import { createRegistry, type FunctionSchema } from '@hoshigraph/script'
 import { expect, it, vi } from 'vitest'
 import { collectSchemas } from './collect'
 import { isPluginDefinition, type PluginApi } from './types'
@@ -227,4 +228,32 @@ it('特殊注册名作为自身数据属性保留而不改变原型', () => {
     expect(Object.getPrototypeOf(registry)).toBe(Object.prototype)
     expect(Object.keys(registry ?? {})).toEqual(['__proto__'])
   }
+})
+
+it('函数效果经过收集投影并由现有注册表问题机制校验', () => {
+  const result = collectSchemas(
+    {
+      id: 'effect',
+      setup(api) {
+        api.fn('write', { minArgs: 0, effect: 'write', call: () => null })
+        api.fn('random', { minArgs: 0, effect: 'random', call: () => 0 })
+        api.fn('bad', { minArgs: 0, effect: 'bad' as FunctionSchema['effect'], call: () => null })
+      },
+    },
+    '1',
+  )
+  expect(result.ok).toBe(true)
+  if (!result.ok) return
+  expect(result.schemas.functions).toEqual({
+    write: { minArgs: 0, effect: 'write' },
+    random: { minArgs: 0, effect: 'random' },
+    bad: { minArgs: 0, effect: 'bad' },
+  })
+  expect(createRegistry([result.schemas]).problems).toEqual([
+    {
+      code: 'HS2145',
+      plugin: 'effect',
+      message: 'Function effect.bad effect must be read, random, or write',
+    },
+  ])
 })

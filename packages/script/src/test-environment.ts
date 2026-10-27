@@ -199,8 +199,8 @@ export const samplePlugins: PluginSchemas[] = [
     id: 'inventory',
     version: '1.0.0',
     functions: {
-      give: { minArgs: 1, maxArgs: 1 },
-      take: { minArgs: 1, maxArgs: 1 },
+      give: { effect: 'write', minArgs: 1, maxArgs: 1 },
+      take: { effect: 'write', minArgs: 1, maxArgs: 1 },
       has: { minArgs: 1, maxArgs: 1 },
     },
   },

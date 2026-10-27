@@ -120,6 +120,8 @@ export const DiagnosticCode = {
   ReservedPreposition: 'HS2143',
   /** A command alias is invalid or has no unique target. */
   InvalidAlias: 'HS2144',
+  /** A function schema declares an invalid effect. */
+  FunctionEffectSchema: 'HS2145',
   /** A global, label, or local is repeated or shadowed. */
   DuplicateName: 'HS2201',
   /** An expression name is outside lexical scope. */
@@ -154,6 +156,10 @@ export const DiagnosticCode = {
   UnknownTransition: 'HS2216',
   /** An asset, play, or screen does not exist. */
   UnknownAsset: 'HS2217',
+  /** A write call is not the root of a call statement. */
+  WriteFunctionPosition: 'HS2218',
+  /** A reactive expression calls a random or write function. */
+  ReactiveFunctionEffect: 'HS2219',
   /** A text tag is not registered. */
   UnknownTag: 'HS2301',
   /** An unknown speaker candidate becomes narration. */
@@ -292,6 +298,8 @@ export const DiagnosticMessages = {
     `${plugin}.${command}.${name}: as is reserved for results`,
   HS2144: ({ name, target }: { name: string; target: string }): string =>
     `Invalid command alias ${name} -> ${target}`,
+  HS2145: ({ name }: { name: string }): string =>
+    `Function ${name} effect must be read, random, or write`,
   HS2201: ({ name }: { name: string }): string => `Duplicate or shadowed name: ${name}`,
   HS2202: ({ name }: { name: string }): string => `Unknown identifier: ${name}`,
   HS2203: ({ name }: { name: string }): string => `Unknown label: ${name}`,
@@ -319,6 +327,10 @@ export const DiagnosticMessages = {
   HS2215: ({ name }: { name: string }): string => `Unknown motion: ${name}`,
   HS2216: ({ name }: { name: string }): string => `Unknown transition: ${name}`,
   HS2217: ({ name, kind }: { name: string; kind: string }): string => `Unknown ${kind}: ${name}`,
+  HS2218: ({ name }: { name: string }): string =>
+    `Write function ${name} is only allowed at the root of a call statement`,
+  HS2219: ({ name, effect }: { name: string; effect: string }): string =>
+    `Function ${name} with effect ${effect} is not allowed in a reactive expression`,
   HS2301: ({ name }: { name: string }): string => `Unknown text tag: ${name}`,
   HS2302: ({ name }: { name: string }): string =>
     `Unknown speaker ${name}; interpreted as narration`,

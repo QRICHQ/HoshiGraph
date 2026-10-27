@@ -74,6 +74,18 @@ const sourceCases: [string, string, BindEnvironment?][] = [
   ['HS2215', '# start\nhina ~absent: text'],
   ['HS2216', '# start\n@scene a with absent'],
   ['HS2217', '# start\n@scene absent', { ...testEnvironment(), assets: () => false }],
+  ['HS2218', '# start\n$ len(give("x"))'],
+  [
+    'HS2219',
+    '# start\n@reactive $(random())',
+    testEnvironment([
+      {
+        id: 'effectTests',
+        version: '1',
+        commands: { reactive: { args: { value: { type: 'any', positional: 0, reactive: true } } } },
+      },
+    ]),
+  ],
   ['HS2301', '# start\ntext{absent}'],
   ['HS2302', '# start\n时间：八点'],
   ['HS2303', '# start\n时间:\n    八点'],
@@ -116,6 +128,10 @@ const problemCases: [string, PluginSchemas[], Record<string, string>?][] = [
     ],
   ],
   ['HS2144', [], { alias: 'missing.command' }],
+  [
+    'HS2145',
+    [{ id: 'p', version: '1', functions: { f: { minArgs: 0, effect: 'bad' as 'read' } } }],
+  ],
 ]
 it.each(problemCases)(
   '注册表问题 %s 独立返回，无伪造源码位置并阻止 program',

@@ -9,8 +9,14 @@ export function declareLocal(ctx: BindingContext, name: string, syntax: SyntaxEl
   if (ctx.locals.has(name) || ctx.globals.has(name)) report(ctx, syntax, 'HS2201', { name })
   else ctx.locals.add(name)
 }
-export function expression(expr: AstExpr, ctx: BindingContext): IRExpr {
-  const recur = (value: AstExpr): IRExpr => expression(value, ctx)
+export function expression(
+  expr: AstExpr,
+  ctx: BindingContext,
+  position: 'normal' | 'statement' | 'reactive' = 'normal',
+): IRExpr {
+  // Future @when conditions will use the same reactive effect check.
+  const recur = (value: AstExpr): IRExpr =>
+    expression(value, ctx, position === 'statement' ? 'normal' : position)
   switch (expr.kind) {
     case 'error':
       return { lit: null }
@@ -47,6 +53,13 @@ export function expression(expr: AstExpr, ctx: BindingContext): IRExpr {
         ? builtinFunctions[name]
         : lookup(ctx, ctx.env.registry.functions.get(name), expr.callee.syntax, 'HS2204', name)
             ?.schema
+      if (schema) {
+        const effect = schema.effect ?? 'read'
+        if (position === 'reactive' && effect !== 'read')
+          report(ctx, expr.syntax, 'HS2219', { name, effect })
+        else if (effect === 'write' && position !== 'statement')
+          report(ctx, expr.syntax, 'HS2218', { name })
+      }
       if (schema && (args.length < schema.minArgs || args.length > (schema.maxArgs ?? Infinity)))
         report(ctx, expr.syntax, 'HS2212', { name, min: schema.minArgs, max: schema.maxArgs })
       return { call: name, args }

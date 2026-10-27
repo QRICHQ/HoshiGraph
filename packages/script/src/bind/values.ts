@@ -46,7 +46,7 @@ export function coerce(
   if (value.kind === 'error') return { lit: null }
   if (value.kind === 'expression')
     return {
-      expr: expression(value.expression, ctx),
+      expr: expression(value.expression, ctx, schema.reactive ? 'reactive' : 'normal'),
       ...(schema.reactive ? { reactive: true as const } : {}),
     }
   const fail = (expected: string = schema.type): IRValue => {

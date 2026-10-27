@@ -56,8 +56,8 @@ export const builtinFunctions: Record<string, FunctionSchema> = {
   ceil: { minArgs: 1, maxArgs: 1 },
   round: { minArgs: 1, maxArgs: 1 },
   clamp: { minArgs: 3, maxArgs: 3 },
-  random: { minArgs: 0, maxArgs: 0 },
-  randint: { minArgs: 2, maxArgs: 2 },
-  pick: { minArgs: 1, maxArgs: 1 },
+  random: { effect: 'random', minArgs: 0, maxArgs: 0 },
+  randint: { effect: 'random', minArgs: 2, maxArgs: 2 },
+  pick: { effect: 'random', minArgs: 1, maxArgs: 1 },
   includes: { minArgs: 2, maxArgs: 2 },
 }

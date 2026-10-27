@@ -64,6 +64,7 @@ export interface TagSchema {
   arg?: ArgSchema
 }
 export interface FunctionSchema {
+  effect?: 'read' | 'random' | 'write'
   minArgs: number
   maxArgs?: number
 }
@@ -88,7 +89,7 @@ export interface SchemaRegistry {
   problems: readonly RegistryProblem[]
 }
 
-export type RegistryProblemCode = 'HS2140' | 'HS2141' | 'HS2142' | 'HS2143' | 'HS2144'
+export type RegistryProblemCode = 'HS2140' | 'HS2141' | 'HS2142' | 'HS2143' | 'HS2144' | 'HS2145'
 export interface RegistryProblem {
   code: RegistryProblemCode
   message: string
@@ -153,8 +154,13 @@ export function createRegistry(
     for (const [name, schema] of Object.entries(plugin.modifiers ?? {}))
       add(modifiers, plugin, name, schema)
     for (const [name, schema] of Object.entries(plugin.tags ?? {})) add(tags, plugin, name, schema)
-    for (const [name, schema] of Object.entries(plugin.functions ?? {}))
+    for (const [name, schema] of Object.entries(plugin.functions ?? {})) {
+      if (schema.effect !== undefined && !['read', 'random', 'write'].includes(schema.effect)) {
+        report('HS2145', { name: `${plugin.id}.${name}` }, plugin.id)
+        continue
+      }
       add(functions, plugin, name, schema)
+    }
     for (const name of plugin.motions ?? []) add(motions, plugin, name, true)
     for (const name of plugin.transitions ?? []) add(transitions, plugin, name, true)
   }

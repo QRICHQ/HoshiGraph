@@ -32,7 +32,13 @@ export function bindCommandHeader(
   if (special?.kind === 'set') {
     if (special.target) header.args.target = { expr: assignmentTarget(special.target, ctx) }
     if (special.operator) header.args.operator = { lit: special.operator }
-    header.args.value = { expr: expression(special.value, ctx) }
+    header.args.value = {
+      expr: expression(
+        special.value,
+        ctx,
+        op === 'core.set' && !special.target ? 'statement' : 'normal',
+      ),
+    }
   } else if (special?.kind === 'condition') {
     const condition = expression(special.condition, ctx)
     if (op === 'core.match') header.args.value = { expr: condition }

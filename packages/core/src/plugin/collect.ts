@@ -107,7 +107,7 @@ export function collectSchemas(definition: PluginDefinition, version: string): S
     fn: (name, def) =>
       register('fn', name, () => {
         schemas.functions ??= {}
-        defineEntry(schemas.functions, name, pick(def, ['minArgs', 'maxArgs']))
+        defineEntry(schemas.functions, name, pick(def, ['minArgs', 'maxArgs', 'effect']))
       }),
   }
   try {
