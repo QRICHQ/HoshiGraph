@@ -3,7 +3,7 @@
  * on the preceding statement; dedents pop frames and inconsistent dedents recover
  * to the nearest shallower frame. Invalid owners retain their body in ErrorBlock.
  * Blank lines follow the next nonblank line, while comments select the innermost
- * eligible open block. Column-zero comments directly above a label, together with
+ * eligible open block. Section-level comments directly above a label, together with
  * their preceding blanks, move into that section. Trailing blanks stay at section level.
  * Global labels create SourceFile sections; local labels nest under the current
  * global section. Raw fences bypass syntax parsing until a matching close or dedent.
@@ -230,14 +230,14 @@ export function parseBlocks(text: string, diagnostics: DiagnosticSink): GreenNod
         line.start + line.indent.length + parsed.labelLevel,
       )
     } else if (parsed.labelLevel) {
-      // Move adjacent column-zero comments and preceding blanks; a blank stops comment collection.
+      // Move adjacent section-level comments regardless of column (D85).
+      // Only direct base children qualify; a blank stops comment collection.
       const leading: (Builder | GreenElement)[] = []
       while (true) {
         const last = base.block.children.at(-1)
         if (
           last?.kind !== 'CommentLine' ||
           !('children' in last) ||
-          last.children[0]?.kind !== 'Comment' ||
           last.children.at(-1)?.kind !== 'Newline'
         )
           break

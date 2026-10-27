@@ -11,6 +11,7 @@ import type {
 } from '../ast/types'
 import { type CompileDiagnostic, CompileDiagnostics } from '../diagnostics'
 import { blockChildren, child, children, tokens, tokenText } from '../syntax/navigation'
+import { dedentRaw } from '../syntax/raw'
 import { type SyntaxNode, SyntaxToken } from '../syntax/red'
 
 const declarations = new Set(['state', 'persistent', 'data'])
@@ -316,13 +317,12 @@ class Lowerer {
         } else if (n.kind === 'RawBlock') {
           const fence = child(n, 'FenceLine')
           const indent = fence ? (tokens(fence, 'Whitespace')[0]?.text.length ?? 0) : 0
-          const text = tokens(n, 'RawText')
-            .map((t) => t.text.replace(/\r\n?|\n/g, '\n'))
-            .join('')
-            .split('\n')
-            .map((line) => line.replace(new RegExp(`^ {0,${indent}}`), ''))
-            .join('\n')
-            .replace(/\n+$/, '')
+          const text = dedentRaw(
+            tokens(n, 'RawText')
+              .map((t) => t.text)
+              .join(''),
+            indent,
+          ).replace(/\n+$/, '')
           command.raw.push({
             text,
             info: fence ? tokenText(fence, 'RawText').trim() : '',
@@ -489,4 +489,14 @@ export function lower(file: { path: string; root: SyntaxNode }): {
   const lowerer = new Lowerer(file.path)
   const ast = lowerer.file(file.root)
   return { ast, diagnostics: lowerer.diagnostics.items }
+}
+
+/** Lower a standalone command header without file-placement diagnostics. */
+export function lowerCommand(syntax: SyntaxNode): {
+  command: AstCommand
+  diagnostics: CompileDiagnostic[]
+} {
+  const lowerer = new Lowerer('')
+  const command = lowerer.command(syntax)
+  return { command, diagnostics: lowerer.diagnostics.items }
 }

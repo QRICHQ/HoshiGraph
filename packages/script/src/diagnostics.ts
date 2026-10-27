@@ -166,6 +166,8 @@ export const DiagnosticCode = {
   TagPairing: 'HS2305',
   /** A text tag argument is missing, forbidden, or has the wrong type. */
   TagArgument: 'HS2306',
+  /** An outside-call label can reach its end. */
+  LabelFallthrough: 'HS2401',
   /** A lock cannot be read safely. */
   LockUnreadable: 'HS3001',
   /** Conflict sides were merged before migration. */
@@ -180,6 +182,16 @@ export const DiagnosticCode = {
   PossibleLabelRename: 'HS3102',
   /** The requested ambiguity resolution is invalid. */
   InvalidResolution: 'HS3103',
+  /** Formatting failed the syntax preservation check. */
+  FormatStructure: 'HS4001',
+  /** Narration would bind as a command after inserting @. */
+  MissingCommandPrefix: 'HS4101',
+  /** Dialogue inside a speaker block resembles a statement. */
+  SpeakerBlockStatement: 'HS4102',
+  /** A called label jumps to an outside-call target without resetting. */
+  CallFrameJump: 'HS4103',
+  /** Error recovery contains full-width code punctuation. */
+  FullWidthCode: 'HS4104',
 } as const
 
 /** English messages grouped by stable code; variants retain specific recovery context. */
@@ -316,6 +328,8 @@ export const DiagnosticMessages = {
     closing ? `Unexpected closing tag: ${name}` : `Unclosed tag: ${name}`,
   HS2306: ({ name, expected }: { name: string; expected?: string }): string =>
     `Invalid argument for tag ${name}${expected ? `; expected ${expected}` : ''}`,
+  HS2401: ({ label }: { label: string }): string =>
+    `Execution can reach the end of label ${label} outside a call; leave it with -> or @end`,
   HS3001: ({ reason }: { reason: 'json' | 'shape' | 'id' | 'version' }): string =>
     ({
       json: 'Lock file is not valid JSON',
@@ -332,10 +346,20 @@ export const DiagnosticMessages = {
   HS3102: ({ from, to }: { from: string; to: string }): string =>
     `Label ${from} has no source anymore; if renamed to ${to}, add a labelRenames record`,
   HS3103: 'Invalid identity resolution: choose a listed tombstone candidate or confirm a new line',
+  HS4001:
+    'Formatting would change the syntax tree; the file was left unchanged. Please report this',
+  HS4101: ({ name }: { name: string }): string =>
+    `This narration is a valid command with @; did you mean @${name}?`,
+  HS4102: ({ kind }: { kind: string }): string =>
+    `Lines in a speaker block are always dialogue; outside the block this would be ${kind}. Move it out, or escape it with \\ to keep it as dialogue`,
+  HS4103: ({ label, target }: { label: string; target: string }): string =>
+    `${label} runs inside @call; this jump keeps the call frame, so ${target} returns to the caller when it ends. Add [reset] to leave the call`,
+  HS4104: ({ chars }: { chars: string }): string =>
+    `Full-width punctuation in code: ${chars}; use ASCII`,
 } as const
 
 /** Compiler messages accept structured data, never preformatted fragments. */
-export type CompilerCode = Extract<keyof typeof DiagnosticMessages, `HS${2 | 3}${string}`>
+export type CompilerCode = Extract<keyof typeof DiagnosticMessages, `HS${2 | 3 | 4}${string}`>
 export type MessageParameters<K extends CompilerCode> = (typeof DiagnosticMessages)[K] extends (
   params: infer P,
 ) => string
@@ -448,11 +472,17 @@ export class CompileDiagnostics {
 /** Overrides share one table; every other compiler code is an error. */
 const severities: Partial<Record<CompilerCode, Diagnostic['severity']>> = {
   HS2302: 'info',
+  HS2401: 'error',
   HS3002: 'warning',
   HS3003: 'warning',
   HS3004: 'warning',
   HS3101: 'warning',
   HS3102: 'info',
+  HS4001: 'error',
+  HS4101: 'warning',
+  HS4102: 'warning',
+  HS4103: 'warning',
+  HS4104: 'warning',
 }
 export function diagnosticSeverity(code: CompilerCode): Diagnostic['severity'] {
   return severities[code] ?? 'error'

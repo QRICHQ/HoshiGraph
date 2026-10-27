@@ -9,12 +9,18 @@ import { child, headerRange, nameSyntax, tokens } from '../syntax/navigation'
 import type { SyntaxNode } from '../syntax/red'
 import { bindArguments } from './arguments'
 import { coreCommands } from './builtins'
-import { type BindingContext, type GlobalScope, placement, report, resolveCommand } from './context'
-import { bindLabelCommand } from './labels'
+import {
+  type BindingContext,
+  type GlobalScope,
+  isPluginOperation,
+  placement,
+  report,
+  resolveCommand,
+} from './context'
+import { bindCommandHeader } from './header'
 import { modifiers } from './modifiers'
 import type { BindEnvironment, CommandSchema } from './registry'
-import { assignmentTarget, constant, declareLocal, expression } from './scope'
-import { speakerArguments } from './speaker'
+import { constant, declareLocal } from './scope'
 import { coerce, literalString, matchLabel } from './values'
 
 interface Context extends BindingContext {
@@ -93,7 +99,7 @@ class Binder {
       locals: new Set(ctx.locals),
       parent: op,
       slots: [...ctx.slots, { op, slot }],
-      pluginDepth: ctx.pluginDepth + (op.startsWith('core.') ? 0 : 1),
+      pluginDepth: ctx.pluginDepth + (isPluginOperation(op) ? 1 : 0),
     }
   }
   collect(): void {
@@ -265,11 +271,8 @@ class Binder {
       return undefined
     }
     placement(command, op, schema, ctx)
-    const bound =
-      op === 'core.call' || op === 'core.jump'
-        ? bindLabelCommand(command, schema, op, ctx)
-        : bindArguments(command, speakerArguments(command, ctx), schema, op, ctx)
-    const mods = modifiers(command.modifiers, schema.modifiers, ctx)
+    const bound = bindCommandHeader(command, op, schema, ctx)
+    const mods = bound.mods
     const node: IRNode = {
       id: '',
       sig: '',
@@ -281,16 +284,8 @@ class Binder {
       src: this.src(command.syntax, ctx),
     }
     const special = command.special
-    if (special?.kind === 'set') {
-      if (special.target) node.args.target = { expr: assignmentTarget(special.target, ctx) }
-      if (special.operator) node.args.operator = { lit: special.operator }
-      node.args.value = { expr: expression(special.value, ctx) }
-    } else if (special?.kind === 'condition' && op === 'core.match')
-      node.args.value = { expr: expression(special.condition, ctx) }
     let bodyCtx = this.slot(ctx, op, 'body')
     if (special?.kind === 'for') {
-      node.args.variable = { lit: special.variable }
-      node.args.iterable = { expr: expression(special.iterable, ctx) }
       declareLocal(bodyCtx, special.variable, nameSyntax(special.syntax))
       bodyCtx = { ...bodyCtx, loops: ctx.loops + 1 }
     }
@@ -310,12 +305,11 @@ class Binder {
       node.branches = [command, ...command.branches].map((branch, i) => {
         const branchCtx = this.slot(ctx, op, 'branch')
         const cond =
-          branch.special?.kind === 'condition'
-            ? expression(branch.special.condition, ctx)
-            : undefined
+          i === 0
+            ? bound.condition
+            : bindCommandHeader(branch, `core.${branch.name}`, coreCommands[branch.name] ?? {}, ctx)
+                .condition
         if (i > 0) {
-          bindArguments(branch, branch.args, {}, `core.${branch.name}`, ctx)
-          modifiers(branch.modifiers, [], ctx)
           if (branch.items.length)
             report(ctx, branch.items[0]?.syntax ?? branch.syntax, 'HS2120', { name: branch.name })
           if (branch.raw.length)
@@ -370,7 +364,7 @@ class Binder {
     this.subject(target, 'item', itemCtx, new Set(textItem(schema) ? ['label'] : []))
     return target
   }
-  run(): { program: IRProgram; subjects: Subject[]; diagnostics: CompileDiagnostic[] } {
+  run(): BindResult {
     this.collect()
     for (const [f, file] of this.files.entries()) {
       this.declarations(file, this.context(file, f))
@@ -395,15 +389,23 @@ class Binder {
     this.program.plugins = Object.fromEntries(
       [...this.used].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
     )
-    return { program: this.program, subjects: this.subjects, diagnostics: this.diagnostics.items }
+    return {
+      program: this.program,
+      subjects: this.subjects,
+      diagnostics: this.diagnostics.items,
+      scopes: { globals: this.globals, labels: this.labels },
+    }
   }
 }
 
 /** Internal entry point retaining migration subjects outside the IR. */
-export function bind(
-  files: AstFile[],
-  env: BindEnvironment,
-): { program: IRProgram; subjects: Subject[]; diagnostics: CompileDiagnostic[] } {
+export interface BindResult {
+  program: IRProgram
+  subjects: Subject[]
+  diagnostics: CompileDiagnostic[]
+  scopes: Pick<BindingContext, 'globals' | 'labels'>
+}
+export function bind(files: AstFile[], env: BindEnvironment): BindResult {
   return new Binder(
     [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     env,

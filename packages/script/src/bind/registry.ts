@@ -13,6 +13,7 @@ export interface PluginSchemas {
   functions?: Record<string, FunctionSchema>
 }
 export interface CommandSchema {
+  flow?: 'next' | 'never' | 'body' | 'select' | 'resolve'
   args?: Record<string, ArgSchema>
   modifiers?: string[]
   body?: 'none' | 'script' | 'clauses' | 'raw'

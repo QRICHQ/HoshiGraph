@@ -1,7 +1,7 @@
 /** Regression tests for diagnostics. */
 
 import { expect, it } from 'vitest'
-import { DiagnosticCode, LineIndex, parse, print } from '../index'
+import { applyFixes, DiagnosticCode, LineIndex, parse, print } from '../index'
 import { clean, cleanResult, cleanReviewed, descendants, nodes, validRanges } from '../test-support'
 
 it('错误行不吞下一行', () => {
@@ -27,7 +27,7 @@ it.each([
   expect(fixes).toHaveLength(1)
   const fix = fixes[0]
   if (!fix) return
-  const corrected = text.slice(0, fix.range.start) + fix.newText + text.slice(fix.range.end)
+  const corrected = applyFixes(text, [fix])
   clean(corrected)
   expect(descendants(result.root).map((item) => item.kind)).toEqual(
     descendants(parse(corrected).root).map((item) => item.kind),
@@ -43,8 +43,7 @@ it('全角标签头同一行只报一次，fix 修复所有全角符号', () => 
   for (const diagnostic of [...result.diagnostics].reverse()) {
     const fix = diagnostic.fix
     expect(fix).toBeDefined()
-    if (fix)
-      corrected = corrected.slice(0, fix.range.start) + fix.newText + corrected.slice(fix.range.end)
+    if (fix) corrected = applyFixes(corrected, [fix])
   }
   const root = cleanResult(corrected).root
   expect(nodes(root, 'LocalSection')).toHaveLength(2)
@@ -99,8 +98,7 @@ it('R4：同一行的 Tab、全角空格和全角标签符号合并修复', () =
   for (const diagnostic of [...result.diagnostics].reverse()) {
     const fix = diagnostic.fix
     expect(fix).toBeDefined()
-    if (fix)
-      corrected = corrected.slice(0, fix.range.start) + fix.newText + corrected.slice(fix.range.end)
+    if (fix) corrected = applyFixes(corrected, [fix])
   }
   expect(corrected).toBe('@cmd\n          text\n# global\n## local')
   cleanReviewed(corrected)

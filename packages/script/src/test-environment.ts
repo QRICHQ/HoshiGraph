@@ -16,6 +16,7 @@ export const samplePlugins: PluginSchemas[] = [
         },
       },
       choice: {
+        flow: 'select',
         args: { timeout: { type: 'duration' }, style: { type: 'enum', values: ['rebuttal'] } },
         body: 'clauses',
         items: { label: 'text', modifiers: ['if', 'once'] },
@@ -28,7 +29,7 @@ export const samplePlugins: PluginSchemas[] = [
           default: { type: 'text' },
         },
       },
-      nvl: { body: 'script' },
+      nvl: { flow: 'body', body: 'script' },
       title: { args: { text: { type: 'text', positional: 0, required: true } } },
     },
   },
@@ -113,6 +114,7 @@ export const samplePlugins: PluginSchemas[] = [
     version: '1.0.0',
     commands: {
       room: {
+        flow: 'resolve',
         args: {
           name: { type: 'string', positional: 0, required: true },
           bg: { type: 'asset', kind: 'image' },

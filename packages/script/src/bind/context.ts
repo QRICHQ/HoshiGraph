@@ -7,6 +7,10 @@ import { coreCommands } from './builtins'
 import type { BindEnvironment, CommandSchema, Registered } from './registry'
 
 export type GlobalScope = Exclude<Extract<IRExpr, { var: string }>['scope'], 'local'>
+/** Operations not provided by core. */
+export function isPluginOperation(op: string): boolean {
+  return !op.startsWith('core.')
+}
 export interface BindingContext {
   env: BindEnvironment
   diagnostics: CompileDiagnostics

@@ -102,17 +102,34 @@ it('R5：从文件头及前一个局部段落收取相邻注释，BOM 留在文�
   find(root, 'GlobalSection', '\n// 下段说明\n# next')
 })
 
-it('R5：空行隔开的注释及带缩进的注释保持原归属', () => {
+it('D85：空行隔开的注释不移动，段落层级的缩进注释归新段落', () => {
   const root = cleanReviewed(
     '# first\n// previous\n\n// next\n# second\n  // indented\n# third\n// end\n\n# fourth',
   )
   const comments = descendants(root, 'CommentLine')
   expect(comments.map((comment) => print(comment.parent ?? root))).toEqual([
     '# first\n// previous\n',
-    '\n// next\n# second\n  // indented\n',
-    '\n// next\n# second\n  // indented\n',
-    '# third\n// end\n',
+    '\n// next\n# second\n',
+    '  // indented\n# third\n// end\n',
+    '  // indented\n# third\n// end\n',
   ])
+})
+
+it.each(['# next', '## next'])('D85：列一和列四的段落层级注释都归入 %s', (label) => {
+  const text = `# first\n@end\n\n // column one\n    // column four\n${label}\n@end\n`
+  const root = cleanReviewed(text)
+  const section = find(
+    root,
+    label.startsWith('##') ? 'LocalSection' : 'GlobalSection',
+    `\n // column one\n    // column four\n${label}\n@end\n`,
+  )
+  for (const comment of descendants(root, 'CommentLine')) expect(comment.parent).toBe(section)
+})
+
+it('D85：仍在块层级的列四注释不移入下一段落', () => {
+  const root = cleanReviewed('# first\n@nvl\n    text\n    // block tail\n# next\n@end\n')
+  const comment = descendants(root, 'CommentLine')[0]
+  expect(comment?.parent?.kind).toBe('Block')
 })
 
 it('R6–R8：独立 CR、128 层上限及文件末尾空行归属保持不变', () => {

@@ -2,7 +2,9 @@
 import { bind } from './bind'
 import type { BindEnvironment, RegistryProblem } from './bind/registry'
 import { type CompileDiagnostic, CompileDiagnostics } from './diagnostics'
+import { analyzeFlow } from './flow'
 import type { IRProgram } from './ir/types'
+import { type LintOptions, runLint } from './lint'
 import { readLocks } from './lock/format'
 import { migrate } from './lock/migrate'
 import type { IdReport, LockInput, LockUpdate } from './lock/types'
@@ -15,6 +17,8 @@ export interface CompileInput {
   env: BindEnvironment
   locks?: LockInput[]
   gameVersion?: string
+  entry?: string
+  lint?: LintOptions
 }
 export interface CompileResult {
   files: { path: string; parse: ParseResult }[]
@@ -39,6 +43,20 @@ export function compile(input: CompileInput): CompileResult {
   const result = bind(asts, input.env)
   for (const diagnostic of result.diagnostics) diagnostics.add(diagnostic)
   const previous = readLocks(input.locks ?? [], diagnostics)
+  const flow =
+    !diagnostics.items.some((d) => d.severity === 'error') && !input.env.registry.problems.length
+      ? analyzeFlow(result.program, input.env.registry, input.entry, diagnostics)
+      : undefined
+  runLint(
+    {
+      files: asts.map((ast) => ({ path: ast.path, root: ast.syntax, ast })),
+      env: input.env,
+      scopes: result.scopes,
+      ...(flow ? { program: result.program, flow } : {}),
+    },
+    diagnostics,
+    input.lint,
+  )
   const success =
     !diagnostics.items.some((d) => d.severity === 'error') && !input.env.registry.problems.length
   const migrated = success
