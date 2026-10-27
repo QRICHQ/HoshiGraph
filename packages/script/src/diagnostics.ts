@@ -166,11 +166,26 @@ export const DiagnosticCode = {
   TagPairing: 'HS2305',
   /** A text tag argument is missing, forbidden, or has the wrong type. */
   TagArgument: 'HS2306',
+  /** A lock cannot be read safely. */
+  LockUnreadable: 'HS3001',
+  /** Conflict sides were merged before migration. */
+  LockConflict: 'HS3002',
+  /** A duplicate identity was discarded. */
+  LockDuplicateId: 'HS3003',
+  /** More than one lock contains the same label. */
+  LockDuplicateLabel: 'HS3004',
+  /** Identity needs an author's explicit resolution. */
+  AmbiguousIdentity: 'HS3101',
+  /** A missing label may have been renamed. */
+  PossibleLabelRename: 'HS3102',
+  /** The requested ambiguity resolution is invalid. */
+  InvalidResolution: 'HS3103',
 } as const
 
 /** English messages grouped by stable code; variants retain specific recovery context. */
 export const DiagnosticMessages = {
-  duplicateId: ({ id }: { id: string }): string => `IdAssigner returned duplicate id: ${id}`,
+  /** Internal invariant failure, not a source diagnostic. */
+  duplicateId: ({ id }: { id: string }): string => `ID migration produced duplicate id: ${id}`,
   HS1001: 'Use ASCII punctuation at the start of a line',
   HS1002: 'Indentation must use spaces',
   HS1003: {
@@ -301,10 +316,26 @@ export const DiagnosticMessages = {
     closing ? `Unexpected closing tag: ${name}` : `Unclosed tag: ${name}`,
   HS2306: ({ name, expected }: { name: string; expected?: string }): string =>
     `Invalid argument for tag ${name}${expected ? `; expected ${expected}` : ''}`,
+  HS3001: ({ reason }: { reason: 'json' | 'shape' | 'id' | 'version' }): string =>
+    ({
+      json: 'Lock file is not valid JSON',
+      shape: 'Lock file has an invalid shape',
+      id: 'Lock file contains an invalid ID format',
+      version: 'Unsupported lock file version',
+    })[reason],
+  HS3002: 'Lock file contained merge-conflict markers; merged and rewritten',
+  HS3003: ({ id }: { id: string }): string =>
+    `Duplicate ID in lock files: ${id}; first occurrence kept`,
+  HS3004: ({ label }: { label: string }): string =>
+    `Label section occurs in several lock files: ${label}`,
+  HS3101: 'Ambiguous identity; a new ID was assigned. Run hoshi ids resolve',
+  HS3102: ({ from, to }: { from: string; to: string }): string =>
+    `Label ${from} has no source anymore; if renamed to ${to}, add a labelRenames record`,
+  HS3103: 'Invalid identity resolution: choose a listed tombstone candidate or confirm a new line',
 } as const
 
 /** Compiler messages accept structured data, never preformatted fragments. */
-export type CompilerCode = Extract<keyof typeof DiagnosticMessages, `HS2${string}`>
+export type CompilerCode = Extract<keyof typeof DiagnosticMessages, `HS${2 | 3}${string}`>
 export type MessageParameters<K extends CompilerCode> = (typeof DiagnosticMessages)[K] extends (
   params: infer P,
 ) => string
@@ -408,8 +439,21 @@ export class CompileDiagnostics {
       file,
       range: syntax.range,
       code,
-      severity: code === 'HS2302' ? 'info' : 'error',
+      severity: diagnosticSeverity(code),
       message: compilerMessage(code, params),
     })
   }
+}
+
+/** Overrides share one table; every other compiler code is an error. */
+const severities: Partial<Record<CompilerCode, Diagnostic['severity']>> = {
+  HS2302: 'info',
+  HS3002: 'warning',
+  HS3003: 'warning',
+  HS3004: 'warning',
+  HS3101: 'warning',
+  HS3102: 'info',
+}
+export function diagnosticSeverity(code: CompilerCode): Diagnostic['severity'] {
+  return severities[code] ?? 'error'
 }

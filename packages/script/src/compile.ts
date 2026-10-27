@@ -2,21 +2,27 @@
 import { bind } from './bind'
 import type { BindEnvironment, RegistryProblem } from './bind/registry'
 import { type CompileDiagnostic, CompileDiagnostics } from './diagnostics'
-import type { IdAssigner } from './ir/ids'
 import type { IRProgram } from './ir/types'
+import { readLocks } from './lock/format'
+import { migrate } from './lock/migrate'
+import type { IdReport, LockInput, LockUpdate } from './lock/types'
 import { lower } from './lower'
 import { type ParseResult, parse } from './parser/parse'
+import { nameSyntax } from './syntax/navigation'
 
 export interface CompileInput {
   files: { path: string; text: string }[]
   env: BindEnvironment
-  ids?: IdAssigner
+  locks?: LockInput[]
+  gameVersion?: string
 }
 export interface CompileResult {
   files: { path: string; parse: ParseResult }[]
   program?: IRProgram
   diagnostics: CompileDiagnostic[]
   problems: RegistryProblem[]
+  locks: LockUpdate[]
+  ids?: IdReport
 }
 export function compile(input: CompileInput): CompileResult {
   const diagnostics = new CompileDiagnostics()
@@ -30,13 +36,32 @@ export function compile(input: CompileInput): CompileResult {
     for (const diagnostic of result.diagnostics) diagnostics.add(diagnostic)
     return result.ast
   })
-  const result = bind(asts, input.env, input.ids)
+  const result = bind(asts, input.env)
   for (const diagnostic of result.diagnostics) diagnostics.add(diagnostic)
+  const previous = readLocks(input.locks ?? [], diagnostics)
+  const success =
+    !diagnostics.items.some((d) => d.severity === 'error') && !input.env.registry.problems.length
+  const migrated = success
+    ? migrate(
+        {
+          program: result.program,
+          subjects: result.subjects,
+          previous,
+          labelRanges: new Map(
+            asts.flatMap((file) =>
+              file.labels.map((label) => [label.name, nameSyntax(label.syntax).range] as const),
+            ),
+          ),
+          ...(input.gameVersion === undefined ? {} : { gameVersion: input.gameVersion }),
+        },
+        diagnostics,
+      )
+    : undefined
   return {
     files,
-    ...(diagnostics.items.some((d) => d.severity === 'error') || input.env.registry.problems.length
-      ? {}
-      : { program: result.program }),
+    locks: migrated?.locks ?? [],
+    ...(migrated ? { ids: migrated.ids } : {}),
+    ...(!success ? {} : { program: result.program }),
     diagnostics: diagnostics.items,
     problems: [...input.env.registry.problems],
   }

@@ -7,7 +7,7 @@
       "params": [],
       "body": [
         {
-          "id": "03704a5d885e5506",
+          "id": "we91w9n9",
           "sig": "ee62b4f1b3b33165",
           "op": "stage.scene",
           "args": {
@@ -23,7 +23,7 @@
           }
         },
         {
-          "id": "0acc735d8c2ae70d",
+          "id": "h6mfbvdh",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -42,7 +42,7 @@
           }
         },
         {
-          "id": "14a7985d92166d2c",
+          "id": "mjvg71g1",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -61,7 +61,7 @@
           }
         },
         {
-          "id": "1be8c15d95cc377b",
+          "id": "c99cxjcd",
           "sig": "7bb377f3e30054d6",
           "op": "timer.timer",
           "args": {
@@ -82,7 +82,7 @@
           },
           "handlers": [
             {
-              "id": "6cef577d8e5fd097",
+              "id": "w4qa03ry",
               "event": "timeout",
               "args": [],
               "mods": [
@@ -92,7 +92,7 @@
               ],
               "body": [
                 {
-                  "id": "87869a0d80695a19",
+                  "id": "gtb8a7r7",
                   "sig": "e88e748058dbca26",
                   "op": "core.jump",
                   "args": {
@@ -122,7 +122,7 @@
           ]
         },
         {
-          "id": "269dee5d9c716ef2",
+          "id": "pys10jhc",
           "sig": "ba3e635d557f0e4f",
           "op": "core.jump",
           "args": {
@@ -149,7 +149,7 @@
       "params": [],
       "body": [
         {
-          "id": "5e385ea3b653c19d",
+          "id": "v9gmvzfb",
           "sig": "20c42cc9cf5d2a53",
           "op": "room.room",
           "args": {
@@ -168,7 +168,7 @@
           },
           "body": [
             {
-              "id": "737f13e99a04cddd",
+              "id": "twkt8f7t",
               "sig": "78659410a98087b7",
               "op": "room.hotspot",
               "args": {
@@ -202,12 +202,12 @@
               },
               "handlers": [
                 {
-                  "id": "0ed1d45d1815dde1",
+                  "id": "qxtxnz7r",
                   "event": "click",
                   "args": [],
                   "body": [
                     {
-                      "id": "a6b3c846d548724f",
+                      "id": "bkszqygm",
                       "sig": "eb9c2919a5e70635",
                       "op": "core.if",
                       "args": {},
@@ -218,14 +218,14 @@
                       },
                       "branches": [
                         {
-                          "id": "00ac157354836bfd",
+                          "id": "mvaeaymg",
                           "cond": {
                             "var": "lamp_on",
                             "scope": "state"
                           },
                           "body": [
                             {
-                              "id": "b88b7cc21b81382f",
+                              "id": "dn7601p3",
                               "sig": "d7b06535ab4e2434",
                               "op": "vn.say",
                               "args": {
@@ -251,10 +251,10 @@
                           }
                         },
                         {
-                          "id": "f6c3ec734e8d54b6",
+                          "id": "gb8zkqyt",
                           "body": [
                             {
-                              "id": "dd948f173320867a",
+                              "id": "znqxqt3h",
                               "sig": "d7b06535ab4e2434",
                               "op": "vn.say",
                               "args": {
@@ -289,7 +289,7 @@
                   }
                 },
                 {
-                  "id": "084fab5d1502ef9a",
+                  "id": "tyy3x4fw",
                   "event": "use",
                   "args": [
                     {
@@ -298,7 +298,7 @@
                   ],
                   "body": [
                     {
-                      "id": "3c599612e187449a",
+                      "id": "ekarbszv",
                       "sig": "ba67e5c90b526866",
                       "op": "core.set",
                       "args": {
@@ -320,7 +320,7 @@
                       }
                     },
                     {
-                      "id": "42dbbf12e49a32e1",
+                      "id": "ahaywka9",
                       "sig": "675e4bc0a2056bcf",
                       "op": "core.set",
                       "args": {
@@ -346,7 +346,7 @@
                       }
                     },
                     {
-                      "id": "4d90e412eb3f5cc0",
+                      "id": "hq6zk210",
                       "sig": "66c157d0435d2cc0",
                       "op": "audio.sfx",
                       "args": {
@@ -362,7 +362,7 @@
                       }
                     },
                     {
-                      "id": "54d20d12eef5270f",
+                      "id": "gkng2c5w",
                       "sig": "ae0184ca42d1076e",
                       "op": "vn.say",
                       "args": {
@@ -390,7 +390,7 @@
               ]
             },
             {
-              "id": "6b48eae9957e9816",
+              "id": "fmf2w2sq",
               "sig": "d0c3fe5db7769a25",
               "op": "room.hotspot",
               "args": {
@@ -446,12 +446,12 @@
               },
               "handlers": [
                 {
-                  "id": "063b0808238299d2",
+                  "id": "erxfb2w3",
                   "event": "click",
                   "args": [],
                   "body": [
                     {
-                      "id": "952c358c3fe73822",
+                      "id": "g9jma07g",
                       "sig": "ee0c965dc80b82e1",
                       "op": "core.if",
                       "args": {},
@@ -462,14 +462,14 @@
                       },
                       "branches": [
                         {
-                          "id": "2b71251dd993b41a",
+                          "id": "qn3brb9w",
                           "cond": {
                             "var": "drawer_open",
                             "scope": "state"
                           },
                           "body": [
                             {
-                              "id": "91caeb3e409d5456",
+                              "id": "z2cren82",
                               "sig": "d7b06535ab4e2434",
                               "op": "vn.say",
                               "args": {
@@ -495,10 +495,10 @@
                           }
                         },
                         {
-                          "id": "31f34e1ddca6a261",
+                          "id": "r6tj2e3h",
                           "body": [
                             {
-                              "id": "dc97cf92dc39a0fb",
+                              "id": "sb4tcehs",
                               "sig": "b27bdfcdc1decda0",
                               "op": "play.play",
                               "args": {
@@ -521,7 +521,7 @@
                               }
                             },
                             {
-                              "id": "d556a692d883d6ac",
+                              "id": "dx6sftv6",
                               "sig": "aea129e3e61efe30",
                               "op": "core.if",
                               "args": {},
@@ -532,14 +532,14 @@
                               },
                               "branches": [
                                 {
-                                  "id": "b767a98318289188",
+                                  "id": "nm5yydsb",
                                   "cond": {
                                     "var": "ok",
                                     "scope": "local"
                                   },
                                   "body": [
                                     {
-                                      "id": "5a3eb91fabeb38f0",
+                                      "id": "nsyy8dnc",
                                       "sig": "a923c14427b2b10e",
                                       "op": "core.set",
                                       "args": {
@@ -565,7 +565,7 @@
                                       }
                                     },
                                     {
-                                      "id": "6258e21fb058f3ff",
+                                      "id": "w5j5068w",
                                       "sig": "c0b5a67a4c4f0723",
                                       "op": "audio.sfx",
                                       "args": {
@@ -581,7 +581,7 @@
                                       }
                                     },
                                     {
-                                      "id": "482d6b1fa1797d0a",
+                                      "id": "c10gegmj",
                                       "sig": "d4d0ee76a16296db",
                                       "op": "vn.say",
                                       "args": {
@@ -612,7 +612,7 @@
                                       }
                                     },
                                     {
-                                      "id": "52ef941fa8293811",
+                                      "id": "drrh1e4j",
                                       "sig": "c5d04a2ca041c690",
                                       "op": "core.set",
                                       "args": {
@@ -641,10 +641,10 @@
                                   }
                                 },
                                 {
-                                  "id": "bea8d2831bde5bd7",
+                                  "id": "nn833zrd",
                                   "body": [
                                     {
-                                      "id": "00a5d4cc31f09c8d",
+                                      "id": "xbp06e9d",
                                       "sig": "d4d0ee76a16296db",
                                       "op": "vn.say",
                                       "args": {
@@ -690,7 +690,7 @@
               ]
             },
             {
-              "id": "a61705e9b64956b7",
+              "id": "xvyfbk6w",
               "sig": "7d646fc0750a3033",
               "op": "room.hotspot",
               "args": {
@@ -734,7 +734,7 @@
               },
               "handlers": [
                 {
-                  "id": "61fd712caee978f3",
+                  "id": "avqf8qk7",
                   "event": "click",
                   "args": [],
                   "mods": [
@@ -744,7 +744,7 @@
                   ],
                   "body": [
                     {
-                      "id": "ac5ef3c655b9cc6d",
+                      "id": "jxxq1t1y",
                       "sig": "7f06ab434873ab81",
                       "op": "vn.say",
                       "args": {
@@ -763,7 +763,7 @@
                       }
                     },
                     {
-                      "id": "a19bcac64f085e66",
+                      "id": "gwa6fc25",
                       "sig": "7f06ab434873ab81",
                       "op": "vn.say",
                       "args": {
@@ -789,12 +789,12 @@
                   }
                 },
                 {
-                  "id": "5756482ca85085a4",
+                  "id": "rbwapd7y",
                   "event": "click",
                   "args": [],
                   "body": [
                     {
-                      "id": "01f8c901df823550",
+                      "id": "y0bbjpk8",
                       "sig": "7f06ab434873ab81",
                       "op": "vn.say",
                       "args": {
@@ -831,7 +831,7 @@
               ]
             },
             {
-              "id": "9ed5dce9b2938c68",
+              "id": "q1we7zxq",
               "sig": "041447ddec36536d",
               "op": "room.hotspot",
               "args": {
@@ -850,12 +850,12 @@
               },
               "handlers": [
                 {
-                  "id": "f714d295957c901c",
+                  "id": "d9c02dsh",
                   "event": "click",
                   "args": [],
                   "body": [
                     {
-                      "id": "1cfb4f71a11e9a98",
+                      "id": "jecsp4v5",
                       "sig": "7f06ab434873ab81",
                       "op": "vn.say",
                       "args": {
@@ -881,7 +881,7 @@
                   }
                 },
                 {
-                  "id": "fe55fb9599325a6b",
+                  "id": "cv78nj6m",
                   "event": "use",
                   "args": [
                     {
@@ -890,7 +890,7 @@
                   ],
                   "body": [
                     {
-                      "id": "e4401cc51a516095",
+                      "id": "n8sfgqyy",
                       "sig": "85af97f915d9f1f7",
                       "op": "core.set",
                       "args": {
@@ -912,7 +912,7 @@
                       }
                     },
                     {
-                      "id": "dc0af3c515ccddce",
+                      "id": "ej9k7cev",
                       "sig": "b9c54e5518eb08dc",
                       "op": "audio.sfx",
                       "args": {
@@ -928,7 +928,7 @@
                       }
                     },
                     {
-                      "id": "f55d6ac523f46403",
+                      "id": "y7b54mcm",
                       "sig": "75d8f71b8fb8d145",
                       "op": "core.jump",
                       "args": {
@@ -951,7 +951,7 @@
                   }
                 },
                 {
-                  "id": "e5dc84958bc2c4f6",
+                  "id": "yygvdrrk",
                   "event": "use",
                   "args": [
                     {
@@ -960,7 +960,7 @@
                   ],
                   "body": [
                     {
-                      "id": "4153e0701675b95e",
+                      "id": "k037tkkz",
                       "sig": "ae0184ca42d1076e",
                       "op": "vn.say",
                       "args": {
@@ -988,7 +988,7 @@
               ]
             },
             {
-              "id": "96acb7e9ae17e7c9",
+              "id": "abr00t29",
               "sig": "cbda752fd5ad9ba1",
               "op": "room.hotspot",
               "args": {
@@ -1020,12 +1020,12 @@
               },
               "handlers": [
                 {
-                  "id": "d63c8da0a86d757d",
+                  "id": "zh81bwwm",
                   "event": "click",
                   "args": [],
                   "body": [
                     {
-                      "id": "cbd8689061aa5823",
+                      "id": "wzcw9ta8",
                       "sig": "20a9d4b995a8d24d",
                       "op": "core.jump",
                       "args": {
@@ -1052,7 +1052,7 @@
           ],
           "handlers": [
             {
-              "id": "3be629ffcc47e471",
+              "id": "k2efzfje",
               "event": "enter",
               "args": [],
               "mods": [
@@ -1062,7 +1062,7 @@
               ],
               "body": [
                 {
-                  "id": "83a16e45375e230f",
+                  "id": "tnjd9bsm",
                   "sig": "fb8fb1a349671d74",
                   "op": "vn.say",
                   "args": {
@@ -1088,7 +1088,7 @@
               }
             },
             {
-              "id": "312400ffc598296a",
+              "id": "fvtss39v",
               "event": "idle",
               "args": [
                 {
@@ -1097,7 +1097,7 @@
               ],
               "body": [
                 {
-                  "id": "fcee025bf8802a5a",
+                  "id": "zh8q2wmx",
                   "sig": "3829ef9cda3d8ba1",
                   "op": "core.if",
                   "args": {},
@@ -1108,7 +1108,7 @@
                   },
                   "branches": [
                     {
-                      "id": "e3b02047bb510ffa",
+                      "id": "n9ejqe75",
                       "cond": {
                         "unary": "!",
                         "arg": {
@@ -1118,7 +1118,7 @@
                       },
                       "body": [
                         {
-                          "id": "f2df247c886cbc4e",
+                          "id": "af1ch6a5",
                           "sig": "79965ef40550ddb9",
                           "op": "vn.say",
                           "args": {
@@ -1166,7 +1166,7 @@
       "params": [],
       "body": [
         {
-          "id": "4a8aa099cdc49273",
+          "id": "z35drtns",
           "sig": "b82c5a9cc8d630e9",
           "op": "room.room",
           "args": {
@@ -1185,7 +1185,7 @@
           },
           "body": [
             {
-              "id": "6afcd2a78281d475",
+              "id": "tgqr6gjr",
               "sig": "5aa2145c264c2663",
               "op": "room.hotspot",
               "args": {
@@ -1243,12 +1243,12 @@
               },
               "handlers": [
                 {
-                  "id": "af6a30bfc60160e9",
+                  "id": "bzgr10pj",
                   "event": "click",
                   "args": [],
                   "body": [
                     {
-                      "id": "22b70269926bfe67",
+                      "id": "ay6bt0np",
                       "sig": "4348d8d876c0597f",
                       "op": "core.set",
                       "args": {
@@ -1270,7 +1270,7 @@
                       }
                     },
                     {
-                      "id": "1c4ed9698f6e24d8",
+                      "id": "kszh3xpx",
                       "sig": "7f06ab434873ab81",
                       "op": "vn.say",
                       "args": {
@@ -1298,7 +1298,7 @@
               ]
             },
             {
-              "id": "6479a9a77f6d332e",
+              "id": "zb3ecnrt",
               "sig": "e76ec6768271ba59",
               "op": "room.hotspot",
               "args": {
@@ -1324,12 +1324,12 @@
               },
               "handlers": [
                 {
-                  "id": "1ecd0ba48fc36fba",
+                  "id": "pqq8kjy5",
                   "event": "click",
                   "args": [],
                   "body": [
                     {
-                      "id": "1cd4fb4123d10eda",
+                      "id": "rae36xwd",
                       "sig": "ccb80d994f5366b3",
                       "op": "core.jump",
                       "args": {
@@ -1367,7 +1367,7 @@
       "params": [],
       "body": [
         {
-          "id": "e37eaf48a771cebc",
+          "id": "y73jhf3j",
           "sig": "92a45a0cb1b71c00",
           "op": "timer.timer",
           "args": {
@@ -1385,7 +1385,7 @@
           }
         },
         {
-          "id": "ee25d848ae0ac20b",
+          "id": "rqhn7mqb",
           "sig": "cf662fe0db1dc09e",
           "op": "stage.scene",
           "args": {
@@ -1409,7 +1409,7 @@
           }
         },
         {
-          "id": "d3f961489f299816",
+          "id": "eg41zprg",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -1428,7 +1428,7 @@
           }
         },
         {
-          "id": "dc2f8a48a3afcddd",
+          "id": "f3arfc0x",
           "sig": "335e3f44007f2969",
           "op": "core.end",
           "args": {
@@ -1454,7 +1454,7 @@
       "params": [],
       "body": [
         {
-          "id": "6141401bfc593a0d",
+          "id": "g1sm9z27",
           "sig": "809fd43487e72899",
           "op": "stage.scene",
           "args": {
@@ -1478,7 +1478,7 @@
           }
         },
         {
-          "id": "59e5171bf88ca806",
+          "id": "zx6pzabf",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -1497,7 +1497,7 @@
           }
         },
         {
-          "id": "725d8e1c05fa8a7b",
+          "id": "mca60qg1",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -1516,7 +1516,7 @@
           }
         },
         {
-          "id": "6b1c651c0244c02c",
+          "id": "xn4mjsss",
           "sig": "b254c5cbcedcc335",
           "op": "core.end",
           "args": {

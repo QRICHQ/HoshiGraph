@@ -4,16 +4,25 @@ export const HOSHI_FILE_EXTENSION = '.hoshi'
 /** Script language version; see docs/02-script-language.md. */
 export const LANGUAGE_VERSION = '0.1'
 export type * from './ast/types'
-export { bind } from './bind'
 export type * from './bind/registry'
 export { createRegistry } from './bind/registry'
 export type { CompileInput, CompileResult } from './compile'
 export { compile } from './compile'
 export type { CompileDiagnostic, Diagnostic, DiagnosticFix } from './diagnostics'
 export { DiagnosticCode } from './diagnostics'
-export type { IdAssigner, IdInput } from './ir/ids'
 export { locate } from './ir/source-map'
 export type * from './ir/types'
+export { lockPath } from './lock/format'
+export { resolveAmbiguity } from './lock/resolve'
+export type {
+  Ambiguity,
+  IdChange,
+  IdReport,
+  LabelRename,
+  LockEntry,
+  LockFile,
+  Tombstone,
+} from './lock/types'
 export { lower } from './lower'
 export type { ParseResult } from './parser/parse'
 export { parse } from './parser/parse'

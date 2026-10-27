@@ -148,13 +148,17 @@ it('内联指令不携带 id 或 sig，插件使用记录包括标签、动作�
     command: { op: 'stage.flash', args: { color: { lit: 'red' }, duration: { lit: 100 } } },
   })
 })
-it('直接 lower/bind 接口可组合且不需要源文本', () => {
+it('内部绑定保留迁移 subject，compile 完成公开 IR 的身份分配', () => {
   const result = bind([lower({ path: 'a', root: parse('# start\n@end').root }).ast], {
     registry: createRegistry([]),
     characters: {},
   })
   expect(result.diagnostics).toEqual([])
-  expect(firstNode(result.program).op).toBe('core.end')
+  const node = firstNode(result.program)
+  expect(node.op).toBe('core.end')
+  expect(node.id).toBe('')
+  expect(result.subjects).toMatchObject([{ kind: 'node', target: node }])
+  expect(firstNode(compiled('# start\n@end')).id).not.toBe('')
 })
 it('函数参数个数、成员调用以及常量默认值均被检查', () => {
   for (const [statement, code] of [

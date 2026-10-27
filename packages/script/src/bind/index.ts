@@ -1,12 +1,13 @@
 /** Binding emits IR directly; contexts are lexical state, never another tree. */
 import type { AstCommand, AstFile, AstItem, AstLabel } from '../ast/types'
-import { type CompileDiagnostic, CompileDiagnostics, DiagnosticMessages } from '../diagnostics'
-import { type IdAssigner, type IdInput, provisionalId } from '../ir/ids'
+import { type CompileDiagnostic, CompileDiagnostics } from '../diagnostics'
 import { type SignatureSlot, signature } from '../ir/signature'
-import type { IRHandler, IRItem, IRNode, IRProgram, SrcRef } from '../ir/types'
+import { textArguments, textItem, textMetadata } from '../ir/text'
+import type { IRBranch, IRHandler, IRItem, IRNode, IRProgram, SrcRef } from '../ir/types'
+import type { Subject } from '../lock/subject'
 import { child, headerRange, nameSyntax, tokens } from '../syntax/navigation'
 import type { SyntaxNode } from '../syntax/red'
-import { bindArguments, textArguments } from './arguments'
+import { bindArguments } from './arguments'
 import { coreCommands } from './builtins'
 import { type BindingContext, type GlobalScope, placement, report, resolveCommand } from './context'
 import { bindLabelCommand } from './labels'
@@ -19,7 +20,6 @@ import { coerce, literalString, matchLabel } from './values'
 interface Context extends BindingContext {
   label: string
   f: number
-  path: (string | number)[]
   slots: SignatureSlot[]
 }
 class Binder {
@@ -27,12 +27,11 @@ class Binder {
   readonly globals = new Map<string, GlobalScope>()
   readonly labels = new Map<string, AstLabel>()
   readonly used = new Map<string, string>()
-  readonly assigned = new Set<string>()
+  readonly subjects: Subject[] = []
   readonly program: IRProgram
   constructor(
     readonly files: AstFile[],
     readonly env: BindEnvironment,
-    readonly assign: IdAssigner,
   ) {
     this.program = {
       version: 1,
@@ -55,7 +54,6 @@ class Binder {
       globals: this.globals,
       labels: this.labels,
       locals: new Set(),
-      path: [],
       slots: [],
       loops: 0,
       pluginDepth: 0,
@@ -69,18 +67,31 @@ class Binder {
     const { start, end } = headerRange(syntax)
     return { f: ctx.f, s: start, e: end }
   }
-  id(ctx: Context, kind: IdInput['kind']): string {
-    const id = this.assign({ file: ctx.file, label: ctx.label, path: [...ctx.path], kind })
-    if (this.assigned.has(id)) throw new Error(DiagnosticMessages.duplicateId({ id }))
-    this.assigned.add(id)
-    return id
+  subject(
+    target: IRNode | IRItem | IRBranch | IRHandler,
+    kind: Subject['kind'],
+    ctx: Context,
+    names: ReadonlySet<string> = new Set(),
+  ): void {
+    this.subjects.push({
+      kind,
+      file: ctx.file,
+      label: ctx.label,
+      ...('op' in target ? { op: target.op } : {}),
+      sig: 'op' in target ? target.sig : signature(target, names, ctx.slots),
+      ...textMetadata(
+        'op' in target ? target.args : 'label' in target ? { label: target.label } : {},
+        names,
+      ),
+      src: target.src,
+      target,
+    })
   }
-  slot(ctx: Context, op: string, slot: SignatureSlot['slot'], path: (string | number)[]): Context {
+  slot(ctx: Context, op: string, slot: SignatureSlot['slot']): Context {
     return {
       ...ctx,
       locals: new Set(ctx.locals),
       parent: op,
-      path: [...ctx.path, ...path],
       slots: [...ctx.slots, { op, slot }],
       pluginDepth: ctx.pluginDepth + (op.startsWith('core.') ? 0 : 1),
     }
@@ -187,15 +198,12 @@ class Binder {
       if (command.name === 'on' && owner) {
         const event = command.args[0]?.value
         const eventName = event?.kind === 'identifier' ? event.name : ''
-        const handlerCtx = this.slot(visible, owner.op, `handler:${eventName}`, [
-          'handler',
-          result.handlers.length,
-        ])
+        const handlerCtx = this.slot(visible, owner.op, `handler:${eventName}`)
         const handler = this.handler(command, owner.op, owner.schema, handlerCtx)
         if (handler) result.handlers.push(handler)
         continue
       }
-      const node = this.node(command, { ...local, path: [...ctx.path, entry.index] })
+      const node = this.node(command, local)
       if (!node) continue
       result.body.push(node)
       if (node.result) {
@@ -237,15 +245,16 @@ class Binder {
       report(ctx, command.items[0]?.syntax ?? command.syntax, 'HS2120', { name: command.name })
     if (command.raw.length)
       report(ctx, command.raw[0]?.syntax ?? command.syntax, 'HS2119', { name: command.name })
-    return {
-      id: this.id(ctx, 'handler'),
+    const handler: IRHandler = {
+      id: '',
       event: name,
       args: values,
       ...(mods.length ? { mods } : {}),
-      body: this.sequence(command.body, { ...ctx, path: [...ctx.path, 'body'], parent: 'core.on' })
-        .body,
+      body: this.sequence(command.body, { ...ctx, parent: 'core.on' }).body,
       src: this.src(command.syntax, ctx),
     }
+    this.subject(handler, 'handler', ctx)
+    return handler
   }
   node(command: AstCommand, ctx: Context): IRNode | undefined {
     const resolved = resolveCommand(ctx, command.name, nameSyntax(command.syntax))
@@ -262,7 +271,7 @@ class Binder {
         : bindArguments(command, speakerArguments(command, ctx), schema, op, ctx)
     const mods = modifiers(command.modifiers, schema.modifiers, ctx)
     const node: IRNode = {
-      id: this.id(ctx, 'node'),
+      id: '',
       sig: '',
       op,
       args: bound.args,
@@ -278,7 +287,7 @@ class Binder {
       node.args.value = { expr: expression(special.value, ctx) }
     } else if (special?.kind === 'condition' && op === 'core.match')
       node.args.value = { expr: expression(special.condition, ctx) }
-    let bodyCtx = this.slot(ctx, op, 'body', ['body'])
+    let bodyCtx = this.slot(ctx, op, 'body')
     if (special?.kind === 'for') {
       node.args.variable = { lit: special.variable }
       node.args.iterable = { expr: expression(special.iterable, ctx) }
@@ -299,7 +308,7 @@ class Binder {
         if (nested.origin !== 'command') report(ctx, nested.syntax, 'HS2121', {})
     if (op === 'core.if') {
       node.branches = [command, ...command.branches].map((branch, i) => {
-        const branchCtx = this.slot(ctx, op, 'branch', ['branch', i])
+        const branchCtx = this.slot(ctx, op, 'branch')
         const cond =
           branch.special?.kind === 'condition'
             ? expression(branch.special.condition, ctx)
@@ -312,13 +321,14 @@ class Binder {
           if (branch.raw.length)
             report(ctx, branch.raw[0]?.syntax ?? branch.syntax, 'HS2119', { name: branch.name })
         }
-        return {
-          id: this.id(branchCtx, 'branch'),
+        const target: IRBranch = {
+          id: '',
           ...(cond ? { cond } : {}),
-          body: this.sequence(branch.body, { ...branchCtx, path: [...branchCtx.path, 'body'] })
-            .body,
+          body: this.sequence(branch.body, branchCtx).body,
           src: this.src(branch.syntax, ctx),
         }
+        this.subject(target, 'branch', branchCtx)
+        return target
       })
     } else if (kind === 'script' || kind === 'clauses') {
       const sequence = this.sequence(command.body, bodyCtx, command.items, { op, schema, ctx })
@@ -332,6 +342,7 @@ class Binder {
       Object.entries(node.args).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
     )
     node.sig = signature(node, textArguments(schema), ctx.slots)
+    this.subject(node, 'node', ctx, textArguments(schema))
     return node
   }
   item(
@@ -343,22 +354,23 @@ class Binder {
     ctx: Context,
   ): IRItem | undefined {
     if (!schema.items) return undefined
-    const itemCtx = this.slot(ctx, op, 'item', ['item', index])
-    const label =
-      schema.items.label === 'text'
-        ? coerce(item.label, { type: 'text' }, ctx)
-        : matchLabel(item.label, ctx)
+    const itemCtx = this.slot(ctx, op, 'item')
+    const label = textItem(schema)
+      ? coerce(item.label, { type: 'text' }, ctx)
+      : matchLabel(item.label, ctx)
     if ('wildcard' in label && index !== count - 1) report(ctx, item.label.syntax, 'HS2133', {})
     const mods = modifiers(item.modifiers, schema.items.modifiers, ctx)
-    return {
-      id: this.id(itemCtx, 'item'),
+    const target: IRItem = {
+      id: '',
       label,
       ...(mods.length ? { mods } : {}),
-      body: this.sequence(item.body, { ...itemCtx, path: [...itemCtx.path, 'body'] }).body,
+      body: this.sequence(item.body, itemCtx).body,
       src: this.src(item.syntax, ctx),
     }
+    this.subject(target, 'item', itemCtx, new Set(textItem(schema) ? ['label'] : []))
+    return target
   }
-  run(): { program: IRProgram; diagnostics: CompileDiagnostic[] } {
+  run(): { program: IRProgram; subjects: Subject[]; diagnostics: CompileDiagnostic[] } {
     this.collect()
     for (const [f, file] of this.files.entries()) {
       this.declarations(file, this.context(file, f))
@@ -383,18 +395,17 @@ class Binder {
     this.program.plugins = Object.fromEntries(
       [...this.used].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
     )
-    return { program: this.program, diagnostics: this.diagnostics.items }
+    return { program: this.program, subjects: this.subjects, diagnostics: this.diagnostics.items }
   }
 }
 
+/** Internal entry point retaining migration subjects outside the IR. */
 export function bind(
   files: AstFile[],
   env: BindEnvironment,
-  ids: IdAssigner = provisionalId,
-): { program: IRProgram; diagnostics: CompileDiagnostic[] } {
+): { program: IRProgram; subjects: Subject[]; diagnostics: CompileDiagnostic[] } {
   return new Binder(
     [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     env,
-    ids,
   ).run()
 }

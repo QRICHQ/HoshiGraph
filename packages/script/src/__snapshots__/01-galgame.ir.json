@@ -7,7 +7,7 @@
       "params": [],
       "body": [
         {
-          "id": "29fa3e9407d9e3d5",
+          "id": "we91w9n9",
           "sig": "ee62b4f1b3b33165",
           "op": "stage.scene",
           "args": {
@@ -23,7 +23,7 @@
           }
         },
         {
-          "id": "21c415940353ae0e",
+          "id": "gfg53xfn",
           "sig": "2f26fd4a9578df06",
           "op": "audio.music",
           "args": {
@@ -45,7 +45,7 @@
           }
         },
         {
-          "id": "3b168c94117b3443",
+          "id": "ycx874wx",
           "sig": "ff560b47f952bf12",
           "op": "vn.input",
           "args": {
@@ -74,7 +74,7 @@
           }
         },
         {
-          "id": "34af63940e7f0db4",
+          "id": "kpvhc6kt",
           "sig": "bf35a8edd7a2aabc",
           "op": "stage.scene",
           "args": {
@@ -98,7 +98,7 @@
           }
         },
         {
-          "id": "4e01e2941ca6a181",
+          "id": "n6e7dhqn",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -117,7 +117,7 @@
           }
         },
         {
-          "id": "45cbb99418206bba",
+          "id": "w0dy5rft",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -145,7 +145,7 @@
           }
         },
         {
-          "id": "5ff7309426ffe2af",
+          "id": "xvfmr75s",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -164,7 +164,7 @@
           }
         },
         {
-          "id": "555007942066ef60",
+          "id": "xyg7vr06",
           "sig": "978fe5feec993531",
           "op": "vn.choice",
           "args": {},
@@ -175,7 +175,7 @@
           },
           "items": [
             {
-              "id": "075ed0b653e3cc26",
+              "id": "baa211ys",
               "label": {
                 "text": [
                   {
@@ -185,7 +185,7 @@
               },
               "body": [
                 {
-                  "id": "5a6b7100d785d17b",
+                  "id": "c4b6tyd3",
                   "sig": "e8190471b67e4155",
                   "op": "core.set",
                   "args": {
@@ -218,7 +218,7 @@
               }
             },
             {
-              "id": "0ebaf9b657b05e2d",
+              "id": "zjca4gd8",
               "label": {
                 "text": [
                   {
@@ -236,7 +236,7 @@
           ]
         },
         {
-          "id": "712f869430b9bb6d",
+          "id": "g8x42cae",
           "sig": "072699da859c4fe9",
           "op": "audio.sfx",
           "args": {
@@ -252,7 +252,7 @@
           }
         },
         {
-          "id": "666c5d942a084d66",
+          "id": "zzrxb8ta",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -278,7 +278,7 @@
           }
         },
         {
-          "id": "821a68833dccf59e",
+          "id": "pa4e2kbe",
           "sig": "868e17121e18b3a8",
           "op": "stage.show",
           "args": {
@@ -306,7 +306,7 @@
           }
         },
         {
-          "id": "8cdc9183447cb0a5",
+          "id": "vw0n3p10",
           "sig": "d3b1c749e73882ca",
           "op": "vn.say",
           "args": {
@@ -353,7 +353,7 @@
           }
         },
         {
-          "id": "9504b68348f6a244",
+          "id": "zzakserj",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -396,7 +396,7 @@
           }
         },
         {
-          "id": "9c45df834cac6c93",
+          "id": "nmj9ac11",
           "sig": "f0342c6572787961",
           "op": "vn.say",
           "args": {
@@ -434,7 +434,7 @@
           }
         },
         {
-          "id": "a6210c835298004a",
+          "id": "ma0wadfa",
           "sig": "25c2af91c5176c60",
           "op": "vn.say",
           "args": {
@@ -464,7 +464,7 @@
           }
         },
         {
-          "id": "ad7e358356664551",
+          "id": "e18x6r5p",
           "sig": "d6f429cddb5a509c",
           "op": "vn.say",
           "args": {
@@ -495,7 +495,7 @@
           }
         },
         {
-          "id": "b8325a835d09bc30",
+          "id": "gwr1rfy4",
           "sig": "88ec7ac987c89653",
           "op": "vn.say",
           "args": {
@@ -518,7 +518,7 @@
           }
         },
         {
-          "id": "c04d838361792a3f",
+          "id": "baq8j21h",
           "sig": "978fe5feec993531",
           "op": "vn.choice",
           "args": {},
@@ -529,7 +529,7 @@
           },
           "items": [
             {
-              "id": "3a71dcb84c76acf1",
+              "id": "n726s9x0",
               "label": {
                 "text": [
                   {
@@ -539,7 +539,7 @@
               },
               "body": [
                 {
-                  "id": "9368d8822dbb02f8",
+                  "id": "c0g0hepd",
                   "sig": "69375946f44a72e2",
                   "op": "core.set",
                   "args": {
@@ -565,7 +565,7 @@
                   }
                 },
                 {
-                  "id": "9b840182322a7107",
+                  "id": "pxreqz4x",
                   "sig": "021e3e0ac961837d",
                   "op": "vn.say",
                   "args": {
@@ -603,7 +603,7 @@
                   }
                 },
                 {
-                  "id": "82318a822402ead2",
+                  "id": "aj24w5b7",
                   "sig": "88938e4f1677a68c",
                   "op": "core.jump",
                   "args": {
@@ -626,7 +626,7 @@
               }
             },
             {
-              "id": "2fafb3b845c6f1ea",
+              "id": "t1b65r9b",
               "label": {
                 "text": [
                   {
@@ -636,7 +636,7 @@
               },
               "body": [
                 {
-                  "id": "3f05cc6e97f22af5",
+                  "id": "yj2dfast",
                   "sig": "838acb5176c58f83",
                   "op": "vn.say",
                   "args": {
@@ -675,7 +675,7 @@
                   }
                 },
                 {
-                  "id": "3882a36e94dd89ae",
+                  "id": "j69bsvk3",
                   "sig": "6c0d694b76d755ec",
                   "op": "core.jump",
                   "args": {
@@ -711,7 +711,7 @@
       "params": [],
       "body": [
         {
-          "id": "664a32e840e12eaa",
+          "id": "waj82fjs",
           "sig": "34f35bcc8463f063",
           "op": "stage.scene",
           "args": {
@@ -735,7 +735,7 @@
           }
         },
         {
-          "id": "6da65be844adc0b1",
+          "id": "tsk0xxk2",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -754,7 +754,7 @@
           }
         },
         {
-          "id": "785b80e84b52ea90",
+          "id": "ws7a13mq",
           "sig": "539da717a0148a5b",
           "op": "stage.show",
           "args": {
@@ -774,7 +774,7 @@
           }
         },
         {
-          "id": "7ec3a9e84e50c41f",
+          "id": "ks3kretf",
           "sig": "24b0cae923da018f",
           "op": "vn.say",
           "args": {
@@ -821,7 +821,7 @@
           }
         },
         {
-          "id": "42428ee82c1470fe",
+          "id": "fp5yc6cr",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -840,7 +840,7 @@
           }
         },
         {
-          "id": "4d05b7e832c5df05",
+          "id": "dfzdm3hg",
           "sig": "6e9e0360bb34f647",
           "op": "core.set",
           "args": {
@@ -866,7 +866,7 @@
           }
         },
         {
-          "id": "537adce835ce3c24",
+          "id": "rms89vs0",
           "sig": "a355566652fd0d91",
           "op": "core.jump",
           "args": {
@@ -893,7 +893,7 @@
       "params": [],
       "body": [
         {
-          "id": "5d89907425c303ea",
+          "id": "kf5p6bwf",
           "sig": "56f956c04b898ea8",
           "op": "stage.scene",
           "args": {
@@ -917,7 +917,7 @@
           }
         },
         {
-          "id": "684bb9742c72bef1",
+          "id": "q6dmd0fa",
           "sig": "6b70970dc159e813",
           "op": "stage.show",
           "args": {
@@ -937,7 +937,7 @@
           }
         },
         {
-          "id": "6f9ade743034bfd0",
+          "id": "wtmrsgbg",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -956,7 +956,7 @@
           }
         },
         {
-          "id": "7968077436140f5f",
+          "id": "jeqz6mn5",
           "sig": "127d3e1f067ed53e",
           "op": "vn.say",
           "args": {
@@ -995,7 +995,7 @@
           }
         },
         {
-          "id": "3ce7ec7413d96f3e",
+          "id": "hr6jcgys",
           "sig": "30dc6a2713339563",
           "op": "vn.choice",
           "args": {
@@ -1010,12 +1010,12 @@
           },
           "handlers": [
             {
-              "id": "8ae3cdbbe5a10618",
+              "id": "f1fmq4t5",
               "event": "timeout",
               "args": [],
               "body": [
                 {
-                  "id": "d06ff58ae77b218a",
+                  "id": "kamav687",
                   "sig": "d177da447a335d36",
                   "op": "vn.say",
                   "args": {
@@ -1034,7 +1034,7 @@
                   }
                 },
                 {
-                  "id": "db321e8aee2adc91",
+                  "id": "p544r1tm",
                   "sig": "bcdb25c33b3f1a6f",
                   "op": "vn.say",
                   "args": {
@@ -1073,7 +1073,7 @@
           ],
           "items": [
             {
-              "id": "d4de72f9cc696b14",
+              "id": "e4p6xgzy",
               "label": {
                 "text": [
                   {
@@ -1083,7 +1083,7 @@
               },
               "body": [
                 {
-                  "id": "f8460e6c41c7d8d9",
+                  "id": "esppwbze",
                   "sig": "69375946f44a72e2",
                   "op": "core.set",
                   "args": {
@@ -1109,7 +1109,7 @@
                   }
                 },
                 {
-                  "id": "ee5ce56c3bd00e92",
+                  "id": "w6pvwkvd",
                   "sig": "8c4fa21a97874c7d",
                   "op": "vn.say",
                   "args": {
@@ -1154,7 +1154,7 @@
               }
             },
             {
-              "id": "dcf99bf9d0d8d923",
+              "id": "ww2pm3ff",
               "label": {
                 "text": [
                   {
@@ -1164,7 +1164,7 @@
               },
               "body": [
                 {
-                  "id": "9ff286c2ae512f3c",
+                  "id": "eegd15kj",
                   "sig": "838acb5176c58f83",
                   "op": "vn.say",
                   "args": {
@@ -1194,7 +1194,7 @@
                   }
                 },
                 {
-                  "id": "aa99afc2b4ea228b",
+                  "id": "tfh5gk64",
                   "sig": "5a9b3308d8b9f734",
                   "op": "core.set",
                   "args": {
@@ -1229,7 +1229,7 @@
           ]
         },
         {
-          "id": "4444157417a60145",
+          "id": "vgw66cqj",
           "sig": "cef85ac0d61c4d47",
           "op": "core.call",
           "args": {
@@ -1245,7 +1245,7 @@
           }
         },
         {
-          "id": "4e1f3a741d918764",
+          "id": "g4wap95m",
           "sig": "5ce425ea04f5a0fb",
           "op": "core.if",
           "args": {},
@@ -1256,7 +1256,7 @@
           },
           "branches": [
             {
-              "id": "1368d6dbf39acbb4",
+              "id": "xhp6qay9",
               "cond": {
                 "binary": ">=",
                 "left": {
@@ -1269,7 +1269,7 @@
               },
               "body": [
                 {
-                  "id": "abedb02b73f30aa8",
+                  "id": "e65hhr5w",
                   "sig": "b7646b27bdc0cb7a",
                   "op": "core.jump",
                   "args": {
@@ -1292,7 +1292,7 @@
               }
             },
             {
-              "id": "19cfffdbf696f243",
+              "id": "gmz7dqyt",
               "cond": {
                 "binary": ">=",
                 "left": {
@@ -1305,7 +1305,7 @@
               },
               "body": [
                 {
-                  "id": "e62d9c563d3a60e5",
+                  "id": "pw14dsnr",
                   "sig": "2d3c33ddb8ca766c",
                   "op": "core.jump",
                   "args": {
@@ -1328,10 +1328,10 @@
               }
             },
             {
-              "id": "007d88dbe86f6c0e",
+              "id": "t9nyma5t",
               "body": [
                 {
-                  "id": "e25d991d6052d4ee",
+                  "id": "nf3art9m",
                   "sig": "c2bbf98f8c264f8e",
                   "op": "core.jump",
                   "args": {
@@ -1367,7 +1367,7 @@
       "params": [],
       "body": [
         {
-          "id": "c95ef64dfca7a020",
+          "id": "ym076hcc",
           "sig": "61267071c85fd6dd",
           "op": "stage.weather",
           "args": {
@@ -1385,7 +1385,7 @@
           }
         },
         {
-          "id": "d0a01f4e005d6a6f",
+          "id": "jfvqgzv5",
           "sig": "df13bd9dd5d5ab92",
           "op": "audio.sfx",
           "args": {
@@ -1401,7 +1401,7 @@
           }
         },
         {
-          "id": "b673a84df17c407a",
+          "id": "hfqrwmnn",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -1420,7 +1420,7 @@
           }
         },
         {
-          "id": "bea9d14df6027641",
+          "id": "vhp1h548",
           "sig": "06ec57128c475341",
           "op": "vn.say",
           "args": {
@@ -1458,7 +1458,7 @@
           }
         },
         {
-          "id": "a557524de7dae274",
+          "id": "jn2j3y3q",
           "sig": "978fe5feec993531",
           "op": "vn.choice",
           "args": {},
@@ -1469,7 +1469,7 @@
           },
           "items": [
             {
-              "id": "aa279f01b99bc3b0",
+              "id": "tb17abe5",
               "label": {
                 "text": [
                   {
@@ -1488,7 +1488,7 @@
               ],
               "body": [
                 {
-                  "id": "6c37e48255827d47",
+                  "id": "ah8j1g2m",
                   "sig": "69375946f44a72e2",
                   "op": "core.set",
                   "args": {
@@ -1514,7 +1514,7 @@
                   }
                 },
                 {
-                  "id": "641dbb825114c238",
+                  "id": "tf24rtdz",
                   "sig": "f24d058a69129115",
                   "op": "vn.say",
                   "args": {
@@ -1544,7 +1544,7 @@
                   }
                 },
                 {
-                  "id": "5cce96824d52c159",
+                  "id": "tn682jta",
                   "sig": "128ccbd80c82ecec",
                   "op": "vn.say",
                   "args": {
@@ -1570,7 +1570,7 @@
               }
             },
             {
-              "id": "b242c801be0b31bf",
+              "id": "s6r5m3nc",
               "label": {
                 "text": [
                   {
@@ -1580,7 +1580,7 @@
               },
               "body": [
                 {
-                  "id": "efcac1b6936ee912",
+                  "id": "q213dark",
                   "sig": "a9f48c6decee786a",
                   "op": "stage.scene",
                   "args": {
@@ -1604,7 +1604,7 @@
                   }
                 },
                 {
-                  "id": "f9b3eab69966b359",
+                  "id": "j0h92j44",
                   "sig": "02ea6210f26bd90f",
                   "op": "stage.show",
                   "args": {
@@ -1624,7 +1624,7 @@
                   }
                 },
                 {
-                  "id": "01030fb69d28b438",
+                  "id": "x24ba79n",
                   "sig": "95352c9cf8d1c730",
                   "op": "vn.say",
                   "args": {
@@ -1678,7 +1678,7 @@
               }
             },
             {
-              "id": "98165101af2a07ca",
+              "id": "yvam1ph0",
               "label": {
                 "text": [
                   {
@@ -1688,7 +1688,7 @@
               },
               "body": [
                 {
-                  "id": "9ec4af4af439e369",
+                  "id": "tawx7d2t",
                   "sig": "838acb5176c58f83",
                   "op": "vn.say",
                   "args": {
@@ -1718,7 +1718,7 @@
                   }
                 },
                 {
-                  "id": "9767864af06b9e62",
+                  "id": "psdhbnjy",
                   "sig": "5a9b3308d8b9f734",
                   "op": "core.set",
                   "args": {
@@ -1764,7 +1764,7 @@
       "params": [],
       "body": [
         {
-          "id": "1c509d652621597e",
+          "id": "adaecqv2",
           "sig": "ca77ee6bba97e909",
           "op": "stage.scene",
           "args": {
@@ -1788,7 +1788,7 @@
           }
         },
         {
-          "id": "2713c6652cd2c785",
+          "id": "d638z1rx",
           "sig": "21459fbdc9f368c2",
           "op": "stage.show",
           "args": {
@@ -1808,7 +1808,7 @@
           }
         },
         {
-          "id": "2d88eb652fdb24a4",
+          "id": "n231epp4",
           "sig": "562560b942e56ab4",
           "op": "audio.music",
           "args": {
@@ -1827,7 +1827,7 @@
           }
         },
         {
-          "id": "38301465367417f3",
+          "id": "zh71sw65",
           "sig": "88ec7ac987c89653",
           "op": "vn.say",
           "args": {
@@ -1850,7 +1850,7 @@
           }
         },
         {
-          "id": "405841653aee172a",
+          "id": "bqc5831j",
           "sig": "571806d374ee7831",
           "op": "vn.say",
           "args": {
@@ -1888,7 +1888,7 @@
           }
         },
         {
-          "id": "47b46a653ebaa931",
+          "id": "axa2cpvb",
           "sig": "88ec7ac987c89653",
           "op": "vn.say",
           "args": {
@@ -1926,7 +1926,7 @@
           }
         },
         {
-          "id": "52698f65455fd310",
+          "id": "h6h5m6jm",
           "sig": "295d9eaa14cacce8",
           "op": "core.call",
           "args": {
@@ -1949,7 +1949,7 @@
           }
         },
         {
-          "id": "58d1b865485dac9f",
+          "id": "j0d3rmga",
           "sig": "edbc88088ad1f07a",
           "op": "core.end",
           "args": {},
@@ -1971,7 +1971,7 @@
       "params": [],
       "body": [
         {
-          "id": "9cbbe4cba98abda8",
+          "id": "yn45nv79",
           "sig": "7a3cfd86653c9a73",
           "op": "stage.scene",
           "args": {
@@ -1995,7 +1995,7 @@
           }
         },
         {
-          "id": "a7630dcbb023b0f7",
+          "id": "ahw49sjw",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -2014,7 +2014,7 @@
           }
         },
         {
-          "id": "8d3796cba1443a02",
+          "id": "n80r9wc5",
           "sig": "24b0cae923da018f",
           "op": "vn.say",
           "args": {
@@ -2052,7 +2052,7 @@
           }
         },
         {
-          "id": "9493bfcba510cc09",
+          "id": "y0gyrw86",
           "sig": "14d3939fa64c42be",
           "op": "core.call",
           "args": {
@@ -2075,7 +2075,7 @@
           }
         },
         {
-          "id": "7c1a40cb97a128fc",
+          "id": "vetbg7jc",
           "sig": "edbc88088ad1f07a",
           "op": "core.end",
           "args": {},
@@ -2097,7 +2097,7 @@
       "params": [],
       "body": [
         {
-          "id": "d802f20910203f0a",
+          "id": "cwpxeb1y",
           "sig": "98700695ac36e738",
           "op": "stage.scene",
           "args": {
@@ -2121,7 +2121,7 @@
           }
         },
         {
-          "id": "e2c51b0916cffa11",
+          "id": "bwdygay9",
           "sig": "c2df67b38a1ed671",
           "op": "vn.say",
           "args": {
@@ -2140,7 +2140,7 @@
           }
         },
         {
-          "id": "ea1440091a91faf0",
+          "id": "nqymptd4",
           "sig": "5e55246c5dffee48",
           "op": "core.call",
           "args": {
@@ -2163,7 +2163,7 @@
           }
         },
         {
-          "id": "f22e69091effb5ff",
+          "id": "yc7wts0a",
           "sig": "edbc88088ad1f07a",
           "op": "core.end",
           "args": {},
@@ -2185,7 +2185,7 @@
       "params": ["id"],
       "body": [
         {
-          "id": "5af312e2bd88123e",
+          "id": "mp2317ka",
           "sig": "ba3b6825fce515b2",
           "op": "core.set",
           "args": {

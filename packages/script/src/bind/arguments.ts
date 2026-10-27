@@ -2,7 +2,7 @@ import type { AstArgument, AstCommand } from '../ast/types'
 import type { IRValue } from '../ir/types'
 import { nameSyntax } from '../syntax/navigation'
 import { type BindingContext, report } from './context'
-import type { ArgSchema, CommandSchema } from './registry'
+import type { CommandSchema } from './registry'
 import { coerce } from './values'
 
 export interface BoundArguments {
@@ -112,11 +112,4 @@ export function bindArguments(
     args: Object.fromEntries(Object.entries(args).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
     ...flags,
   }
-}
-export function textArguments(schema: CommandSchema): Set<string> {
-  return new Set(
-    Object.entries(schema.args ?? {})
-      .filter(([, arg]: [string, ArgSchema]) => arg.type === 'text')
-      .map(([name]) => name),
-  )
 }

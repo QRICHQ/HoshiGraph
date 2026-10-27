@@ -4,7 +4,6 @@ import { compile } from '../compile'
 import { testEnvironment } from '../test-environment'
 import { compiled, firstNode } from '../test-support'
 import { canonicalJson, fnv1a64 } from './hash'
-import type { IdInput } from './ids'
 import { locate } from './source-map'
 
 it('FNV-1a 使用 UTF-8 字节并产生 16 位十六进制，JSON 递归排序', () => {
@@ -91,25 +90,6 @@ it('locate 使用半开头部区间，优先返回最内层分支、子项和处
   expect(locate(program, 'other.hoshi', 12)).toBeUndefined()
   expect(locate(program, 'test.hoshi', source.length)).toBeUndefined()
   expect(conditional.src).toEqual({ f: 0, s: 8, e: 16 })
-})
-it('自定义 ID 分配器收到全部槽种类且重复 ID 被拒绝', () => {
-  const inputs: IdInput[] = []
-  const text =
-    '# start\n@if true\n    @choice\n        - a\n            @end\n        @on timeout\n            @end'
-  const result = compile({
-    files: [{ path: 'a', text }],
-    env: testEnvironment(),
-    ids: (input) => {
-      inputs.push(input)
-      return `id-${inputs.length}`
-    },
-  })
-  expect(result.diagnostics).toEqual([])
-  expect(new Set(inputs.map((i) => i.kind))).toEqual(new Set(['node', 'branch', 'item', 'handler']))
-  expect(inputs.every((i) => i.file === 'a' && i.label === 'start')).toBe(true)
-  expect(() =>
-    compile({ files: [{ path: 'a', text }], env: testEnvironment(), ids: () => 'duplicate' }),
-  ).toThrow('duplicate id')
 })
 it('文件排序及对象顺序确定，IR 往返 JSON 后无损', () => {
   const files = [

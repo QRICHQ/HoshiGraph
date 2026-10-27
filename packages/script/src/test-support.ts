@@ -136,3 +136,40 @@ export function semanticIR(program: IRProgram): unknown {
     ),
   )
 }
+
+/** Apply only returned deltas, preserving unchanged and orphan locks for the next run. */
+export function applyLocks(
+  previous: import('./lock/types').LockInput[],
+  changes: import('./lock/types').LockUpdate[],
+): import('./lock/types').LockInput[] {
+  const locks = new Map(previous.map((input) => [input.path, input.text]))
+  for (const change of changes) {
+    if (change.text === null) locks.delete(change.path)
+    else locks.set(change.path, change.text)
+  }
+  return [...locks]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([path, text]) => ({ path, text }))
+}
+export function compiledLocks(
+  text: string,
+  locks: import('./lock/types').LockInput[] = [],
+  gameVersion?: string,
+): import('./compile').CompileResult {
+  const result = compile({
+    files: [{ path: 'test.hoshi', text }],
+    env: testEnvironment(),
+    locks,
+    ...(gameVersion === undefined ? {} : { gameVersion }),
+  })
+  expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+  expect(result.program).toBeDefined()
+  return result
+}
+export function lockEntries(
+  locks: import('./lock/types').LockInput[],
+): import('./lock/types').LockEntry[] {
+  return locks.flatMap((input) =>
+    Object.values((JSON.parse(input.text) as import('./lock/types').LockFile).labels).flat(),
+  )
+}
