@@ -20,6 +20,7 @@
 | 插件 | `loadPlugins(root, packages)` | 是（插件 runtime 入口） | `check`、`run`、`docs` |
 | 组合 | `loadProject(from)` | 是 | `check`、`run` |
 | 编译 | `compileProject(project)` | 否 | `check`、`run`、`ids` |
+| 写入 | `writeSource(root, path, text)`、`writeLocks(root, updates, options)` | 否 | `fmt`、`check`、`ids` |
 
 `hoshi fmt` 只用前三个阶段：不执行配置、不加载插件，所以配置或插件坏了也能格式化（格式化器与插件无关，D78）。
 
@@ -33,6 +34,7 @@ interface ProjectFiles {
   scripts: string[]      // 'scripts/ch1/intro.hoshi'
   locks: string[]        // 'scripts/ch1/intro.hoshi.lock'（含孤儿锁文件）
   characters: string[]   // 'characters/hina.yaml'
+  unreadable: string[]   // scripts/ 下无法列出的目录（已报 HS5101），compileProject 因此不编译
 }
 
 interface ProjectConfig {         // 校验并补齐默认值之后
@@ -72,11 +74,12 @@ interface ProjectDiagnostic {
   range?: TextRange               // 只有 YAML 文件的诊断有区间（§5）
 }
 
-function loadProject(from: string): Promise<{ project?: Project; diagnostics: ProjectDiagnostic[] }>
+function loadProject(from: string): Promise<{ location?: ProjectLocation; project?: Project; diagnostics: ProjectDiagnostic[] }>
+// 配置加载失败时仍返回 location，调用方可以继续显示相对路径
 function compileProject(project: Project): Promise<{ compile?: CompileResult; diagnostics: ProjectDiagnostic[] }>
 ```
 
-- 除 `findProject` 外，每个阶段都返回 `{ 结果, diagnostics: ProjectDiagnostic[] }`，结果本身不携带诊断；`loadProject` 汇总各阶段的诊断。
+- 每个阶段都返回 `{ 结果, diagnostics: ProjectDiagnostic[] }`，结果本身不携带诊断；`loadProject` 汇总各阶段的诊断。
 - 所有阶段**永不抛出**（编程错误除外）：失败表现为诊断。
 - `loadProject` 在找不到根目录或配置加载失败时不返回 `project`，只返回诊断；此时不加载插件、不编译——没有插件列表时编译只会产生大量无意义的"未知指令"。其余失败（某个角色文件、某个插件）只让对应的部分缺席，`project` 照常返回。
 - 所有路径在结果中都是**相对根目录的 POSIX 路径**，与操作系统无关；它们就是传给 `compile()` 的文件路径，也出现在 IR 的 `files` 与锁文件路径中。
@@ -86,7 +89,7 @@ function compileProject(project: Project): Promise<{ compile?: CompileResult; di
 
 ## 2. 根目录
 
-`findProject(from)` 从 `from` 开始向上逐级查找，第一个含有普通文件 `hoshi.config.ts` 的目录就是根目录；到达文件系统根仍未找到时返回 `undefined`（`loadProject` 报 HS5001）。
+`findProject(from)` 从 `from` 开始向上逐级查找，第一个含有普通文件 `hoshi.config.ts` 的目录就是根目录；到达文件系统根仍未找到时结果中没有 `location`，并报 HS5001。
 
 - 只认 `hoshi.config.ts` 一个文件名：不支持 `.js`、`.mts` 或 `package.json` 字段（只有一种写法）。
 - 嵌套的项目以最近的为准（例如仓库中的测试夹具项目）。
@@ -278,11 +281,26 @@ env = {
 
 ## 7. 编译 `compileProject`
 
-1. 用 `readSource` 读取全部剧本与锁文件。读取按严格 UTF-8 解码，BOM 保留在文本中交给解析器；无法读取或不是合法 UTF-8 时报 HS5101。**只要有一个文件读取失败就不编译**（结果中没有 `compile`）：缺了一个剧本，锁文件迁移会把它的全部实体当成已删除，产生墓碑甚至删除它的锁文件，`hoshi check` 写回之后这个文件的行 ID 就全部丢失。格式化器同样不会写无法读取的文件。
+1. 用 `readSource` 读取全部剧本与锁文件。读取按严格 UTF-8 解码，BOM 保留在文本中交给解析器；无法读取或不是合法 UTF-8 时报 HS5101。**只要有一个文件读取失败，或者 `files.unreadable` 不为空（`scripts/` 下有目录无法列出），就不编译**（结果中没有 `compile`）：缺了一个剧本，锁文件迁移会把它的全部实体当成已删除，产生墓碑甚至删除它的锁文件，`hoshi check` 写回之后这个文件的行 ID 就全部丢失。格式化器同样不会写无法读取的文件。
 2. 调用 `compile({ files, locks, env, entry: config.entry, lint: config.lint, gameVersion: config.version })`。
 3. 编译成功（`program` 存在）而 `program.labels` 中没有入口标签时，报 HS5006（`file: 'hoshi.config.ts'`）。编译失败时不做这项检查：没有程序就无法判断标签是否存在。
 
-`compileProject` 不写任何文件。锁文件的写入、`--frozen` 与输出格式属于 `cli`。
+`compileProject` 不写任何文件；写入是单独的阶段（§7.1）。
+
+### 7.1 写入
+
+```ts
+function writeSource(root: string, path: string, text: string | null): Promise<ProjectDiagnostic[]>
+function writeLocks(
+  root: string,
+  updates: LockUpdate[],            // compile.locks 或 resolveAmbiguity 的结果
+  options?: { frozen?: boolean },
+): Promise<ProjectDiagnostic[]>
+```
+
+- `writeSource` 原子替换：先写同目录下以 `.` 开头的临时文件（发现阶段会跳过它，§3），再改名覆盖；已有文件的权限位保留。`text` 为 `null` 时删除，文件本来就不存在不算错误。失败时报 HS5301，并删除本次调用创建的临时文件（同名的已有文件属于别的写入者，不删除）。
+- `writeLocks` 按 `updates` 的顺序逐个调用 `writeSource`，一个失败不影响其他文件。`frozen` 时不写入，每个更新报 HS5302。
+- 写入属于本包而不是 `cli`，因为开发服务器（M2）与编辑器（M4）同样要在编译成功后写入锁文件（契约 C5.6）。输出格式、`--frozen` 这个选项本身与交互仍属于 `cli`。
 
 ---
 
@@ -313,6 +331,8 @@ env = {
 | HS5206 | 错误 | 缺少必需依赖 |
 | HS5207 | 错误 | 依赖版本不在范围内 |
 | HS5208 | 错误 | 插件依赖成环 |
+| HS5301 | 错误 | 文件无法写入或删除 |
+| HS5302 | 错误 | `--frozen` 下锁文件需要更新 |
 
 ---
 
@@ -327,6 +347,7 @@ src/
 ├─ characters.ts   loadCharacters（§5）
 ├─ plugins/        定位包、清单校验、导入与收集、兼容性检查、排序（§6）
 ├─ project.ts      loadProject、compileProject
+├─ write.ts        writeSource、writeLocks（§7.1）
 ├─ diagnostics.ts  全部诊断代码、消息与级别
 └─ __fixtures__/
    ├─ plugins/     压测样例用到的插件桩（工作区包）

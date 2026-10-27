@@ -11,10 +11,13 @@ it('向上找最近的普通配置文件', async () => {
   await write(location.root, 'nested/hoshi.config.ts', 'export default {}')
   await mkdir(path.join(location.root, 'nested/deep'))
   expect(await findProject(path.join(location.root, 'nested/deep'))).toEqual({
-    root: path.join(location.root, 'nested'),
-    configPath: path.join(location.root, 'nested/hoshi.config.ts'),
+    location: {
+      root: path.join(location.root, 'nested'),
+      configPath: path.join(location.root, 'nested/hoshi.config.ts'),
+    },
+    diagnostics: [],
   })
-  expect(await findProject(location.root)).toEqual(location)
+  expect(await findProject(location.root)).toEqual({ location, diagnostics: [] })
 })
 it('不接受其他扩展名、目录或符号链接配置', async () => {
   const { root } = await tempProject()
@@ -23,7 +26,9 @@ it('不接受其他扩展名、目录或符号链接配置', async () => {
   await mkdir(path.join(root, 'hoshi.config.ts'))
   await mkdir(path.join(root, 'child'))
   await symlink(path.join(root, 'hoshi.config.js'), path.join(root, 'child/hoshi.config.ts'))
-  expect(await findProject(path.join(root, 'child'))).toBeUndefined()
+  expect(await findProject(path.join(root, 'child'))).toMatchObject({
+    diagnostics: [{ code: 'HS5001', severity: 'error' }],
+  })
   expect((await loadProject(root)).diagnostics).toMatchObject([
     { code: 'HS5001', severity: 'error' },
   ])

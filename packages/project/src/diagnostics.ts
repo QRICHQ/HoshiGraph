@@ -62,6 +62,10 @@ export const DiagnosticCode = {
   PluginVersion: 'HS5207',
   /** Loaded plugin dependencies contain a cycle. */
   PluginCycle: 'HS5208',
+  /** A file could not be written or removed. */
+  WriteFailed: 'HS5301',
+  /** A lock file needs updating under --frozen. */
+  LockOutdated: 'HS5302',
 } as const
 export const DiagnosticMessages = {
   HS5001: ({ dir }: { dir: string }): string =>
@@ -115,6 +119,10 @@ export const DiagnosticMessages = {
   }): string => `Plugin ${id} requires ${dependency} ${range}; found ${version}`,
   HS5208: ({ cycle }: { cycle: string[] }): string =>
     `Plugin dependency cycle: ${cycle.join(' -> ')}`,
+  HS5301: ({ file, reason }: { file: string; reason: string }): string =>
+    `Cannot write ${file}: ${reason}`,
+  HS5302: ({ file }: { file: string }): string =>
+    `${file} is out of date; run hoshi check without --frozen and commit the result`,
 } as const
 export type ProjectCode = keyof typeof DiagnosticMessages
 export type MessageParameters<K extends ProjectCode> = Parameters<(typeof DiagnosticMessages)[K]>[0]
@@ -140,6 +148,8 @@ const severities: Record<ProjectCode, ProjectDiagnostic['severity']> = {
   HS5206: 'error',
   HS5207: 'error',
   HS5208: 'error',
+  HS5301: 'error',
+  HS5302: 'error',
 }
 export class ProjectDiagnostics {
   readonly items: ProjectDiagnostic[] = []

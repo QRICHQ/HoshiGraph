@@ -10,6 +10,8 @@ export interface ProjectFiles {
   scripts: string[]
   locks: string[]
   characters: string[]
+  /** Script directories that could not be listed; compileProject refuses to compile. */
+  unreadable: string[]
 }
 export interface ProjectConfig {
   id?: string

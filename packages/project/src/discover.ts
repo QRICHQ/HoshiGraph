@@ -8,7 +8,7 @@ export async function discoverFiles(
   root: string,
 ): Promise<{ files: ProjectFiles; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
-  const files: ProjectFiles = { scripts: [], locks: [], characters: [] }
+  const files: ProjectFiles = { scripts: [], locks: [], characters: [], unreadable: [] }
   async function entries(dir: string, includeNodeModules = false) {
     try {
       return (await readdir(path.join(root, dir), { withFileTypes: true }))
@@ -18,12 +18,13 @@ export async function discoverFiles(
         )
         .sort((a, b) => comparePaths(a.name, b.name))
     } catch (error) {
-      if (errorCode(error) !== 'ENOENT')
-        diagnostics.report(
-          'HS5101',
-          { file: dir || '.', reason: errorCode(error) },
-          { file: dir || '.' },
-        )
+      if (errorCode(error) === 'ENOENT') return []
+      if (dir === 'scripts' || dir.startsWith('scripts/')) files.unreadable.push(dir)
+      diagnostics.report(
+        'HS5101',
+        { file: dir || '.', reason: errorCode(error) },
+        { file: dir || '.' },
+      )
       return []
     }
   }

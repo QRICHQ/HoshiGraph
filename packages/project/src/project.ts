@@ -7,22 +7,20 @@ import { relativePath } from './internal'
 import { findProject } from './locate'
 import { loadPlugins } from './plugins'
 import { readSource } from './source'
-import type { Project, ProjectDiagnostic } from './types'
+import type { Project, ProjectDiagnostic, ProjectLocation } from './types'
 
 export async function loadProject(
   from: string,
-): Promise<{ project?: Project; diagnostics: ProjectDiagnostic[] }> {
+): Promise<{ location?: ProjectLocation; project?: Project; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
-  const location = await findProject(from)
-  if (!location) {
-    diagnostics.report('HS5001', { dir: from })
-    return { diagnostics: diagnostics.items }
-  }
+  const { location, diagnostics: located } = await findProject(from)
+  if (!location) return { diagnostics: located }
   const discovered = await discoverFiles(location.root)
   diagnostics.items.push(...discovered.diagnostics)
   const configured = await loadConfig(location)
   diagnostics.items.push(...configured.diagnostics)
-  if (!configured.config) return { diagnostics: diagnostics.items }
+  // The location survives a broken config so callers can still show root-relative paths.
+  if (!configured.config) return { location, diagnostics: diagnostics.items }
   const { config } = configured
   const { files } = discovered
   const characters = await loadCharacters(location.root, files.characters)
@@ -40,6 +38,7 @@ export async function loadProject(
     ),
   }
   return {
+    location,
     project: {
       location,
       files,
@@ -64,6 +63,8 @@ export async function compileProject(
     }
     return files
   }
+  // Discovery already reported these; an unlisted directory hides scripts just like a failed read.
+  if (project.files.unreadable.length) return { diagnostics: diagnostics.items }
   const files = await read(project.files.scripts)
   const locks = await read(project.files.locks)
   // An incomplete input set would migrate unreadable files' IDs as deleted.

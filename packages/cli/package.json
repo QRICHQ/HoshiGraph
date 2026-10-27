@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@hoshigraph/core": "workspace:*",
+    "@hoshigraph/project": "workspace:*",
     "@hoshigraph/script": "workspace:*",
     "cac": "^7.1.0"
   },

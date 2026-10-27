@@ -2,10 +2,9 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  resolve: {
-    // Resolve workspace packages from source so tests do not require a prior build.
-    conditions: ['@hoshigraph/source'],
-  },
+  // Resolve workspace packages from source so tests never run against a stale build.
+  // Since Vite 6, resolve.conditions only covers the client; Vitest runs in the SSR environment.
+  ssr: { resolve: { conditions: ['@hoshigraph/source'] } },
   test: {
     include: ['packages/*/src/**/*.test.ts', 'plugins/*/src/**/*.test.ts'],
   },

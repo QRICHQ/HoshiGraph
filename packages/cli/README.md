@@ -1,0 +1,123 @@
+# @hoshigraph/cli
+
+命令行工具 `hoshi`。只负责参数、交互与输出；项目加载、编译与文件写入在 [`project`](../project/README.md) 包（D86、D93）。
+
+本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。M1 的命令是 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`；`hoshi run --headless` 与 `hoshi docs` 随 VM 与插件逻辑到位后补上，届时沿用这里的输出约定。
+
+---
+
+## 1. 通用约定
+
+**项目**：所有命令从当前目录向上查找 `hoshi.config.ts`（`findProject`）；找不到时报 HS5001。
+
+**退出码**：
+
+| 码 | 含义 |
+|---|---|
+| 0 | 成功：没有错误级别的诊断（警告与提示不影响） |
+| 1 | 有错误级别的诊断；或 `fmt --check` 发现需要格式化的文件；或 `--frozen` 下锁文件需要更新 |
+| 2 | 用法错误（未知选项、参数不对）或内部错误（打印调用栈） |
+
+**诊断的位置**：行、列都从 1 开始；列按 UTF-16 码元计（与 LSP 相同，CJK 字符各占 1）。没有区间的项目诊断（例如插件找不到）只有文件，没有行列；注册表问题（HS214x）没有文件。
+
+**诊断的顺序**：项目诊断在前（按加载阶段的顺序），之后是编译诊断，按文件路径、起始位置、代码排序。项目诊断先出现，是因为插件或配置坏了时，后面一大片"未知指令"只是它的结果。
+
+**`--json`**：标准输出只有一个 JSON 对象（末尾换行），不输出任何其他文字；每个命令的对象都有 `ok` 与 `diagnostics`，再加各自的字段。路径是相对根目录的 POSIX 路径，与机器无关。诊断的形状：
+
+```json
+{
+  "file": "scripts/room.hoshi", "line": 42, "col": 5, "endLine": 42, "endCol": 13,
+  "severity": "error", "code": "HS2107",
+  "message": "@hotspot must be inside @room",
+  "fix": { "line": 42, "col": 5, "endLine": 42, "endCol": 13, "newText": "…" }
+}
+```
+
+没有的字段省略（不写 `null`）。
+
+用法错误与内部错误（退出码 2）不是诊断：消息写到标准错误，`--json` 时标准输出为空。退出码已经区分"命令没有运行"与"运行了、有问题"；把参数拼错包装成一条诊断，只会让 `diagnostics` 混入与项目无关的内容。
+
+**人类可读的输出**：路径相对于当前目录（可以在终端中点击）。有区间的诊断附上源码行与下划线，下划线按显示宽度对齐（全角字符占两列）。颜色只在输出流是终端时使用，并遵守 `NO_COLOR` / `FORCE_COLOR`。最后一行是汇总。
+
+```
+error HS2107: @hotspot must be inside @room
+  --> scripts/room.hoshi:42:5
+   |
+42 |     @hotspot 灯泡 rect(840, 620)
+   |     ^^^^^^^^
+```
+
+---
+
+## 2. `hoshi fmt [路径...] [--check] [--json]`
+
+只用 `findProject`、`discoverFiles`、`readSource`：不执行配置、不加载插件（D86）。
+
+- 格式化 `scripts/` 下发现的全部剧本。给出路径时只处理其中的一部分：文件必须是发现到的剧本，目录表示其下发现到的全部剧本；某个路径什么也没匹配到时是用法错误（退出码 2）。
+- 无法读取的文件（HS5101）不格式化、也不写入。
+- 格式化器的结构守卫失败（HS4001）时，这个文件保持原样并报错。有语法错误的文件照常格式化：出错的行由格式化器冻结。
+- 只写入内容有变化的文件，原子替换（`writeSource`）。
+- `--check`：不写入；有需要格式化的文件时退出码 1。
+- 发现阶段的诊断（HS5101、HS5102 等）照常输出。
+
+人类可读的输出逐行列出改动的文件（`--check` 时为需要格式化的文件），汇总为 `Formatted 2 files` / `2 files need formatting`；没有改动时为 `5 files already formatted`。JSON：`{ ok, diagnostics, files: string[] }`，`files` 是改动了（或需要改动）的文件。
+
+---
+
+## 3. `hoshi check [--json] [--frozen]`
+
+`loadProject` → `compileProject` → 写入锁文件。
+
+- 诊断 = 项目诊断 + 编译诊断 + 注册表问题（错误级别）。
+- 编译成功时，`compile.locks` 中的更新用 `writeLocks` 写入（内容为空的删除）；编译失败时编译器本来就不产生更新（契约 C5.6）。
+- `--frozen`（用于 CI）：不写入；需要更新的每个锁文件报 HS5302（错误）。
+- 写入失败报 HS5301（错误）。
+
+人类可读的输出：诊断，之后每个写入的锁文件一行（`updated scripts/main.hoshi.lock` / `deleted …`），汇总为 `2 errors, 1 warning in 4 files` 或 `No problems in 4 files`。JSON：`{ ok, diagnostics, locks: { file, action: 'write' | 'delete' }[] }`；`--frozen` 时 `locks` 是需要更新但没有写入的文件。
+
+---
+
+## 4. `hoshi ids resolve`
+
+处理有歧义的行身份（HS3101，契约 C5.4）。歧义来自编译，所以每一步都先 `compileProject` 并像 `check` 一样写入锁文件，再用 `script` 的 `resolveAmbiguity`（纯函数）处理选择，写入它返回的更新。输出的诊断是最后一次编译的诊断（之前的编译可能描述了已经处理掉的行），外加各步的读写诊断；编译失败时不做选择，退出码 1。
+
+三种用法：
+
+| 用法 | 行为 |
+|---|---|
+| `hoshi ids resolve <id> <候选 ID>` | 这一行就是那个已删除的行：复活候选 ID |
+| `hoshi ids resolve <id> new` | 这是新的一行：保留新 ID，清除候选 |
+| `hoshi ids resolve`（交互） | 逐个询问；标准输入不是终端时列出歧义并报用法错误，提示改用上面两种写法 |
+
+`new` 不会与 ID 混淆：ID 恰好 8 个字符。
+
+**交互**：每回答一个问题就立即写入，然后重新编译、取下一个没有跳过的歧义。所以中途退出不会丢失已经做出的选择，一个选择移除其他条目中的同一候选之后，后面的问题也总是最新的。
+
+```
+scripts/main.hoshi:12 · other
+  相同的台词                         (new ID k3f9a2bc)
+
+  1) a8d0c1e2  start  相同的台词
+  2) b2c3d4e5  start  相同的台词
+  n) a new line, keep k3f9a2bc
+  s) skip   q) quit
+Which earlier line is this? [1-2/n/s/q]
+```
+
+无效输入重新询问；输入结束（Ctrl-D）等同于 `q`。结束时汇总 `Resolved 1, skipped 1`。
+
+JSON（`--json`）：不带参数时只列出歧义、不询问：`{ ok, diagnostics, locks, ambiguities }`，每项为 `{ id, file, line, label, text?, candidates: { id, label, text? }[] }`；带参数时为 `{ ok, diagnostics, locks }`，`locks` 包含编译写入与选择写入的全部文件。
+
+---
+
+## 5. 目录
+
+```
+src/
+├─ index.ts        可执行入口：真实的 IO，调用 main
+├─ main.ts         参数解析、命令分派、退出码、内部错误
+├─ io.ts           IO 接口（cwd、标准流），测试注入
+├─ report.ts       诊断的位置换算、JSON 与人类可读的渲染、汇总
+├─ commands/       fmt.ts、check.ts、ids.ts
+└─ *.test.ts       以临时目录中的项目为夹具，直接调用 main
+```

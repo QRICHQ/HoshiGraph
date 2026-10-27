@@ -1,11 +1,6 @@
 #!/usr/bin/env node
-/** Command-line entry point and version reporting. */
-import { RUNTIME_VERSION } from '@hoshigraph/core'
-import { LANGUAGE_VERSION } from '@hoshigraph/script'
-import { cac } from 'cac'
+/** Executable entry point: real process IO around main(). */
+import { processIO } from './io'
+import { main } from './main'
 
-const cli = cac('hoshi')
-
-cli.version(`${RUNTIME_VERSION} (.hoshi ${LANGUAGE_VERSION})`)
-cli.help()
-cli.parse()
+process.exitCode = await main(process.argv.slice(2), processIO())
