@@ -8,6 +8,7 @@ import { expression } from './scope'
 import { coerce } from './values'
 
 export function bindText(runs: AstTextRun[], ctx: BindingContext, character?: string): IRTextRun[] {
+  ctx = { ...ctx, valuePosition: 'text' }
   const result: IRTextRun[] = []
   const stack: { name: string; run: AstTextRun }[] = []
   for (const run of runs) {

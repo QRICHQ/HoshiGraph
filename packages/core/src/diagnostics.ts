@@ -17,8 +17,51 @@ export const DiagnosticCode = {
   RandomState: 'HS6015',
   AssignmentTarget: 'HS6016',
   ArrayWrite: 'HS6017',
+  UnknownLabel: 'HS6018',
+  UnknownOperation: 'HS6019',
+  InternalVm: 'HS6020',
+  CallbackFailure: 'HS6021',
+  InvalidOutcome: 'HS6022',
+  InvalidJson: 'HS6023',
+  StaleContext: 'HS6024',
+  ReadonlyContext: 'HS6025',
+  StepLimit: 'HS6026',
+  InvalidDuration: 'HS6027',
+  LabelParameters: 'HS6028',
+  InvalidIterable: 'HS6029',
+  BottomReturn: 'HS6030',
+  InvalidEntry: 'HS6031',
+  UpdateTarget: 'HS6032',
+  AsyncCallback: 'HS6033',
 } as const
 export const DiagnosticMessages = {
+  HS6033: ({ callback }: { callback: string }): string =>
+    `Callback ${callback} must be synchronous`,
+  HS6018: ({ label }: { label: string }): string => `Unknown label: ${label}`,
+  HS6019: ({ op }: { op: string }): string => `Unknown operation: ${op}`,
+  HS6020: ({ detail }: { detail: string }): string => `Invalid VM state or IR: ${detail}`,
+  HS6021: ({ callback, message }: { callback: string; message: string }): string =>
+    `Plugin ${callback} failed: ${message}`,
+  HS6022: (): string => 'Callback must return an outcome created by its own context or undefined',
+  HS6023: ({ name }: { name: string }): string => `${name} must be a JSON value`,
+  HS6024: (): string => 'Context is no longer active',
+  HS6025: (): string => 'This context cannot modify state or construct outcomes',
+  HS6026: ({ limit }: { limit: number }): string =>
+    `Logical tick exceeded the step limit of ${limit}`,
+  HS6027: (): string => 'Duration and tick must be non-negative safe integers',
+  HS6028: ({
+    label,
+    expected,
+    actual,
+  }: {
+    label: string
+    expected: number
+    actual: number
+  }): string => `Label ${label} expects ${expected} arguments, received ${actual}`,
+  HS6029: (): string => 'For iterable must be an array',
+  HS6030: (): string => 'The bottom frame cannot return',
+  HS6031: ({ kind }: { kind: string }): string => `Invalid block entry: ${kind}`,
+  HS6032: ({ target }: { target: string }): string => `Unknown update target: ${target}`,
   HS6001: ({ operation }: { operation: string }): string =>
     `Invalid internal expression: ${operation}`,
   HS6002: ({ operation }: { operation: string }): string => `Invalid operand type for ${operation}`,

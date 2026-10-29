@@ -1,18 +1,68 @@
 import type {
   CommandSchema,
   FunctionSchema,
+  JsonValue,
   ModifierSchema,
   PluginSchemas,
   TagSchema,
 } from '@hoshigraph/script'
 
-export type CommandDefinition = CommandSchema
+import type { SeededRandom } from '../expr/random'
+import type { JsonObject, ReadonlyJson } from '../vm/state'
+import type { CommandItem } from '../vm/values'
+
+declare const outcomeBrand: unique symbol
+export type Outcome = (
+  | { kind: 'done'; value: JsonValue }
+  | { kind: 'park'; data: JsonValue; wakeAfter?: number; foreground?: boolean }
+  | { kind: 'body'; data: JsonValue }
+  | { kind: 'item'; id: string; data: JsonValue }
+) & { readonly [outcomeBrand]: true }
+export type Signal =
+  | { kind: 'input'; input: JsonObject }
+  | { kind: 'timer' }
+  | { kind: 'childDone' }
+export type CancelReason = 'jump' | 'break' | 'resolve' | 'reset' | 'end'
+export interface ReadContext {
+  readonly vars: ReadonlyJson<JsonObject>
+  readonly persistent: ReadonlyJson<JsonObject>
+  readonly block: ReadonlyJson<JsonValue>
+  readonly now: number
+  slice(name: string): ReadonlyJson<JsonValue>
+}
+export interface Update {
+  (target: 'vars', recipe: (draft: JsonObject) => undefined | JsonObject): void
+  (target: string, recipe: (draft: JsonValue) => undefined | JsonValue): void
+}
+export interface FunctionContext extends ReadContext {
+  readonly random: SeededRandom
+  update: Update
+}
+export interface MountContext extends ReadContext {
+  readonly args: ReadonlyJson<JsonObject>
+  readonly items: ReadonlyJson<CommandItem[]>
+}
+export interface CommandContext extends MountContext, FunctionContext {
+  effect(spec: JsonValue, options: { duration: number }): void
+  done(value?: JsonValue): Outcome
+  park(data: JsonValue, options?: { wakeAfter?: number; foreground?: boolean }): Outcome
+  enterBody(data?: JsonValue): Outcome
+  enterItem(id: string, data?: JsonValue): Outcome
+}
+export interface CommandLifecycle {
+  run?(ctx: CommandContext): Outcome | undefined
+  wake?(ctx: CommandContext, data: JsonValue, signal: Signal): Outcome | undefined
+  cancel?(ctx: CommandContext, data: JsonValue, reason: CancelReason): void
+  mount?(ctx: MountContext, data: JsonValue): void
+  unmount?(ctx: MountContext, data: JsonValue): void
+}
+export type CommandDefinition = CommandSchema & CommandLifecycle
 export type ModifierDefinition = ModifierSchema
 export type TagDefinition = TagSchema
 export type MotionDefinition = Readonly<Record<string, unknown>>
 export type TransitionDefinition = Readonly<Record<string, unknown>>
 export interface FunctionDefinition extends FunctionSchema {
-  call: (...args: never[]) => unknown
+  call: (ctx: FunctionContext, ...args: JsonValue[]) => unknown
 }
 export interface PluginApi {
   command(name: string, def: CommandDefinition): void

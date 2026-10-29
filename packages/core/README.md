@@ -1,6 +1,6 @@
 # @hoshigraph/core
 
-运行时内核。当前提供配置类型、插件 schema 收集与表达式求值模块；VM、事务及插件上下文由后续模块接入。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
+运行时内核。当前提供配置类型、插件 schema 收集、表达式求值与 VM-1（主执行流、事务、逻辑时钟及相同内容下的快照恢复）。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
 
 ## 表达式 API
 
@@ -34,6 +34,8 @@ interface EvalEnv {
   allow: 'read' | 'random'
 }
 ```
+
+`isJsonValue` 与 `@hoshigraph/script` 导出的是同一个函数，实现位于 script 的 `src/ir/json.ts`。
 
 宿主预先将注册函数绑定到自己的上下文，提供合法 JSON 状态与 IR。内置函数优先于同名注册函数。函数存在性、效果、随机游标和参数个数在执行参数之前检查；参数依次求值。宿主 `read`、函数回调抛出的异常原样交给调用方处理；求值器自己检测出的错误均为带 `code`、`params` 的 `RuntimeError`，不附源码位置。事务回滚、节点定位属于 VM。
 
@@ -83,3 +85,68 @@ const restored = new SeededRandom(saved)
 | HS6015 | 随机状态非法或计数耗尽 |
 | HS6016 | 赋值目标不以 state/persistent 变量为根 |
 | HS6017 | 数组写入不存在的元素 |
+
+## VM-1 API
+
+从 `@hoshigraph/core` 导入 `Vm`、`VmOptions`、`VmSnapshot`、`GameState`、`PersistentState`、`RuntimeDiagnostic`、`EffectRecord`、`VmLogEntry`。状态和执行位置类型包括 `Fiber`、`Frame`、`Activation`、`Wait`、`Slot`、`Timer`、`QueuedEvent`；JSON 视图类型为 `JsonObject`、`ReadonlyValue`、`ReadonlyJson<T>`。
+
+```ts
+const vm = Vm.start({
+  program, commands, entry: 'start', seed: 42, dev: true,
+  // functions, data, slices: { stage: { initial: {} } }, persistent,
+  // stepLimit: 100_000, host: { effect(record) {}, log(entry) {} },
+})
+vm.input({ kind: 'action', name: 'advance' })
+vm.advance(0) // 处理当前刻；advance(n) 跳过没有事件的空闲刻
+const snapshot = vm.snapshot()
+const resumed = Vm.resume(options, JSON.parse(JSON.stringify(snapshot)))
+```
+
+`stepLimit` 必须是正安全整数，缺省为 100_000；非法配置由 `start/resume` 同步抛出 `RangeError`，不生成运行时 HS 诊断。
+
+`start` 同步运行到等待、结束或错误；`input` 只入队，`advance` 才处理。`status` 为 `running | ended | halted`；`diagnostic` 带 `code/message/params/fiber/label/node/src`，文件及行号转换留给调用方。`state` 与 `persistent` 为只读类型视图；`snapshot()` 返回结构共享的已提交 `{ state, persistent }`，调用方不得修改它。已结束或出错时，`input/advance` 不做操作。
+
+**恢复前提：内容相同。** `resume` 检查 JSON 数据，重新挂载所有等待中的插件激活；失败节点尚未运行时继续执行该节点，已停靠实例不重跑 `run`。失败 wake 的事件保留在快照中，可在恢复后 `advance(0)` 重试。内容改变后的 C5.2 解析、变量协调、SaveFile、回滚与已读跟踪尚不在此 API 中。完整语义见 [运行时 §3、§6](../../docs/03-runtime.md)、[C1/C2/C6](../../docs/12-core-contracts.md)、[D101–D111](../../docs/09-decisions.md)。
+
+插件生命周期类型仍由 `src/plugin/types.ts` 导出：`CommandDefinition = CommandSchema & CommandLifecycle`，以及 `CommandContext`、`MountContext`、`ReadContext`、`FunctionContext`、`Update`、`Outcome`、`Signal`、`CancelReason`、`CommandItem`。`Outcome` 只能由当前回调的 ctx 创建；省略 `run/wake` 或返回 `undefined` 表示完成。`collectSchemas` 只收集 schema，不收集这些生命周期。
+
+`ctx.update('vars', recipe)` 修改变量对象；切片名修改对应切片；`'block'` 修改当前节点的块状态（初始为 `null`，可由 recipe 返回初值）。recipe 可修改草稿或返回替换值。`vars/persistent/slice()/block/args/items` 提供只读值；开发模式原地冻结读取视图并跳过已经冻结的子树；`options.data` 在构造时冻结一次，读取不复制数据。`FunctionDefinition.call(ctx, ...args)` 接收已求值 JSON 参数，函数 ctx 根据声明的效果限制写入和随机能力。
+
+每个 VM 使用独立的 `new Immer({ autoFreeze: dev })`。事务同时覆盖游戏状态、持久状态、随机游标和执行位置；宿主动效在提交后发送，失败事务不会泄漏动效。`host.effect` 收到 `{ spec, duration, at, fiber, instance }`，`at` 是发起刻；`host.log` 收到丢弃输入、丢弃计时、过期上下文记录。宿主 sink 抛出的异常被隔离，不参与逻辑。UI 回调失败按 D110 保留提交，诊断 `params.callback` 标明 `mount/unmount`，剩余 UI 回调被跳过。
+
+**Immer 11.1.21 的已知限制（D111）：** 插件 recipe 给 `__proto__` 键直接赋值可能触发 Immer 的 `Object.setPrototypeOf() cannot be used on an Immer draft`；VM 将其包装为 HS6021、回滚该步并停止，不会静默改变原型。已有 own `__proto__` 下的嵌套修改、删除以及 `constructor` 普通数据键可用。VM 内部名字写入复用 `assignPath` 或 computed own-property 构造，脚本变量及 `endings["__proto__"]` 可经过 JSON 存读档继续更新；不在入口统一转换对象原型。
+
+## VM 模块
+
+| 模块 | 职责 |
+|---|---|
+| `src/vm/state.ts` | 状态、选项、诊断与快照类型；初值及开发冻结 |
+| `src/vm/transaction.ts` | 同时管理游戏与持久状态的 Immer 工作副本 |
+| `src/vm/values.ts` | 参数、文本 runs、items；复用 script 的 `textArguments` |
+| `src/vm/path.ts` | 标签、容器与激活链导航 |
+| `src/vm/core-ops.ts` | 单步执行、核心指令、取消与子容器完成 |
+| `src/vm/commands.ts` | ctx 能力、有效期、outcome 所有权、安全名字写入 |
+| `src/vm/queue.ts` | 同刻事件批次及下一个有事件的刻 |
+| `src/vm/vm.ts` | 启动、恢复、推进、提交后 UI 与错误停止 |
+| 相邻 `*.test.ts`、`test-support.ts` | 核心操作、契约、夹具及附着到 sample schemas 的测试插件 |
+
+## VM 诊断
+
+| 代码 | 含义 |
+|---|---|
+| HS6018 | 未知或非字符串标签目标 |
+| HS6019 | 执行到未知操作 |
+| HS6020 | 非法内部 IR/执行位置，包括参数 wildcard |
+| HS6021 | 非 RuntimeError 回调异常，保留回调名与原消息 |
+| HS6022 | 非当前回调构造的 outcome 或其他非 thenable 的非法返回值 |
+| HS6023 | 非 JSON 停靠数据、结果、更新值、输入或快照 |
+| HS6024 | 开发模式使用过期 ctx |
+| HS6025 | 只读上下文请求修改、随机或 outcome 能力 |
+| HS6026 | 当前逻辑刻超出步数限制 |
+| HS6027 | 时长或逻辑刻不是非负安全整数 |
+| HS6028 | 标签参数数量不匹配，包括跳向带参数标签 |
+| HS6029 | for 的集合不是数组 |
+| HS6030 | 最底层调用帧贯穿返回 |
+| HS6031 | enterBody/enterItem 指向不存在的容器 |
+| HS6032 | ctx.update 目标切片不存在 |
+| HS6033 | 任意回调返回 Promise/thenable（含 run/wake、cancel、mount/unmount 和注册函数） |

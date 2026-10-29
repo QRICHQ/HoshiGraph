@@ -17,6 +17,7 @@ function arg(value: ArgSchema): ArgSchema {
   return {
     ...pick(value, [
       'type',
+      'default',
       'positional',
       'preposition',
       'flag',
@@ -32,7 +33,7 @@ function arg(value: ArgSchema): ArgSchema {
 }
 function command(value: CommandSchema): CommandSchema {
   return {
-    ...pick(value, ['flow', 'modifiers', 'body', 'parent']),
+    ...pick(value, ['flow', 'modifiers', 'body', 'parent', 'waits']),
     ...(value.args === undefined
       ? {}
       : {

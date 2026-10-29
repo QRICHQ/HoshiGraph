@@ -1,0 +1,158 @@
+import type { IRProgram, JsonValue, SrcRef } from '@hoshigraph/script'
+import type { RuntimeCode } from '../diagnostics'
+import type { CommandDefinition, FunctionDefinition } from '../plugin/types'
+
+export type JsonObject = Record<string, JsonValue>
+export type ReadonlyValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly ReadonlyValue[]
+  | { readonly [key: string]: ReadonlyValue }
+export type ReadonlyJson<T> = JsonValue extends T
+  ? ReadonlyValue
+  : T extends object
+    ? { readonly [K in keyof T]: ReadonlyJson<T[K]> }
+    : T
+export type Slot = { body: true } | { item: string } | { branch: string } | { handler: string }
+export type Wait =
+  | { kind: 'park'; data: JsonValue; foreground?: true }
+  | { kind: 'child'; slot: Slot; data?: JsonValue }
+  | { kind: 'call' }
+  | { kind: 'delay' }
+export interface Activation {
+  node: string
+  sig: string
+  instance?: string
+  args?: JsonObject
+  loop?: { items: JsonValue[]; index: number }
+  effectsUntil?: number
+  wait?: Wait
+}
+export interface Frame {
+  label: string
+  locals: JsonObject
+  path: Activation[]
+}
+export interface Fiber {
+  id: string
+  kind: 'main'
+  epoch: number
+  frames: Frame[]
+  effectsUntil: number
+  holdsForeground: boolean
+}
+export interface Timer {
+  id: string
+  fiber: string
+  instance?: string
+  at: number
+}
+export interface QueuedEvent {
+  tick: number
+  seq: number
+  input: JsonObject
+}
+export interface GameState {
+  vars: JsonObject
+  rng: { seed: number; counter: number }
+  clock: { tick: number }
+  epoch: number
+  seq: number
+  fibers: Fiber[]
+  timers: Timer[]
+  queue: QueuedEvent[]
+  ended?: { ending: string | null }
+  blocks: Record<string, { state?: JsonValue; once?: true; when?: boolean }>
+  slices: JsonObject
+  plays: JsonObject
+}
+export interface PersistentState {
+  vars: JsonObject
+  plays: JsonObject
+  read: string[]
+}
+export interface VmSnapshot {
+  state: GameState
+  persistent: PersistentState
+}
+export interface RuntimeDiagnostic {
+  code: RuntimeCode
+  message: string
+  params: object
+  fiber: string
+  label: string
+  node: string
+  src: SrcRef
+}
+export interface EffectRecord {
+  spec: JsonValue
+  duration: number
+  at: number
+  fiber: string
+  instance: string
+}
+export interface VmLogEntry {
+  kind: 'dropped-input' | 'dropped-timer' | 'stale-context'
+  tick: number
+  id?: string
+}
+export interface VmOptions {
+  program: IRProgram
+  commands: Record<string, CommandDefinition>
+  functions?: Record<string, FunctionDefinition>
+  data?: JsonObject
+  slices?: Record<string, { initial: JsonValue }>
+  entry: string
+  seed: number
+  persistent?: JsonObject
+  dev?: boolean
+  stepLimit?: number
+  host?: { effect?(e: EffectRecord): void; log?(e: VmLogEntry): void }
+}
+/** Copy external JSON without changing its object prototypes or invoking JSON hooks. */
+export function copy<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map(copy) as T
+  return Object.create(
+    Object.getPrototypeOf(value),
+    Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [
+        key,
+        { value: copy(v), enumerable: true, writable: true, configurable: true },
+      ]),
+    ),
+  ) as T
+}
+export function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const v of Object.values(value)) deepFreeze(v)
+    Object.freeze(value)
+  }
+  return value
+}
+export function initial(options: VmOptions): VmSnapshot {
+  return copy({
+    state: {
+      vars: options.program.state,
+      rng: { seed: options.seed, counter: 0 },
+      clock: { tick: 0 },
+      epoch: 0,
+      seq: 0,
+      fibers: [],
+      timers: [],
+      queue: [],
+      blocks: {},
+      slices: Object.fromEntries(
+        Object.entries(options.slices ?? {}).map(([key, v]) => [key, v.initial]),
+      ),
+      plays: {},
+    },
+    persistent: {
+      vars: { ...options.program.persistent, ...options.persistent },
+      plays: {},
+      read: [],
+    },
+  })
+}

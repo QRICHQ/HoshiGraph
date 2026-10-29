@@ -12,6 +12,7 @@ export function isPluginOperation(op: string): boolean {
   return !op.startsWith('core.')
 }
 export interface BindingContext {
+  valuePosition?: 'text'
   env: BindEnvironment
   diagnostics: CompileDiagnostics
   file: string

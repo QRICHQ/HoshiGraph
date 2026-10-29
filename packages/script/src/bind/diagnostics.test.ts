@@ -86,6 +86,7 @@ const sourceCases: [string, string, BindEnvironment?][] = [
       },
     ]),
   ],
+  ['HS2220', '# start\n文字 {$random()}'],
   ['HS2301', '# start\ntext{absent}'],
   ['HS2302', '# start\n时间：八点'],
   ['HS2303', '# start\n时间:\n    八点'],
@@ -128,6 +129,17 @@ const problemCases: [string, PluginSchemas[], Record<string, string>?][] = [
     ],
   ],
   ['HS2144', [], { alias: 'missing.command' }],
+  [
+    'HS2146',
+    [
+      {
+        id: 'p',
+        version: '1',
+        commands: { c: { args: { a: { type: 'any', default: Infinity } } } },
+      },
+    ],
+  ],
+  ['HS2147', [{ id: 'p', version: '1', commands: { c: { waits: 'yes' as never } } }]],
   [
     'HS2145',
     [{ id: 'p', version: '1', functions: { f: { minArgs: 0, effect: 'bad' as 'read' } } }],

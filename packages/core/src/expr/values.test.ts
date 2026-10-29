@@ -1,5 +1,6 @@
-import type { JsonValue } from '@hoshigraph/script'
+import { type JsonValue, isJsonValue as scriptIsJsonValue } from '@hoshigraph/script'
 import { expect, it } from 'vitest'
+import { isJsonValue as publicCoreIsJsonValue } from '../index'
 import { equal, isJsonValue, toText, truthy } from './values'
 
 it.each<[JsonValue, string]>([
@@ -52,4 +53,9 @@ it('JSON 检查不执行访问器并拒绝隐藏数据、符号键和数组附�
       ),
     ),
   ).toBe(false)
+})
+
+it('script 和 core 的公共 JSON 校验导出是同一个函数', () => {
+  expect(publicCoreIsJsonValue).toBe(scriptIsJsonValue)
+  expect(isJsonValue).toBe(scriptIsJsonValue)
 })

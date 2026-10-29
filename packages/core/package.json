@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hoshigraph/script": "workspace:*"
+    "@hoshigraph/script": "workspace:*",
+    "immer": "11.1.21"
   }
 }

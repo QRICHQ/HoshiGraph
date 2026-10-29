@@ -31,7 +31,7 @@ it('只执行一次，空类别省略，字段递归投影且与定义隔离', (
     items: { label: 'text' as const, modifiers: ['once'], extra },
     events: { change: { args: [nested], modifiers: ['once'], extra } },
     returns: nested,
-    run: extra,
+    run: () => undefined,
   }
   const setup = vi.fn((api: PluginApi) => {
     api.command('z', command)
@@ -256,4 +256,76 @@ it('函数效果经过收集投影并由现有注册表问题机制校验', () =
       message: 'Function effect.bad effect must be read, random, or write',
     },
   ])
+})
+
+it('default 与 waits 投影保留，生命周期函数不会进入 schema', () => {
+  const collected = collectSchemas(
+    {
+      id: 'p',
+      setup(api) {
+        api.command('c', {
+          waits: false,
+          args: { a: { type: 'any', default: { nested: [1, true, null] } } },
+          run: (c) => c.done(),
+          mount() {},
+        })
+      },
+    },
+    '1',
+  )
+  expect(collected).toEqual({
+    ok: true,
+    schemas: {
+      id: 'p',
+      version: '1',
+      commands: {
+        c: { waits: false, args: { a: { type: 'any', default: { nested: [1, true, null] } } } },
+      },
+    },
+  })
+  if (collected.ok) expect(createRegistry([collected.schemas]).problems).toEqual([])
+})
+it.each([NaN, Infinity, () => {}, { nested: undefined }, new Date(), [undefined]])(
+  '非 JSON default 通过注册表问题报告：%j',
+  (bad) => {
+    const collected = collectSchemas(
+      {
+        id: 'p',
+        setup(api) {
+          api.command('c', { args: { a: { type: 'any', default: bad as never } } })
+        },
+      },
+      '1',
+    )
+    expect(collected.ok).toBe(true)
+    if (collected.ok)
+      expect(createRegistry([collected.schemas]).problems.map((p) => p.code)).toEqual(['HS2146'])
+  },
+)
+it.each([null, 'true', 0, {}, []])('非布尔 waits 通过注册表问题报告：%j', (bad) => {
+  const collected = collectSchemas(
+    {
+      id: 'p',
+      setup(api) {
+        api.command('c', { waits: bad as never })
+      },
+    },
+    '1',
+  )
+  if (collected.ok)
+    expect(createRegistry([collected.schemas]).problems.map((p) => p.code)).toEqual(['HS2147'])
+})
+it('嵌套参数、返回值、事件和标签的 default 都被验证', () => {
+  const bad = { type: 'any' as const, default: Infinity }
+  const registry = createRegistry([
+    {
+      id: 'p',
+      version: '1',
+      commands: {
+        c: { args: { a: { type: 'list', of: bad } }, returns: bad, events: { e: { args: [bad] } } },
+      },
+      tags: { t: { paired: false, arg: bad } },
+    },
+  ])
+  expect(registry.problems.map((p) => p.code)).toEqual(Array(4).fill('HS2146'))
 })

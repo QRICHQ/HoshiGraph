@@ -35,9 +35,11 @@ it.each([
   '@end [if give("x")]',
   '文字 {$give("x")}',
   '@once $(give("x"))',
-])('写函数在非调用语句根位置报 HS2218：%s', (body) => {
+])('写函数在非调用语句根位置报告对应的位置诊断：%s', (body) => {
   const result = check(body)
-  expect(result.diagnostics.filter((d) => d.code === 'HS2218')).toHaveLength(1)
+  expect(
+    result.diagnostics.filter((d) => d.code === (body.startsWith('文字') ? 'HS2220' : 'HS2218')),
+  ).toHaveLength(1)
   expect(result.program).toBeUndefined()
 })
 it.each([
@@ -100,4 +102,23 @@ it('只验证 effect，省略与三个合法效果均不产生注册表问题', 
       ]).problems,
     ).toEqual([])
   }
+})
+
+it.each([
+  '文字 {$CALL}',
+  '文字 {w=$(CALL)}',
+  '文字 {~nod($(CALL))}',
+  '文字 {@flash $(CALL) 0.1s}',
+  '@choice\n    - 选择 {$CALL}\n        @end',
+  '@say $(CALL)',
+])('所有文本位置只允许 read：%s', (template) => {
+  for (const call of ['random()', 'randint(1, 2)', 'give("x")']) {
+    const result = check(template.replace('CALL', call))
+    expect(result.diagnostics.filter((d) => d.code === 'HS2220')).toHaveLength(1)
+    expect(result.diagnostics.filter((d) => d.code === 'HS2218' || d.code === 'HS2219')).toEqual([])
+    expect(result.program).toBeUndefined()
+  }
+  const valid = check(template.replace('CALL', 'len([1])'))
+  expect(valid.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
+  expect(valid.program).toBeDefined()
 })

@@ -1,5 +1,7 @@
 /** Structural plugin contract; plugin-sdk can supply compatible data without a dependency. */
 import { compilerMessage, type MessageParameters } from '../diagnostics'
+import { isJsonValue } from '../ir/json'
+import type { JsonValue } from '../ir/types'
 import { isIdentifier } from '../parser/patterns'
 import { coreCommands } from './builtins'
 
@@ -14,6 +16,7 @@ export interface PluginSchemas {
   functions?: Record<string, FunctionSchema>
 }
 export interface CommandSchema {
+  waits?: boolean
   flow?: 'next' | 'never' | 'body' | 'select' | 'resolve'
   args?: Record<string, ArgSchema>
   modifiers?: string[]
@@ -24,6 +27,7 @@ export interface CommandSchema {
   returns?: ArgSchema
 }
 export interface ArgSchema {
+  default?: JsonValue
   type:
     | 'text'
     | 'string'
@@ -89,7 +93,15 @@ export interface SchemaRegistry {
   problems: readonly RegistryProblem[]
 }
 
-export type RegistryProblemCode = 'HS2140' | 'HS2141' | 'HS2142' | 'HS2143' | 'HS2144' | 'HS2145'
+export type RegistryProblemCode =
+  | 'HS2140'
+  | 'HS2141'
+  | 'HS2142'
+  | 'HS2143'
+  | 'HS2144'
+  | 'HS2145'
+  | 'HS2146'
+  | 'HS2147'
 export interface RegistryProblem {
   code: RegistryProblemCode
   message: string
@@ -111,6 +123,11 @@ export function createRegistry(
       message: compilerMessage(code, params),
       ...(plugin === undefined ? {} : { plugin }),
     })
+  }
+  function checkArg(schema: ArgSchema, name: string, plugin: string): void {
+    if (schema.default !== undefined && !isJsonValue(schema.default))
+      report('HS2146', { name }, plugin)
+    if (schema.of) checkArg(schema.of, `${name}.of`, plugin)
   }
   const versions = new Map<string, string>()
   const commands = new Map<string, Registered<CommandSchema>[]>()
@@ -145,7 +162,15 @@ export function createRegistry(
         report('HS2142', { name }, plugin.id)
         continue
       }
+      if (schema.waits !== undefined && typeof schema.waits !== 'boolean')
+        report('HS2147', { name: `${plugin.id}.${name}` }, plugin.id)
+      if (schema.returns) checkArg(schema.returns, `${plugin.id}.${name}.returns`, plugin.id)
+      for (const [event, value] of Object.entries(schema.events ?? {}))
+        value.args?.forEach((arg, index) => {
+          checkArg(arg, `${plugin.id}.${name}.${event}.${index}`, plugin.id)
+        })
       for (const [arg, value] of Object.entries(schema.args ?? {})) {
+        checkArg(value, `${plugin.id}.${name}.${arg}`, plugin.id)
         if ((value.preposition as string) === 'as')
           report('HS2143', { plugin: plugin.id, command: name, name: arg }, plugin.id)
       }
@@ -153,7 +178,10 @@ export function createRegistry(
     }
     for (const [name, schema] of Object.entries(plugin.modifiers ?? {}))
       add(modifiers, plugin, name, schema)
-    for (const [name, schema] of Object.entries(plugin.tags ?? {})) add(tags, plugin, name, schema)
+    for (const [name, schema] of Object.entries(plugin.tags ?? {})) {
+      if (schema.arg) checkArg(schema.arg, `${plugin.id}.${name}`, plugin.id)
+      add(tags, plugin, name, schema)
+    }
     for (const [name, schema] of Object.entries(plugin.functions ?? {})) {
       if (schema.effect !== undefined && !['read', 'random', 'write'].includes(schema.effect)) {
         report('HS2145', { name: `${plugin.id}.${name}` }, plugin.id)

@@ -122,6 +122,8 @@ export const DiagnosticCode = {
   InvalidAlias: 'HS2144',
   /** A function schema declares an invalid effect. */
   FunctionEffectSchema: 'HS2145',
+  ArgumentDefaultSchema: 'HS2146',
+  CommandWaitsSchema: 'HS2147',
   /** A global, label, or local is repeated or shadowed. */
   DuplicateName: 'HS2201',
   /** An expression name is outside lexical scope. */
@@ -160,6 +162,7 @@ export const DiagnosticCode = {
   WriteFunctionPosition: 'HS2218',
   /** A reactive expression calls a random or write function. */
   ReactiveFunctionEffect: 'HS2219',
+  TextFunctionEffect: 'HS2220',
   /** A text tag is not registered. */
   UnknownTag: 'HS2301',
   /** An unknown speaker candidate becomes narration. */
@@ -298,6 +301,10 @@ export const DiagnosticMessages = {
     `${plugin}.${command}.${name}: as is reserved for results`,
   HS2144: ({ name, target }: { name: string; target: string }): string =>
     `Invalid command alias ${name} -> ${target}`,
+  HS2146: ({ name }: { name: string }): string => `Argument ${name} default must be a JSON value`,
+  HS2147: ({ name }: { name: string }): string => `Command ${name} waits must be a boolean`,
+  HS2220: ({ name, effect }: { name: string; effect: string }): string =>
+    `Function ${name} with effect ${effect} is not allowed in text`,
   HS2145: ({ name }: { name: string }): string =>
     `Function ${name} effect must be read, random, or write`,
   HS2201: ({ name }: { name: string }): string => `Duplicate or shadowed name: ${name}`,

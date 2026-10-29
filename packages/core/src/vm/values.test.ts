@@ -1,0 +1,101 @@
+import { expect, it } from 'vitest'
+import type { CommandDefinition } from '../plugin/types'
+import { end, lit, node, options, program } from './test-support'
+import { Vm } from './vm'
+
+it('所有 IR 参数形状转换，内联命令只作为数据保留', () => {
+  const seen: unknown[] = []
+  const commands: Record<string, CommandDefinition> = {
+    'p.cmd': {
+      args: { text: { type: 'text' } },
+      run(c) {
+        seen.push(c.args)
+        return c.done()
+      },
+    },
+  }
+  const vm = Vm.start(
+    options(
+      program([
+        node('p', 'p.cmd', {
+          plain: lit(1),
+          character: { ref: 'character', name: 'hina' },
+          attrs: { ref: 'character', name: 'hina', attrs: ['smile'] },
+          label: { ref: 'label', name: 'start' },
+          asset: { ref: 'asset', name: 'bg' },
+          play: { ref: 'play', name: 'game' },
+          screen: { ref: 'screen', name: 'hud' },
+          list: { list: [lit(1), { call: 'fade', args: [lit(2)] }] },
+          text: {
+            text: [
+              { text: 'hello' },
+              { expr: { lit: 1 } },
+              { tag: 'w', arg: { expr: { lit: 2 } } },
+              { close: 'b' },
+              { motion: 'nod', args: [{ expr: { lit: 3 } }] },
+              {
+                command: {
+                  op: 'missing.inline',
+                  args: { value: { expr: { lit: 4 } } },
+                  wait: true,
+                },
+              },
+            ],
+          },
+        }),
+        end,
+      ]),
+      commands,
+    ),
+  )
+  expect(vm.status).toBe('ended')
+  expect(seen).toEqual([
+    {
+      plain: 1,
+      character: { name: 'hina', attrs: [] },
+      attrs: { name: 'hina', attrs: ['smile'] },
+      label: 'start',
+      asset: 'bg',
+      play: 'game',
+      screen: 'hud',
+      list: [1, { call: 'fade', args: [2] }],
+      text: [
+        { text: 'hello' },
+        { text: '1' },
+        { tag: 'w', arg: 2 },
+        { close: 'b' },
+        { motion: 'nod', args: [3] },
+        { command: { op: 'missing.inline', args: { value: 4 }, wait: true } },
+      ],
+    },
+  ])
+})
+it('text schema 的表达式写法也使用只读求值而不保存', () => {
+  let seen: unknown
+  const cmd: CommandDefinition = {
+    args: { title: { type: 'text' } },
+    run(c) {
+      seen = c.args.title
+      return c.park(null)
+    },
+  }
+  const vm = Vm.start(
+    options(program([node('p', 'p.cmd', { title: { expr: { lit: 'live' } } }), end]), {
+      'p.cmd': cmd,
+    }),
+  )
+  expect(seen).toBe('live')
+  expect(vm.state.fibers[0]?.frames[0]?.path[0]?.args).toEqual({})
+  const bad = Vm.start(
+    options(program([node('p', 'p.cmd', { title: { expr: { call: 'random', args: [] } } }), end]), {
+      'p.cmd': cmd,
+    }),
+  )
+  expect(bad.diagnostic?.code).toBe('HS6010')
+})
+it('参数中的 wildcard 是内部错误', () => {
+  const vm = Vm.start(
+    options(program([node('p', 'p.cmd', { invalid: { wildcard: true } }), end]), { 'p.cmd': {} }),
+  )
+  expect(vm.diagnostic?.code).toBe('HS6020')
+})

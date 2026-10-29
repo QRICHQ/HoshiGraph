@@ -12,7 +12,7 @@ export function declareLocal(ctx: BindingContext, name: string, syntax: SyntaxEl
 export function expression(
   expr: AstExpr,
   ctx: BindingContext,
-  position: 'normal' | 'statement' | 'reactive' = 'normal',
+  position: 'normal' | 'statement' | 'reactive' | 'text' = ctx.valuePosition ?? 'normal',
 ): IRExpr {
   // Future @when conditions will use the same reactive effect check.
   const recur = (value: AstExpr): IRExpr =>
@@ -55,7 +55,9 @@ export function expression(
             ?.schema
       if (schema) {
         const effect = schema.effect ?? 'read'
-        if (position === 'reactive' && effect !== 'read')
+        if (position === 'text' && effect !== 'read')
+          report(ctx, expr.syntax, 'HS2220', { name, effect })
+        else if (position === 'reactive' && effect !== 'read')
           report(ctx, expr.syntax, 'HS2219', { name, effect })
         else if (effect === 'write' && position !== 'statement')
           report(ctx, expr.syntax, 'HS2218', { name })
