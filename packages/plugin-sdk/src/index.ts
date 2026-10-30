@@ -2,15 +2,26 @@
 import type { CommandDefinition, GameConfig, PluginDefinition } from '@hoshigraph/core'
 
 export type {
+  CancelReason,
+  CommandContext,
   CommandDefinition,
+  CommandLifecycle,
+  FunctionContext,
   FunctionDefinition,
   GameConfig,
   ModifierDefinition,
   MotionDefinition,
+  MountContext,
+  Outcome,
   PluginApi,
   PluginDefinition,
+  PluginMeta,
+  ReadContext,
+  Signal,
+  SliceDefinition,
   TagDefinition,
   TransitionDefinition,
+  Update,
 } from '@hoshigraph/core'
 
 export function definePlugin<T extends PluginDefinition>(definition: T): T {

@@ -46,6 +46,7 @@ it('找不到包报告 HS5201', async () => {
   const { root } = await tempProject()
   expect(await loadPlugins(root, ['missing'])).toEqual({
     plugins: [],
+    runtime: { commands: {}, functions: {}, slices: {}, plugins: {} },
     diagnostics: [
       {
         code: 'HS5201',
@@ -114,7 +115,7 @@ it('无 runtime 插件只有 id 和 version，未知清单字段被忽略', asyn
   expect(result.plugins[0]?.schemas).toEqual({ id: 'pkg', version: '1.0.0' })
   expect(result.plugins[0]).not.toHaveProperty('definition')
 })
-it('runtime 成功加载并收集 schema，定义保留运行时函数', async () => {
+it('runtime 成功加载并收集 schema，运行时保留回调而移除定义', async () => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', {
     runtime: `export default {id:'pkg', setup(api){api.command('speak',{args:{text:{type:'text'}},run(){}});api.fn('count',{minArgs:0,call(){return 1}})}}`,
@@ -127,7 +128,8 @@ it('runtime 成功加载并收集 schema，定义保留运行时函数', async (
     commands: { speak: { args: { text: { type: 'text' } } } },
     functions: { count: { minArgs: 0 } },
   })
-  expect(result.plugins[0]?.definition?.setup).toBeTypeOf('function')
+  expect(result.plugins[0]).not.toHaveProperty('definition')
+  expect(result.runtime.commands['pkg.speak']?.run).toBeTypeOf('function')
 })
 it.each([
   ['导入执行抛出', 'throw new Error("import failure")', 'HS5203'],
@@ -271,7 +273,7 @@ it('自环单独报告且独立环都被发现', async () => {
     'Plugin dependency cycle: b -> c -> b',
   ])
 })
-it('重复 id 仅注册表报告 HS2140，依赖图和版本采用配置中第一个', async () => {
+it('重复 id 报 HS5209，后者不导入，依赖图和版本采用配置中第一个', async () => {
   const { root } = await tempProject()
   await plugin(root, 'one', {
     id: 'shared',
@@ -282,14 +284,16 @@ it('重复 id 仅注册表报告 HS2140，依赖图和版本采用配置中第�
     id: 'shared',
     version: '2.0.0',
     manifest: { dependsOn: { owner: '*' } },
-    runtime: "export default {id:'shared',setup(api){api.command('second',{})}}",
+    runtime: "throw new Error('must not import')",
   })
   await plugin(root, 'owner', { manifest: { dependsOn: { shared: '^1' } } })
   const result = await loadPlugins(root, ['one', 'owner', 'two'])
-  expect(result.diagnostics).toEqual([])
-  expect(result.plugins.map((p) => p.package)).toEqual(['one', 'two', 'owner'])
+  expect(result.diagnostics).toMatchObject([
+    { code: 'HS5209', file: 'node_modules/two/package.json' },
+  ])
+  expect(result.plugins.map((p) => p.package)).toEqual(['one', 'owner'])
   const registry = createRegistry(result.plugins.map((p) => p.schemas))
-  expect(registry.problems.map((p) => p.code)).toEqual(['HS2140'])
+  expect(registry.problems).toEqual([])
   expect(registry.plugins.get('shared')).toBe('1.0.0')
   expect(registry.commands.has('first')).toBe(true)
   expect(registry.commands.has('second')).toBe(false)
@@ -309,5 +313,107 @@ it('缺失插件诊断保留调用者提供的包名来源文件', async () => {
   const result = await loadPlugins(root, ['missing'], 'node_modules/a-kit/package.json')
   expect(result.diagnostics).toMatchObject([
     { code: 'HS5201', file: 'node_modules/a-kit/package.json' },
+  ])
+})
+
+it('消费者在配置中靠前仍按依赖顺序 setup 并取得服务，setup 只执行一次', async () => {
+  const { root } = await tempProject()
+  await plugin(root, 'consumer', {
+    manifest: { dependsOn: { provider: '*' } },
+    runtime: `export default { id:'consumer', setup(api) { const service = api.use('value'); api.fn('value', {minArgs:0,call(){return service.get()}}) } }`,
+  })
+  await plugin(root, 'provider', {
+    manifest: { provides: ['value'] },
+    runtime: `let count=0; export default {id:'provider',setup(api){ count++; api.provide('value',{get(){return count}}) }}`,
+  })
+  const result = await loadPlugins(root, ['consumer', 'provider'])
+  expect(result.diagnostics).toEqual([])
+  expect(result.plugins.map((p) => p.id)).toEqual(['provider', 'consumer'])
+  expect(result.runtime.functions.value?.call({} as never)).toBe(1)
+})
+it.each([
+  'throw new Error("import")',
+  'export default {id:"dependency",setup(){throw new Error("setup")}}',
+])('依赖加载失败诊断在 HS5206 之前：%s', async (runtime) => {
+  const { root } = await tempProject()
+  await plugin(root, 'owner', { manifest: { dependsOn: { dependency: '*' } } })
+  await plugin(root, 'dependency', { runtime })
+  const result = await loadPlugins(root, ['owner', 'dependency'])
+  expect(result.plugins.map((p) => p.id)).toEqual(['owner'])
+  expect(result.diagnostics.map((d) => d.code)).toEqual([
+    runtime.startsWith('throw') ? 'HS5203' : 'HS5204',
+    'HS5206',
+  ])
+})
+it('环中的插件保留 schema，互相使用服务产生 HS5210，排序错误先报告', async () => {
+  const { root } = await tempProject()
+  for (const [id, dep] of [
+    ['a', 'b'],
+    ['b', 'a'],
+  ] as const) {
+    await plugin(root, id, {
+      manifest: { provides: [id], dependsOn: { [dep]: '*' } },
+      runtime: `export default {id:'${id}',setup(api){api.use('${dep}');api.provide('${id}',{});api.command('command',{})}}`,
+    })
+  }
+  const result = await loadPlugins(root, ['b', 'a'])
+  expect(result.plugins.map((p) => p.id)).toEqual(['a', 'b'])
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5208', 'HS5210'])
+  expect(createRegistry(result.plugins.map((p) => p.schemas)).commands.has('a.command')).toBe(true)
+})
+it('所有服务问题都成为 HS5210 并保留插件，问题与未提供声明的顺序固定', async () => {
+  const { root } = await tempProject()
+  await plugin(root, 'a', {
+    manifest: { provides: ['s'] },
+    runtime: `export default {id:'a',setup(api){api.provide('s',{})}}`,
+  })
+  await plugin(root, 'b', {
+    manifest: { provides: ['s', 'absent'] },
+    runtime: `export default {id:'b',setup(api){api.provide('extra',{});api.provide('s',{});api.use('missing');api.use('s');api.useOptional('s')}}`,
+  })
+  const result = await loadPlugins(root, ['b', 'a'])
+  expect(result.plugins.map((p) => p.id)).toEqual(['a', 'b'])
+  expect(result.diagnostics).toEqual(
+    [
+      'service extra is not declared in provides',
+      'service s is already provided by a',
+      'service missing is unavailable',
+      'service s provider a is not a declared dependency',
+      'service s provider a is not a declared dependency',
+      'declared service s was not provided',
+      'declared service absent was not provided',
+    ].map((message) => ({
+      code: 'HS5210',
+      severity: 'error',
+      file: 'node_modules/b/package.json',
+      message: `Plugin b: ${message}`,
+    })),
+  )
+})
+it.each([null, 's', {}, ['s', 's'], ['bad-name'], [1]])(
+  'provides 清单非法时报 HS5202：%j',
+  async (provides) => {
+    const { root } = await tempProject()
+    await plugin(root, 'p', {
+      manifest: { provides },
+      runtime: 'throw new Error("must not import")',
+    })
+    const result = await loadPlugins(root, ['p'])
+    expect(result.plugins).toEqual([])
+    expect(result.diagnostics).toMatchObject([{ code: 'HS5202' }])
+  },
+)
+it('注册不合法的原因进入 HS5204 英文消息', async () => {
+  const { root } = await tempProject()
+  await plugin(root, 'p', {
+    runtime: `export default {id:'p',setup(api){api.command('c',{run:3})}}`,
+  })
+  const result = await loadPlugins(root, ['p'])
+  expect(result.diagnostics).toMatchObject([
+    {
+      code: 'HS5204',
+      message:
+        'Plugin p has an invalid definition: invalid command registration c: run must be a function',
+    },
   ])
 })

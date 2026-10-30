@@ -124,6 +124,7 @@ export const DiagnosticCode = {
   FunctionEffectSchema: 'HS2145',
   ArgumentDefaultSchema: 'HS2146',
   CommandWaitsSchema: 'HS2147',
+  FunctionBuiltinShadow: 'HS2148',
   /** A global, label, or local is repeated or shadowed. */
   DuplicateName: 'HS2201',
   /** An expression name is outside lexical scope. */
@@ -302,6 +303,8 @@ export const DiagnosticMessages = {
   HS2144: ({ name, target }: { name: string; target: string }): string =>
     `Invalid command alias ${name} -> ${target}`,
   HS2146: ({ name }: { name: string }): string => `Argument ${name} default must be a JSON value`,
+  HS2148: ({ name, plugin }: { name: string; plugin: string }): string =>
+    `Plugin function ${plugin}.${name} shadows built-in function ${name}`,
   HS2147: ({ name, field }: { name: string; field: string }): string =>
     `Command ${name} ${field} must be a boolean`,
   HS2220: ({ name, effect }: { name: string; effect: string }): string =>

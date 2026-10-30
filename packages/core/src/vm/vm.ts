@@ -402,6 +402,7 @@ export class Vm {
         /* Observational only. */
       }
     }
+    for (const entry of execution.diagnostics) this.log(entry)
     this.ui(execution.ui)
   }
   private probe(): DeliveryContext {

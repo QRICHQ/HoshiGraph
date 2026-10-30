@@ -1,4 +1,4 @@
-import type { PluginDefinition } from '@hoshigraph/core'
+import type { PluginRuntime } from '@hoshigraph/core'
 import type { BindEnvironment, LintOptions, PluginSchemas, TextRange } from '@hoshigraph/script'
 import type { PluginManifest } from './plugins/manifest'
 
@@ -29,7 +29,6 @@ export interface LoadedPlugin {
   package: string
   dir: string
   manifest: PluginManifest
-  definition?: PluginDefinition
   schemas: PluginSchemas
 }
 export interface Project {
@@ -38,6 +37,7 @@ export interface Project {
   config: ProjectConfig
   characters: BindEnvironment['characters']
   plugins: LoadedPlugin[]
+  runtime: PluginRuntime
   env: BindEnvironment
 }
 export interface ProjectDiagnostic {

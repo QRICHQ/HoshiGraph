@@ -139,6 +139,7 @@ const problemCases: [string, PluginSchemas[], Record<string, string>?][] = [
       },
     ],
   ],
+  ['HS2148', [{ id: 'p', version: '1', functions: { len: { minArgs: 0 } } }]],
   ['HS2147', [{ id: 'p', version: '1', commands: { c: { waits: 'yes' as never } } }]],
   [
     'HS2145',

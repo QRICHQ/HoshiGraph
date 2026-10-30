@@ -1,10 +1,11 @@
 import path from 'node:path'
 import { type BindEnvironment, isIdentifier, type TextRange } from '@hoshigraph/script'
-import { isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml'
+import { isMap, isNode, isScalar, isSeq } from 'yaml'
 import { ProjectDiagnostics } from './diagnostics'
 import { comparePaths, defineEntry, expectField, isIdentifierValue, nonempty } from './internal'
 import { readSource } from './source'
 import type { ProjectDiagnostic } from './types'
+import { parseYaml } from './yaml'
 
 function rangeOf(node: unknown, fallback: TextRange): TextRange {
   return isNode(node) && node.range ? { start: node.range[0], end: node.range[1] } : fallback
@@ -27,28 +28,9 @@ export async function loadCharacters(
     const source = await readSource(root, file)
     diagnostics.items.push(...source.diagnostics)
     if (source.text === undefined) continue
-    const doc = parseDocument(source.text, {
-      version: '1.2',
-      schema: 'core',
-      uniqueKeys: true,
-      prettyErrors: false,
-    })
+    const doc = parseYaml(source.text, file, diagnostics)
     const whole = { start: 0, end: source.text.length }
-    if (doc.errors.length) {
-      for (const error of doc.errors)
-        diagnostics.report(
-          'HS5104',
-          { reason: error.message },
-          {
-            file,
-            range: {
-              start: Math.min(error.pos[0], source.text.length),
-              end: Math.min(error.pos[1], source.text.length),
-            },
-          },
-        )
-      continue
-    }
+    if (!doc) continue
     if (!isMap(doc.contents)) {
       diagnostics.report(
         'HS5104',

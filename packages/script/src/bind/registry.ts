@@ -3,7 +3,7 @@ import { compilerMessage, type MessageParameters } from '../diagnostics'
 import { isJsonValue } from '../ir/json'
 import type { JsonValue } from '../ir/types'
 import { isIdentifier } from '../parser/patterns'
-import { coreCommands } from './builtins'
+import { builtinFunctions, coreCommands } from './builtins'
 
 export interface PluginSchemas {
   id: string
@@ -104,6 +104,7 @@ export type RegistryProblemCode =
   | 'HS2145'
   | 'HS2146'
   | 'HS2147'
+  | 'HS2148'
 export interface RegistryProblem {
   code: RegistryProblemCode
   message: string
@@ -186,6 +187,10 @@ export function createRegistry(
       add(tags, plugin, name, schema)
     }
     for (const [name, schema] of Object.entries(plugin.functions ?? {})) {
+      if (Object.hasOwn(builtinFunctions, name)) {
+        report('HS2148', { name, plugin: plugin.id }, plugin.id)
+        continue
+      }
       if (schema.effect !== undefined && !['read', 'random', 'write'].includes(schema.effect)) {
         report('HS2145', { name: `${plugin.id}.${name}` }, plugin.id)
         continue

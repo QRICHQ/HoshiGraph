@@ -100,6 +100,7 @@ export interface EffectRecord {
 }
 export interface VmLogEntry {
   kind:
+    | 'plugin-diagnostic'
     | 'unmount-failed'
     | 'dropped-input'
     | 'dropped-timer'
@@ -107,6 +108,7 @@ export interface VmLogEntry {
     | 'dropped-event'
     | 'unhandled-event'
   tick: number
+  message?: string
   id?: string
 }
 export interface VmOptions {
@@ -114,7 +116,7 @@ export interface VmOptions {
   commands: Record<string, CommandDefinition>
   functions?: Record<string, FunctionDefinition>
   data?: JsonObject
-  slices?: Record<string, { initial: JsonValue }>
+  slices?: Record<string, { initial: JsonValue; owner?: string }>
   entry: string
   seed: number
   game?: GameId

@@ -5,7 +5,7 @@ import { comparePaths, relativePath } from '../internal'
 import type { LoadedPlugin } from '../types'
 import { semverOptions } from './manifest'
 
-/** The graph takes the first configured occurrence; duplicates still reach createRegistry. */
+/** Order validated, deduplicated manifests before importing any runtime entry. */
 export function orderPlugins(
   root: string,
   plugins: LoadedPlugin[],
@@ -29,10 +29,7 @@ export function orderPlugins(
         comparePaths(a, b),
       )) {
         const target = first.get(dependency)
-        if (!target) {
-          if (field === 'dependsOn')
-            diagnostics.report('HS5206', { id, dependency, range }, location)
-        } else {
+        if (target) {
           edges.add(dependency)
           if (!satisfies(target.version, range, semverOptions))
             diagnostics.report(

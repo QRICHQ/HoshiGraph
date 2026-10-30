@@ -400,6 +400,7 @@ BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 | HS2218 | `write` 函数未处于无目标调用语句的最外层 | 调用表达式 |
 | HS2146 | 参数 default 不是 JSON 值 | `registry.problems`，附插件名，无源码区间 |
 | HS2147 | 指令 waits/foreground/yieldable 不是布尔值 | `registry.problems`，附插件名，无源码区间 |
+| HS2148 | 插件函数与内置函数同名，跳过该注册 | `registry.problems`，附插件名，无源码区间 |
 | HS2220 | 文本表达式调用 `random` 或 `write` 函数 | 调用表达式 |
 | HS2219 | 响应式表达式调用 `random` 或 `write` 函数 | 调用表达式 |
 

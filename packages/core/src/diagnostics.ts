@@ -40,8 +40,20 @@ export const DiagnosticCode = {
   HandlerLoopControl: 'HS6038',
   InvalidSave: 'HS6039',
   OtherGame: 'HS6040',
+  SliceOwnership: 'HS6041',
+  ServiceUnavailable: 'HS6042',
 } as const
 export const DiagnosticMessages = {
+  HS6041: ({
+    target,
+    owner,
+    actor,
+  }: {
+    target: string
+    owner: string
+    actor: string | null
+  }): string => `Plugin ${actor ?? 'unknown code'} cannot update slice ${target} owned by ${owner}`,
+  HS6042: ({ service }: { service: string }): string => `Service ${service} is unavailable`,
   HS6039: ({ path }: { path: string }): string => `Invalid save data at ${path}`,
   HS6040: ({ expected, actual }: { expected: string; actual: string }): string =>
     `Save belongs to game ${actual}; expected ${expected}`,

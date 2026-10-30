@@ -1,8 +1,8 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { collectSchemas, isPluginDefinition } from '@hoshigraph/core'
+import { createPluginHost, isPluginDefinition, type PluginRuntime } from '@hoshigraph/core'
 import { ProjectDiagnostics } from '../diagnostics'
-import { errorReason, isPackageName, relativePath } from '../internal'
+import { comparePaths, errorReason, isPackageName, relativePath } from '../internal'
 import { readSource } from '../source'
 import type { LoadedPlugin, ProjectDiagnostic } from '../types'
 import { findPackage } from './locate'
@@ -14,9 +14,11 @@ export async function loadPlugins(
   root: string,
   packages: string[],
   sourceFile = 'hoshi.config.ts',
-): Promise<{ plugins: LoadedPlugin[]; diagnostics: ProjectDiagnostic[] }> {
+): Promise<{ plugins: LoadedPlugin[]; runtime: PluginRuntime; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
+  const candidates: LoadedPlugin[] = []
   const plugins: LoadedPlugin[] = []
+  const host = createPluginHost()
   for (const name of packages) {
     const dir = isPackageName(name) ? await findPackage(root, name) : undefined
     if (!dir) {
@@ -49,6 +51,22 @@ export async function loadPlugins(
       manifest,
       schemas: { id, version },
     }
+    candidates.push(plugin)
+  }
+  const first = new Map<string, LoadedPlugin>()
+  for (const plugin of candidates) {
+    if (first.has(plugin.id))
+      diagnostics.report(
+        'HS5209',
+        { id: plugin.id },
+        { file: relativePath(root, `${plugin.dir}/package.json`) },
+      )
+    else first.set(plugin.id, plugin)
+  }
+  const ordered = orderPlugins(root, [...first.values()], diagnostics)
+  for (const plugin of ordered) {
+    const { id, version, dir, manifest } = plugin
+    const file = relativePath(root, path.join(dir, 'package.json'))
     if (manifest.runtime !== undefined) {
       let definition: unknown
       try {
@@ -69,15 +87,32 @@ export async function loadPlugins(
         )
         continue
       }
-      const collection = collectSchemas(definition, version)
+      const collection = host.register(definition, {
+        version,
+        dependsOn: Object.keys(manifest.dependsOn ?? {}),
+        optionalDependsOn: Object.keys(manifest.optionalDependsOn ?? {}),
+        provides: manifest.provides,
+      })
       if (!collection.ok) {
         diagnostics.report('HS5204', { id, problem: collection.problem }, { file })
         continue
       }
-      plugin.definition = definition
+      for (const issue of collection.issues)
+        diagnostics.report('HS5210', { id, ...issue }, { file })
       plugin.schemas = collection.schemas
     }
     plugins.push(plugin)
   }
-  return { plugins: orderPlugins(root, plugins, diagnostics), diagnostics: diagnostics.items }
+  const loaded = new Set(plugins.map((plugin) => plugin.id))
+  for (const plugin of plugins)
+    for (const [dependency, range] of Object.entries(plugin.manifest.dependsOn ?? {}).sort(
+      ([a], [b]) => comparePaths(a, b),
+    ))
+      if (!loaded.has(dependency))
+        diagnostics.report(
+          'HS5206',
+          { id: plugin.id, dependency, range },
+          { file: relativePath(root, `${plugin.dir}/package.json`) },
+        )
+  return { plugins, runtime: host.runtime(), diagnostics: diagnostics.items }
 }

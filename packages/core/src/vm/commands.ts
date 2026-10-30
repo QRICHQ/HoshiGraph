@@ -5,6 +5,7 @@ import { assignPath } from '../expr/assign'
 import type { EvalEnv } from '../expr/evaluate'
 import type { SeededRandom } from '../expr/random'
 import { isJsonValue } from '../expr/values'
+import { actingPlugin } from '../plugin/acting'
 import type { CommandContext, FunctionContext, Outcome } from '../plugin/types'
 import { resolveEvent } from './events'
 import { isParallel } from './path'
@@ -14,6 +15,7 @@ import type {
   Fiber,
   Frame,
   JsonObject,
+  VmLogEntry,
   VmOptions,
   VmSnapshot,
 } from './state'
@@ -70,6 +72,7 @@ export interface ContextServices {
   site: CallbackSite
   env(allow: 'read' | 'random'): EvalEnv
   effect(record: EffectRecord): void
+  diagnostic(entry: VmLogEntry): void
   isRead(id: string): boolean
   stale(): void
   uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void
@@ -210,6 +213,15 @@ export function capability(
             ? (own(state.blocks, site.node.id)?.state ?? null)
             : own(state.slices, target)
       if (base === undefined) throw new RuntimeError('HS6032', { target })
+      if (target !== 'vars' && target !== 'block') {
+        const slice = own(options.slices ?? {}, target)
+        if (slice?.owner !== undefined && slice.owner !== actingPlugin())
+          throw new RuntimeError('HS6041', {
+            target,
+            owner: slice.owner,
+            actor: actingPlugin() ?? null,
+          })
+      }
       const result = services.immer.produce(tx.plain(base), recipe)
       json(result, 'Updated state')
       if (target === 'vars') {
@@ -260,11 +272,25 @@ export function commandContext(
     outcomes.add(value)
     return value as Outcome
   }
+  const node = Object.freeze({ id: site.node.id, op: site.node.op })
   const ctx = Object.defineProperties(cap.ctx, {
+    node: { get: () => (cap.check() ? node : undefined) },
     args: { get: () => (cap.check() ? args : undefined) },
     items: { get: () => (cap.check() ? items : undefined) },
     handlers: { get: () => (cap.check() ? handlers : undefined) },
   }) as CommandContext
+  ctx.diagnostic = (message) => {
+    if (!cap.check()) return
+    if (readonly) throw new RuntimeError('HS6025', {})
+    if (typeof message !== 'string')
+      throw new RuntimeError('HS6023', { name: 'Diagnostic message (string)' })
+    services.diagnostic({
+      kind: 'plugin-diagnostic',
+      tick: tx.draft.state.clock.tick,
+      id: instance,
+      message,
+    })
+  }
   ctx.emit = (name, ...args) => {
     if (readonly) {
       if (open) throw new RuntimeError('HS6025', {})

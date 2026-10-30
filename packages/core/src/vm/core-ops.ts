@@ -27,6 +27,7 @@ import {
   type Frame,
   type JsonObject,
   type Slot,
+  type VmLogEntry,
   type VmOptions,
 } from './state'
 import type { Transaction } from './transaction'
@@ -54,6 +55,7 @@ export function parkedData(act: Activation): JsonValue {
 export class Execution {
   readonly ui: UiCallback[]
   readonly effects: EffectRecord[]
+  readonly diagnostics: VmLogEntry[]
   readonly reads: Set<string>
   readonly departures: { instance: string; exit: Departure }[]
   constructor(
@@ -63,12 +65,14 @@ export class Execution {
     shared?: {
       ui: UiCallback[]
       effects: EffectRecord[]
+      diagnostics: VmLogEntry[]
       reads: Set<string>
       departures: { instance: string; exit: Departure }[]
     },
   ) {
     this.ui = shared?.ui ?? []
     this.effects = shared?.effects ?? []
+    this.diagnostics = shared?.diagnostics ?? []
     this.reads = shared?.reads ?? new Set()
     this.departures = shared?.departures ?? []
   }
@@ -128,6 +132,7 @@ export class Execution {
       site,
       env: (allow) => this.env(site, allow),
       effect: (record) => this.effects.push(record),
+      diagnostic: (entry) => this.diagnostics.push(entry),
     }
   }
   invoke<T>(callback: string, fn: () => T): T {

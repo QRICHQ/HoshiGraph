@@ -1,12 +1,13 @@
 import path from 'node:path'
 import { valid, validRange } from 'semver'
 import type { ProjectDiagnostics } from '../diagnostics'
-import { expectField, isRecord, nonempty } from '../internal'
+import { expectField, isIdentifierValue, isRecord, nonempty } from '../internal'
 
 export interface PluginManifest {
   kind: 'plugin'
   id: string
   engine: string
+  provides?: string[]
   runtime?: string
   dependsOn?: Record<string, string>
   optionalDependsOn?: Record<string, string>
@@ -68,6 +69,19 @@ export function validateManifest(
     )
   )
     runtime = hg.runtime
+  let provides: string[] | undefined
+  if (
+    Object.hasOwn(hg, 'provides') &&
+    expectField(
+      hg.provides,
+      (v): v is string[] =>
+        Array.isArray(v) && v.every(isIdentifierValue) && new Set(v).size === v.length,
+      'hoshigraph.provides',
+      'an array of unique identifier service names',
+      report,
+    )
+  )
+    provides = hg.provides
   const dependencies: Pick<PluginManifest, 'dependsOn' | 'optionalDependsOn'> = {}
   for (const field of ['dependsOn', 'optionalDependsOn'] as const) {
     if (!Object.hasOwn(hg, field)) continue
@@ -89,6 +103,7 @@ export function validateManifest(
       kind: 'plugin',
       id,
       engine,
+      ...(provides === undefined ? {} : { provides }),
       ...(runtime === undefined ? {} : { runtime }),
       ...dependencies,
     },

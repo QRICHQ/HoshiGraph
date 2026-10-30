@@ -122,3 +122,27 @@ it.each([
   expect(valid.diagnostics.filter((d) => d.severity === 'error')).toEqual([])
   expect(valid.program).toBeDefined()
 })
+
+it('插件 len 遮蔽内置函数报告 HS2148 并跳过注册，自有键之外的名字不受影响', () => {
+  const registry = createRegistry([
+    {
+      id: 'p',
+      version: '1',
+      functions: {
+        len: { minArgs: 0 },
+        toString: { minArgs: 0 },
+      },
+    },
+  ])
+  expect(registry.problems).toEqual([
+    { code: 'HS2148', plugin: 'p', message: 'Plugin function p.len shadows built-in function len' },
+  ])
+  expect(registry.functions.has('len')).toBe(false)
+  expect(registry.functions.has('toString')).toBe(true)
+  const result = compile({
+    files: [{ path: 'test.hoshi', text: '# start\n@end' }],
+    env: { registry, characters: {} },
+  })
+  expect(result.program).toBeUndefined()
+  expect(result.problems).toEqual(registry.problems)
+})

@@ -1,10 +1,7 @@
-import type { SchemaCollection } from '@hoshigraph/core'
+import type { DefinitionProblem as HostDefinitionProblem, ServiceIssue } from '@hoshigraph/core'
 import type { ProjectDiagnostic } from './types'
 
-type DefinitionProblem =
-  | Extract<SchemaCollection, { ok: false }>['problem']
-  | { kind: 'shape' }
-  | { kind: 'id'; actual: string }
+type DefinitionProblem = HostDefinitionProblem | { kind: 'shape' } | { kind: 'id'; actual: string }
 function definitionProblem(problem: DefinitionProblem): string {
   switch (problem.kind) {
     case 'shape':
@@ -15,6 +12,10 @@ function definitionProblem(problem: DefinitionProblem): string {
       return 'setup must be synchronous'
     case 'setup-threw':
       return `setup threw: ${problem.message}`
+    case 'duplicate-plugin':
+      return 'duplicate plugin id'
+    case 'invalid':
+      return `invalid ${problem.registry} registration ${problem.name}: ${problem.reason}`
     case 'duplicate':
       return `duplicate ${problem.registry} registration: ${problem.name}`
   }
@@ -46,6 +47,7 @@ export const DiagnosticCode = {
   CharacterName: 'HS5106',
   /** An attribute belongs to more than one group. */
   CharacterAttribute: 'HS5107',
+  DataJson: 'HS5108',
   /** No package manifest was found in ancestor node_modules. */
   PluginMissing: 'HS5201',
   /** A plugin manifest field is invalid. */
@@ -62,12 +64,34 @@ export const DiagnosticCode = {
   PluginVersion: 'HS5207',
   /** Loaded plugin dependencies contain a cycle. */
   PluginCycle: 'HS5208',
+  PluginDuplicate: 'HS5209',
+  PluginService: 'HS5210',
   /** A file could not be written or removed. */
   WriteFailed: 'HS5301',
   /** A lock file needs updating under --frozen. */
   LockOutdated: 'HS5302',
 } as const
+function serviceProblem(issue: ServiceIssue): string {
+  switch (issue.kind) {
+    case 'undeclared-provide':
+      return `service ${issue.service} is not declared in provides`
+    case 'duplicate-provider':
+      return `service ${issue.service} is already provided by ${issue.provider}`
+    case 'not-provided':
+      return `declared service ${issue.service} was not provided`
+    case 'missing':
+      return `service ${issue.service} is unavailable`
+    case 'undeclared-use':
+      return `service ${issue.service} provider ${issue.provider} is not a declared dependency`
+  }
+}
 export const DiagnosticMessages = {
+  HS5108: ({ path }: { path: string }): string =>
+    `Data value at ${path} is not representable as JSON`,
+  HS5209: ({ id }: { id: string }): string =>
+    `Duplicate plugin id ${id}; the first configured package is used`,
+  HS5210: ({ id, ...issue }: ServiceIssue & { id: string }): string =>
+    `Plugin ${id}: ${serviceProblem(issue)}`,
   HS5001: ({ dir }: { dir: string }): string =>
     `No hoshi.config.ts found in ${dir} or any parent directory`,
   HS5002: ({ reason }: { reason: string }): string => `hoshi.config.ts failed to load: ${reason}`,
@@ -140,6 +164,7 @@ const severities: Record<ProjectCode, ProjectDiagnostic['severity']> = {
   HS5105: 'error',
   HS5106: 'error',
   HS5107: 'error',
+  HS5108: 'error',
   HS5201: 'error',
   HS5202: 'error',
   HS5203: 'error',
@@ -148,6 +173,8 @@ const severities: Record<ProjectCode, ProjectDiagnostic['severity']> = {
   HS5206: 'error',
   HS5207: 'error',
   HS5208: 'error',
+  HS5209: 'error',
+  HS5210: 'error',
   HS5301: 'error',
   HS5302: 'error',
 }

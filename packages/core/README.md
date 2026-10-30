@@ -1,6 +1,15 @@
 # @hoshigraph/core
 
-运行时内核。当前提供配置类型、插件 schema 收集、表达式求值与 VM（事务、逻辑时钟、事件、前台锁、存读档与内容变化解析、回滚前滚及已读追踪）。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
+运行时内核。当前提供配置类型、插件宿主、表达式求值与 VM（事务、逻辑时钟、事件、前台锁、存读档与内容变化解析、回滚前滚及已读追踪）。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
+
+## 插件宿主 API
+
+`createPluginHost(): PluginHost`；`host.register(definition, meta): Registration`；`host.runtime(): PluginRuntime`。
+导出 `PluginDefinition`、`PluginApi`、`PluginMeta`、`PluginHost`、`PluginRuntime`、`Registration`、`DefinitionProblem`、`RegistryKind`、`ServiceIssue`、`SliceDefinition`，以及各注册定义与上下文类型。`collectSchemas` / `SchemaCollection` 已移除。
+
+注册、服务、身份与运行时组装的规范见 [D129–D133](../../docs/09-decisions.md)、[插件 API §4–§5](../../docs/04-plugin-api.md)。`PluginRuntime` 可直接展开进 `VmOptions`；Node 项目的完整选项由 [project 的 runtimeOptions](../project/README.md#68-运行准备-runtimeoptions) 组装。
+
+`MountContext.node`（也在 `CommandContext` 上）提供当前 `{ id, op }`；`CommandContext.diagnostic(message)` 提交后产生 `VmLogEntry` 的 `plugin-diagnostic` 日志，消息字段为 `message?: string`。非字符串消息复用 HS6023；所有权由 `VmOptions.slices[name].owner?: string` 与宿主注册边界检查。
 
 ## 表达式 API
 
@@ -120,13 +129,13 @@ vm.readIds() // 首次标记顺序的独立数组
 
 存读档、协调报告、回滚前滚及已读的规范见 [运行时 §7–§9](../../docs/03-runtime.md#7-存档)、[C1/C5/C6](../../docs/12-core-contracts.md)、[D121–D128](../../docs/09-decisions.md)。
 
-插件生命周期类型仍由 `src/plugin/types.ts` 导出：`CommandDefinition = CommandSchema & CommandLifecycle`，以及 `CommandContext`、`MountContext`、`ReadContext`、`FunctionContext`、`Update`、`Outcome`、`Signal`、`CancelReason`、`CommandItem`、`CommandHandler`。`Outcome` 只能由当前回调的 ctx 创建；省略 `run/wake` 或返回 `undefined` 表示完成。`collectSchemas` 只收集 schema，不收集这些生命周期。
+插件生命周期类型仍由 `src/plugin/types.ts` 导出：`CommandDefinition = CommandSchema & CommandLifecycle`，以及 `CommandContext`、`MountContext`、`ReadContext`、`FunctionContext`、`Update`、`Outcome`、`Signal`、`CancelReason`、`CommandItem`、`CommandHandler`。`Outcome` 只能由当前回调的 ctx 创建；省略 `run/wake` 或返回 `undefined` 表示完成。`createPluginHost` 同一次注册产生 schema 与包装后的运行时回调。
 
 `ctx.update('vars', recipe)` 修改变量对象；切片名修改对应切片；`'block'` 修改当前节点的块状态（初始为 `null`，可由 recipe 返回初值）。recipe 可修改草稿或返回替换值。`ctx.isRead(id)` 查询已提交与当前步骤的已读标记。`vars/persistent/slice()/block/args/items/handlers` 提供只读值；开发模式原地冻结读取视图并跳过已经冻结的子树；`options.data` 在构造时冻结一次，读取不复制数据。`FunctionDefinition.call(ctx, ...args)` 接收已求值 JSON 参数，函数 ctx 根据声明的效果限制写入和随机能力。
 
 新增的插件接口与状态类型：
 
-- `CommandSchema.foreground?: boolean`、`yieldable?: boolean`，由 `collectSchemas` 投影；不再使用 `Fiber.holdsForeground` 或 `park` 的 `foreground` 选项。
+- `CommandSchema.foreground?: boolean`、`yieldable?: boolean`，由插件宿主投影；不再使用 `Fiber.holdsForeground` 或 `park` 的 `foreground` 选项。
 - `ctx.detach(data, { wakeAfter? })` 返回后台停靠结果；`ctx.park(data, { wakeAfter? })` 的计时属于本次停靠。
 - `CommandContext` 与 `MountContext` 提供 `emit(name, ...args)` 和只读 `handlers: { id, event, args, available }[]`。只有 mount 上的 `emit` 可在回调结束后使用，UI 调用进入 `vm.input({ kind: 'event', target, name, args })`；其他成员仍只在回调内有效。
 - `Signal` 新增 `{ kind: 'handled', event, args, handler }`；`CancelReason` 新增 `'event' | 'interrupt'`。
@@ -140,10 +149,14 @@ vm.readIds() // 首次标记顺序的独立数组
 
 **Immer 11.1.21 的已知限制（D111）：** 插件 recipe 给 `__proto__` 键直接赋值可能触发 Immer 的 `Object.setPrototypeOf() cannot be used on an Immer draft`；VM 将其包装为 HS6021、回滚该步并停止，不会静默改变原型。已有 own `__proto__` 下的嵌套修改、删除以及 `constructor` 普通数据键可用。VM 内部名字写入复用 `assignPath` 或 computed own-property 构造，脚本变量及 `endings["__proto__"]` 可经过 JSON 存读档继续更新；不在入口统一转换对象原型。
 
-## VM 模块
+## 插件与 VM 模块
 
 | 模块 | 职责 |
 |---|---|
+| `src/plugin/types.ts` | 插件定义、宿主、服务问题及上下文类型 |
+| `src/plugin/host.ts` | 唯一注册入口、服务与运行时组装 |
+| `src/plugin/schema.ts` | 编译 schema 投影与安全自有属性写入 |
+| `src/plugin/acting.ts` | 同步注册边界的身份栈 |
 | `src/vm/state.ts` | 状态、选项、诊断与快照类型；初值及开发冻结 |
 | `src/vm/transaction.ts` | 同时管理游戏与持久状态的 Immer 工作副本 |
 | `src/vm/values.ts` | 参数、文本 runs、items、handlers；复用 script 的 `textArguments` |
@@ -170,7 +183,7 @@ vm.readIds() // 首次标记顺序的独立数组
 | HS6020 | 非法内部 IR/执行位置，包括参数 wildcard |
 | HS6021 | 非 RuntimeError 回调异常，保留回调名与原消息 |
 | HS6022 | 非当前回调构造的 outcome 或其他非 thenable 的非法返回值 |
-| HS6023 | 非 JSON 停靠数据、结果、更新值或输入 |
+| HS6023 | 非 JSON 停靠数据、结果、更新值或输入，或非字符串的 ctx.diagnostic 消息 |
 | HS6024 | 开发模式使用过期 ctx |
 | HS6025 | 只读上下文请求修改、随机或 outcome 能力 |
 | HS6026 | 当前逻辑刻超出步数限制 |
@@ -188,5 +201,7 @@ vm.readIds() // 首次标记顺序的独立数组
 | HS6038 | break/continue 跨越处理器执行流的惰性目标 |
 | HS6039 | 非法存档格式或形状，带 `path`；非法迁移结果路径以 `migrate` 开头 |
 | HS6040 | 存档属于其他游戏，带 `expected` 与 `actual` |
+| HS6041 | 当前执行身份不能修改其他插件的切片，带 `target`、`owner`、`actor` |
+| HS6042 | 调用了不可用服务的占位方法，带 `service` |
 
 `migrate` 抛出异常使用 HS6021，`callback: 'migrate'`。回滚卸载失败使用 `VmLogEntry.kind: 'unmount-failed'`，继续恢复。

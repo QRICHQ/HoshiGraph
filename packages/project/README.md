@@ -20,6 +20,7 @@
 | 插件 | `loadPlugins(root, packages)` | 是（插件 runtime 入口） | `check`、`run`、`docs` |
 | 组合 | `loadProject(from)` | 是 | `check`、`run` |
 | 编译 | `compileProject(project)` | 否 | `check`、`run`、`ids` |
+| 运行准备 | `runtimeOptions(project, program)` | 否（插件的 `setup` 已在加载时执行） | `run` |
 | 写入 | `writeSource(root, path, text)`、`writeLocks(root, updates, options)` | 否 | `fmt`、`check`、`ids` |
 
 `hoshi fmt` 只用前三个阶段：不执行配置、不加载插件，所以配置或插件坏了也能格式化（格式化器与插件无关，D78）。
@@ -45,6 +46,7 @@ interface ProjectConfig {         // 校验并补齐默认值之后
   plugins: string[]               // npm 包名，按配置顺序
   aliases: Record<string, string> // → createRegistry 的别名
   lint: LintOptions               // → CompileInput.lint
+  migrate?: GameConfig['migrate'] // → VmOptions.migrate
 }
 
 interface LoadedPlugin {
@@ -53,8 +55,7 @@ interface LoadedPlugin {
   package: string                 // 包名
   dir: string                     // 包目录（绝对路径）
   manifest: PluginManifest
-  definition?: PluginDefinition   // 没有 runtime 部分的插件没有
-  schemas: PluginSchemas          // 纯数据，可以 JSON 序列化
+  schemas: PluginSchemas          // 纯数据，可以 JSON 序列化；没有 runtime 部分的插件只有 id 与 version
 }
 
 interface Project {
@@ -63,6 +64,7 @@ interface Project {
   config: ProjectConfig
   characters: BindEnvironment['characters']
   plugins: LoadedPlugin[]         // 依赖拓扑序（§6.6）
+  runtime: PluginRuntime          // 插件宿主组装的运行时注册（§6.8），只读
   env: BindEnvironment
 }
 
@@ -77,6 +79,9 @@ interface ProjectDiagnostic {
 function loadProject(from: string): Promise<{ location?: ProjectLocation; project?: Project; diagnostics: ProjectDiagnostic[] }>
 // 配置加载失败时仍返回 location，调用方可以继续显示相对路径
 function compileProject(project: Project): Promise<{ compile?: CompileResult; diagnostics: ProjectDiagnostic[] }>
+function runtimeOptions(project: Project, program: IRProgram): Promise<{ options?: RuntimeOptions; diagnostics: ProjectDiagnostic[] }>
+// RuntimeOptions = Pick<VmOptions, 'program' | 'entry' | 'commands' | 'functions' | 'slices' | 'data' | 'game' | 'content' | 'migrate'>（§6.8）
+function loadPlugins(root: string, packages: string[], sourceFile?: string): Promise<{ plugins: LoadedPlugin[]; runtime: PluginRuntime; diagnostics: ProjectDiagnostic[] }>
 ```
 
 - 每个阶段都返回 `{ 结果, diagnostics: ProjectDiagnostic[] }`，结果本身不携带诊断；`loadProject` 汇总各阶段的诊断。
@@ -84,6 +89,7 @@ function compileProject(project: Project): Promise<{ compile?: CompileResult; di
 - `loadProject` 在找不到根目录或配置加载失败时不返回 `project`，只返回诊断；此时不加载插件、不编译——没有插件列表时编译只会产生大量无意义的"未知指令"。其余失败（某个角色文件、某个插件）只让对应的部分缺席，`project` 照常返回。
 - 所有路径在结果中都是**相对根目录的 POSIX 路径**，与操作系统无关；它们就是传给 `compile()` 的文件路径，也出现在 IR 的 `files` 与锁文件路径中。
 - 结果中的列表按确定的顺序排列（路径按码元序、插件按 §6.6），同一个项目在任何机器上加载结果相同。
+- 插件诊断按加载阶段输出：定位与清单（配置序）→ 重复 id（配置序）→ 引擎与依赖版本（保留清单的配置序、依赖 id 码元序）、环（id 码元序）→ 导入、注册与服务（拓扑序，服务问题按发生顺序、未提供声明最后）→ 缺失必需依赖（已加载插件拓扑序、依赖 id 码元序）。
 
 ---
 
@@ -225,29 +231,33 @@ M1 只校验绑定需要的字段，其余字段（`color`、`side_image`、`spr
 | `engine` | 必需，合法的 semver 范围 |
 | `runtime` | 可选，相对路径，解析后必须在包目录内 |
 | `dependsOn`、`optionalDependsOn` | 可选，`{ 插件id: semver 范围 }` |
-| 其他字段 | M1 不校验 |
+| `provides` | 可选，服务名（标识符）的数组，不能重复（D132） |
+| 其他字段 | M1 不校验（`permissions` 随 M3，D133） |
 
 `package.json` 本身的 `version` 必须是合法的 semver 版本，它就是插件的版本。任何一项不合法：HS5202（`file` 指向该 `package.json`，路径相对根目录，可能以 `../` 开头），插件不加载。
 
-### 6.4 加载 runtime 入口与收集 schema
+### 6.4 加载 runtime 入口与注册
+
+全部清单读完、排好顺序（§6.6）之后，按这个顺序逐个加载与注册，所以一个插件执行 `setup` 时，它依赖的插件都已经注册完毕（D129）：
 
 1. 用 `import()` 加载 `runtime` 指向的模块。**runtime 入口必须能在没有 DOM 的 Node 中导入**：导入时不访问 `window`、`document`，渲染相关的对象只在 `mount` 等回调中通过 `ctx` 取得。这与 M1 的无头运行器、`plugin-sdk/testing` 的要求相同，不是额外的约束。导入失败：HS5203。
 2. 默认导出按**结构**识别为插件定义：`{ id: string, setup: function }`。不使用 `instanceof` 或品牌标记，因为插件包可能自带一份打包进去的 `plugin-sdk`。
-3. 用 `core` 的 schema 收集器调用一次 `setup(api)`。`setup` 必须同步：返回 thenable、抛出异常、同一种类同名重复注册、`id` 与清单不同，都是 HS5204，插件不加载。
-4. 收集器把注册内容投影成 `script` 的 `PluginSchemas`：只保留编译需要的字段，结果是纯数据（`toEqual` 可比、可以 JSON 序列化，供 `hoshi docs --json` 使用）。运行时成员（`run`、`mount`、渲染组件……）留在 `definition` 中，由 VM 使用。
+3. 交给 `core` 的插件宿主注册：`host.register(definition, { version, dependsOn, optionalDependsOn, provides })`，`setup(api)` 在这里执行唯一的一次。`setup` 必须同步：返回 thenable、抛出异常、同一种类同名重复注册、注册内容不合法（生命周期回调不是函数、切片名不属于本插件、切片初值不是 JSON……）、`id` 与清单不同，都是 HS5204，插件不加载。
+4. 服务问题（D132：提供了没有声明的服务、声明了却没有提供、与别的插件提供同名服务、`use` 找不到服务或提供方不是声明的依赖）是 HS5210，**插件照常加载**：它的 schema 仍然参与编译，项目因为有错误而不能运行。
+5. 宿主把注册内容投影成 `script` 的 `PluginSchemas`：只保留编译需要的字段，结果是纯数据（`toEqual` 可比、可以 JSON 序列化，供 `hoshi docs --json` 使用）。运行时成员（`run`、`call`、切片初值、服务……）进入宿主组装的 `PluginRuntime`（§6.8）。没有 `runtime` 部分的插件不注册，`schemas` 只有 `id` 与 `version`，但它的 id 与版本仍然算在 `content.plugins` 中。
 
-注册接口在 M1 只有 schema 部分（[04 §4.1](../../docs/04-plugin-api.md)）：
+注册接口在 M1 的范围见 [04 §4.1](../../docs/04-plugin-api.md)（D133）：
 
-| 接口 | 进入 `PluginSchemas` 的内容 |
-|---|---|
-| `api.command(name, def)` | `CommandSchema` 的字段 |
-| `api.modifier(name, def)` | `ModifierSchema` 的字段 |
-| `api.tag(name, def)` | `TagSchema` 的字段 |
-| `api.motion(name, def)` | 名字 |
-| `api.transition(name, def)` | 名字 |
-| `api.fn(name, { minArgs, maxArgs?, call })` | `FunctionSchema` 的字段 |
-
-VM 与渲染随后的任务扩充 `PluginApi`（`slice`、`hook`、`ui.slot`……）时，收集器接受并忽略这些与编译无关的注册，不改变本节的投影规则。
+| 接口 | 进入 `PluginSchemas` 的内容 | 进入 `PluginRuntime` 的内容 |
+|---|---|---|
+| `api.command(name, def)` | `CommandSchema` 的字段 | 投影后的 schema 加生命周期回调 |
+| `api.modifier(name, def)` | `ModifierSchema` 的字段 | — |
+| `api.tag(name, def)` | `TagSchema` 的字段 | — |
+| `api.motion(name, def)` | 名字 | — |
+| `api.transition(name, def)` | 名字 | — |
+| `api.fn(name, { minArgs, maxArgs?, effect?, call })` | `FunctionSchema` 的字段 | 函数 |
+| `api.slice(name, { initial })` | — | 切片初值与所有者 |
+| `api.provide` / `api.use` / `api.useOptional` | — | —（服务只在 `setup` 期间相互传递） |
 
 ### 6.5 兼容性检查
 
@@ -256,8 +266,8 @@ VM 与渲染随后的任务扩充 `PluginApi`（`slice`、`hook`、`ui.slot`…�
 | `engine` 不包含当前运行时版本（`core` 的 `RUNTIME_VERSION`） | HS5205 | 是 |
 | 必需依赖不存在或没有加载成功 | HS5206 | 是 |
 | 依赖（必需或可选）存在但版本不在范围内 | HS5207 | 是 |
-| 依赖成环 | HS5208 | 是 |
-| 同一个 `id` 出现在多个包中 | 注册表的 HS2140（`compile` 的 `problems`） | 第一个保留 |
+| 依赖成环 | HS5208 | 是（成环的插件之间注册顺序按 §6.6，`use` 可能找不到服务而报 HS5210） |
+| 同一个 `id` 出现在多个包中 | HS5209（`file` 指向后出现的包的 `package.json`） | 否：只保留配置中先出现的包，后出现的不导入、不执行 `setup` |
 
 - 版本比较使用 semver 并开启 `includePrerelease`：预发布版本按普通版本参与范围比较（`1.1.0-beta.1` 满足 `^1.0.0`）。开发期间官方插件和引擎都是预发布版本，不开启时几乎所有范围都不成立。
 - 兼容性问题都是错误，但插件的 schema 仍然参与编译：版本不符的插件很可能仍然能正确描述它的指令，拿掉它只会让每一行用到它的剧本再多报一个"未知指令"，掩盖真正的原因。加载失败（§6.2–§6.4）的插件才缺席。
@@ -265,7 +275,9 @@ VM 与渲染随后的任务扩充 `PluginApi`（`slice`、`hook`、`ui.slot`…�
 
 ### 6.6 顺序
 
-`plugins` 按依赖拓扑序排列（必需依赖与存在的可选依赖都算边），没有先后约束的插件按 `id` 的码元序。同一个 `id` 出现多次时，依赖图只取配置中先出现的那个。成环的插件按 `id` 序排在所有可排序的插件之后。顺序与配置中 `plugins` 的书写顺序无关，因为插件也会来自套件和项目目录。
+`plugins` 按依赖拓扑序排列（必需依赖与存在的可选依赖都算边），没有先后约束的插件按 `id` 的码元序。成环的插件按 `id` 序排在所有可排序的插件之后。顺序与配置中 `plugins` 的书写顺序无关，因为插件也会来自套件和项目目录。
+
+排序只用清单，在导入 runtime 入口之前完成，导入与注册按这个顺序进行（§6.4）。依赖"存在"指清单合法；之后导入或注册失败的插件同样算作缺失，依赖它的插件报 HS5206（与以前一样："不存在或没有加载成功"）。
 
 ### 6.7 组装 `BindEnvironment`
 
@@ -276,6 +288,35 @@ env = {
   // assets 在 M1 不提供：资源的命名与查找规则随 M2 的资源管理确定，play / screen 名字的检查随 M3
 }
 ```
+
+### 6.8 运行准备 `runtimeOptions`
+
+`Project.runtime` 是插件宿主组装的 `PluginRuntime`（D130）：
+
+```ts
+interface PluginRuntime {
+  commands: Readonly<Record<string, CommandDefinition>>   // 键是全称 'vn.say'
+  functions: Readonly<Record<string, FunctionDefinition>> // 键是剧本中的名字；多个插件同名的不进入
+  slices: Readonly<Record<string, { initial: JsonValue; owner: string }>>
+  plugins: Readonly<Record<string, string>>               // 成功注册的插件 id → 版本
+}
+```
+
+`runtimeOptions(project, program)` 得到运行这个项目所需的、与宿主无关的那部分 `VmOptions`：
+
+| 字段 | 来源 |
+|---|---|
+| `program` | 参数，`compileProject` 的结果 |
+| `entry` | `config.entry` |
+| `commands`、`functions`、`slices` | `project.runtime` |
+| `data` | `program.data` 中的每个名字 → 读取 `data/<路径>`（D88）的 YAML，结果必须是 JSON 值 |
+| `game` | 配置有 `id` 时为 `{ id, version: config.version ?? '0.0.0' }`，否则没有 |
+| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, plugins: project.plugins 的 id → 版本 }` |
+| `migrate` | `config.migrate` |
+
+- 种子、已读记录、持久状态、回滚容量、开发模式与宿主回调（`host`）由运行它的一方给出（`hoshi run`、测试工具、外壳）。
+- 调用方负责在加载或编译有错误时不运行（`hoshi run` 与 `hoshi check` 用同样的判断）；`runtimeOptions` 只报告它自己的问题。
+- 数据文件读取失败报 HS5101，不是合法的 YAML 报 HS5104，含有不能表示为 JSON 的值（时间戳、二进制、非有限数……）报 HS5108。映射的键可以是字符串或有限数字，数字键按"转为文字"变成字符串（`1:` → `"1"`，[02 §5](../../docs/02-script-language.md)）；其他类型的键、转换后重复的键（`1:` 与 `"1":`）同样报 HS5108，`file` 都指向该数据文件；有任何一个问题时不返回 `options`。
 
 ---
 
@@ -323,14 +364,17 @@ function writeLocks(
 | HS5105 | 错误 | 角色字段不合法 |
 | HS5106 | 错误 | 角色文件名不是标识符 |
 | HS5107 | 错误 | 同一个角色的不同属性组中有同名属性 |
+| HS5108 | 错误 | 数据文件中有不能表示为 JSON 的值 |
 | HS5201 | 错误 | 找不到插件包（`file` 指向 `hoshi.config.ts`，包名写在那里） |
 | HS5202 | 错误 | 插件清单不合法 |
 | HS5203 | 错误 | 插件 runtime 入口无法导入 |
-| HS5204 | 错误 | 插件定义不合法（没有定义、`id` 不符、`setup` 抛出或异步、重复注册） |
+| HS5204 | 错误 | 插件定义不合法（没有定义、`id` 不符、`setup` 抛出或异步、重复注册、注册内容不合法） |
 | HS5205 | 错误 | 插件不兼容当前引擎版本 |
 | HS5206 | 错误 | 缺少必需依赖 |
 | HS5207 | 错误 | 依赖版本不在范围内 |
 | HS5208 | 错误 | 插件依赖成环 |
+| HS5209 | 错误 | 同一个插件 `id` 出现在多个包中 |
+| HS5210 | 错误 | 服务问题（D132） |
 | HS5301 | 错误 | 文件无法写入或删除 |
 | HS5302 | 错误 | `--frozen` 下锁文件需要更新 |
 
@@ -345,8 +389,10 @@ src/
 ├─ source.ts       readSource（严格 UTF-8）
 ├─ config.ts       loadConfig 与字段校验（§4）
 ├─ characters.ts   loadCharacters（§5）
-├─ plugins/        定位包、清单校验、导入与收集、兼容性检查、排序（§6）
+├─ plugins/        定位包、清单校验、排序、导入与注册、兼容性检查（§6）
 ├─ project.ts      loadProject、compileProject
+├─ run.ts          runtimeOptions 与数据 JSON 校验（§6.8）
+├─ yaml.ts         角色与数据共用 YAML 解析及错误区间
 ├─ write.ts        writeSource、writeLocks（§7.1）
 ├─ diagnostics.ts  全部诊断代码、消息与级别
 └─ __fixtures__/

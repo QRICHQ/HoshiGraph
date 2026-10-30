@@ -42,12 +42,14 @@ export interface FunctionContext extends ReadContext {
   update: Update
 }
 export interface MountContext extends ReadContext {
+  readonly node: { readonly id: string; readonly op: string }
   readonly args: ReadonlyJson<JsonObject>
   readonly items: ReadonlyJson<CommandItem[]>
   readonly handlers: ReadonlyJson<CommandHandler[]>
   emit(name: string, ...args: JsonValue[]): void
 }
 export interface CommandContext extends MountContext, FunctionContext {
+  diagnostic(message: string): void
   effect(spec: JsonValue, options: { duration: number }): void
   done(value?: JsonValue): Outcome
   park(data: JsonValue, options?: { wakeAfter?: number }): Outcome
@@ -70,7 +72,14 @@ export type TransitionDefinition = Readonly<Record<string, unknown>>
 export interface FunctionDefinition extends FunctionSchema {
   call: (ctx: FunctionContext, ...args: JsonValue[]) => unknown
 }
+export interface SliceDefinition {
+  initial: JsonValue
+}
 export interface PluginApi {
+  slice(name: string, def: SliceDefinition): void
+  provide(name: string, service: object): void
+  use<T extends object>(name: string): T
+  useOptional<T extends object>(name: string): T | undefined
   command(name: string, def: CommandDefinition): void
   modifier(name: string, def: ModifierDefinition): void
   tag(name: string, def: TagDefinition): void
@@ -82,15 +91,45 @@ export interface PluginDefinition {
   id: string
   setup(api: PluginApi): void
 }
-export type SchemaCollection =
-  | { ok: true; schemas: PluginSchemas }
-  | {
-      ok: false
-      problem:
-        | { kind: 'async-setup' }
-        | { kind: 'setup-threw'; message: string }
-        | { kind: 'duplicate'; registry: keyof PluginApi; name: string }
-    }
+export interface PluginMeta {
+  version: string
+  dependsOn?: readonly string[]
+  optionalDependsOn?: readonly string[]
+  provides?: readonly string[]
+}
+export type RegistryKind =
+  | 'command'
+  | 'modifier'
+  | 'tag'
+  | 'motion'
+  | 'transition'
+  | 'fn'
+  | 'slice'
+  | 'provide'
+export type DefinitionProblem =
+  | { kind: 'async-setup' }
+  | { kind: 'setup-threw'; message: string }
+  | { kind: 'duplicate'; registry: RegistryKind; name: string }
+  | { kind: 'duplicate-plugin' }
+  | { kind: 'invalid'; registry: RegistryKind; name: string; reason: string }
+export interface ServiceIssue {
+  kind: 'undeclared-provide' | 'duplicate-provider' | 'not-provided' | 'missing' | 'undeclared-use'
+  service: string
+  provider?: string
+}
+export type Registration =
+  | { ok: true; schemas: PluginSchemas; issues: ServiceIssue[] }
+  | { ok: false; problem: DefinitionProblem }
+export interface PluginRuntime {
+  readonly commands: Readonly<Record<string, CommandDefinition>>
+  readonly functions: Readonly<Record<string, FunctionDefinition>>
+  readonly slices: Readonly<Record<string, { initial: JsonValue; owner: string }>>
+  readonly plugins: Readonly<Record<string, string>>
+}
+export interface PluginHost {
+  register(definition: PluginDefinition, meta: PluginMeta): Registration
+  runtime(): PluginRuntime
+}
 export function isPluginDefinition(value: unknown): value is PluginDefinition {
   return (
     typeof value === 'object' &&

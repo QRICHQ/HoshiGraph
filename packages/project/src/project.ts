@@ -45,6 +45,7 @@ export async function loadProject(
       config,
       characters: characters.characters,
       plugins: plugins.plugins,
+      runtime: plugins.runtime,
       env,
     },
     diagnostics: diagnostics.items,
