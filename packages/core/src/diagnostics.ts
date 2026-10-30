@@ -38,9 +38,15 @@ export const DiagnosticCode = {
   EventArity: 'HS6036',
   InvalidDetach: 'HS6037',
   HandlerLoopControl: 'HS6038',
+  InvalidSave: 'HS6039',
+  OtherGame: 'HS6040',
 } as const
 export const DiagnosticMessages = {
-  HS6034: (): string => 'VM input or advance cannot be re-entered during a callback',
+  HS6039: ({ path }: { path: string }): string => `Invalid save data at ${path}`,
+  HS6040: ({ expected, actual }: { expected: string; actual: string }): string =>
+    `Save belongs to game ${actual}; expected ${expected}`,
+
+  HS6034: (): string => 'VM operations cannot be re-entered during a callback',
   HS6035: ({ name }: { name: string }): string =>
     `Event ${name} is not declared on the emitter's instance chain`,
   HS6036: ({

@@ -26,6 +26,7 @@ export type Signal =
   | { kind: 'handled'; event: string; args: JsonValue[]; handler: string }
 export type CancelReason = 'jump' | 'break' | 'resolve' | 'reset' | 'end' | 'event' | 'interrupt'
 export interface ReadContext {
+  isRead(id: string): boolean
   readonly vars: ReadonlyJson<JsonObject>
   readonly persistent: ReadonlyJson<JsonObject>
   readonly block: ReadonlyJson<JsonValue>

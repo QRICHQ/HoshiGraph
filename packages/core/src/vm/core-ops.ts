@@ -16,8 +16,9 @@ import {
   safeWrite,
 } from './commands'
 import { inert, instanceSite, removeFiber, waiting } from './fibers'
+import type { Departure } from './history'
 import { main } from './lock'
-import { activation, container, frameAt, isParallel, locate } from './path'
+import { activation, container, frameAt, isParallel, locate, nodeIndex } from './path'
 import {
   type Activation,
   copy,
@@ -39,6 +40,7 @@ export interface ExecutionServices {
   options: VmOptions
   immer: Immer
   count(): void
+  isRead(id: string): boolean
   stale(): void
   callback<T>(fn: () => T): T
   uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void
@@ -52,14 +54,23 @@ export function parkedData(act: Activation): JsonValue {
 export class Execution {
   readonly ui: UiCallback[]
   readonly effects: EffectRecord[]
+  readonly reads: Set<string>
+  readonly departures: { instance: string; exit: Departure }[]
   constructor(
     readonly services: ExecutionServices,
     readonly tx: Transaction,
     readonly fiber: Fiber,
-    shared?: { ui: UiCallback[]; effects: EffectRecord[] },
+    shared?: {
+      ui: UiCallback[]
+      effects: EffectRecord[]
+      reads: Set<string>
+      departures: { instance: string; exit: Departure }[]
+    },
   ) {
     this.ui = shared?.ui ?? []
     this.effects = shared?.effects ?? []
+    this.reads = shared?.reads ?? new Set()
+    this.departures = shared?.departures ?? []
   }
   on(fiber: Fiber): Execution {
     return fiber === this.fiber ? this : new Execution(this.services, this.tx, fiber, this)
@@ -112,6 +123,7 @@ export class Execution {
   contextServices(site: CallbackSite): ContextServices {
     return {
       ...this.services,
+      isRead: (id) => this.reads.has(id) || this.services.isRead(id),
       tx: this.tx,
       site,
       env: (allow) => this.env(site, allow),
@@ -141,6 +153,14 @@ export class Execution {
       at,
       ...(instance ? { instance } : {}),
     })
+  }
+  depart(act: Activation, exit: Departure): void {
+    if (
+      act.instance &&
+      act.wait?.kind === 'park' &&
+      this.tx.draft.state.foreground.at(-1) === this.fiber.id
+    )
+      this.departures.push({ instance: act.instance, exit: copy(this.tx.plain(exit)) })
   }
   removeTimers(act: Activation): void {
     this.tx.draft.state.timers = this.tx.draft.state.timers.filter(
@@ -182,7 +202,7 @@ export class Execution {
   }
   next(frame: Frame): void {
     const { node, list } = locate(this.services.options.program, frame)
-    const next = list[list.indexOf(node) + 1]
+    const next = list[(nodeIndex(list).get(node.id)?.index ?? -1) + 1]
     frame.path.pop()
     if (next) frame.path.push(activation(next))
     else if (!frame.path.length) this.returnFrame()
@@ -198,6 +218,7 @@ export class Execution {
     site.act.wait = { kind: 'child', slot, ...(data === undefined ? {} : { data }) }
     if (site.act.instance && !mounted) this.scheduleUi('mount', site)
     if ('item' in slot) {
+      this.reads.add(slot.item)
       const item = site.node.items?.find((i) => i.id === slot.item)
       if (item?.mods?.some((m) => m.name === 'once')) {
         const blocks = this.tx.draft.state.blocks
@@ -219,7 +240,10 @@ export class Execution {
       }
       site.act.instance = `i${++this.tx.draft.state.seq}`
     }
-    if (signal) this.removeTimers(site.act)
+    if (signal) {
+      if (signal.kind === 'input' || signal.kind === 'timer') this.depart(site.act, signal)
+      this.removeTimers(site.act)
+    }
     const ctx = commandContext(this.contextServices(site), !signal, false)
     let outcome: Outcome
     try {
@@ -270,6 +294,8 @@ export class Execution {
         return
       }
       case 'done':
+        if (own(this.services.options.commands, site.node.op)?.foreground)
+          this.reads.add(site.node.id)
         this.finish(site, outcome.value, true)
         return
       case 'park': {
@@ -300,6 +326,7 @@ export class Execution {
       const node = locate(this.services.options.program, frame, i).node
       const site = { node, act, frame, fiber: this.fiber }
       if (act.instance && waiting(act)) {
+        this.depart(act, { kind: 'cancel' })
         const fn = own(this.services.options.commands, node.op)?.cancel
         if (fn) {
           this.services.count()

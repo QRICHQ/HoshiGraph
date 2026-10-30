@@ -9,6 +9,7 @@ export type JsonValue =
 
 export interface IRProgram {
   version: 1
+  renames: { from: string; to: string }[]
   files: string[] // Project-relative paths, sorted; SrcRef.f indexes this array.
   labels: Record<string, IRLabel> // Qualified label names.
   state: Record<string, JsonValue> // @state constant defaults.

@@ -4,7 +4,16 @@ import { ProjectDiagnostics } from './diagnostics'
 import { errorReason, expectField, isPackageName, isRecord, nonempty } from './internal'
 import type { ProjectConfig, ProjectDiagnostic, ProjectLocation } from './types'
 
-const configFields = ['id', 'title', 'version', 'entry', 'plugins', 'aliases', 'lint'] as const
+const configFields = [
+  'id',
+  'title',
+  'version',
+  'entry',
+  'plugins',
+  'aliases',
+  'lint',
+  'migrate',
+] as const
 
 export async function loadConfig(
   location: ProjectLocation,
@@ -28,6 +37,12 @@ export async function loadConfig(
   for (const field of configFields) {
     if (!Object.hasOwn(value, field)) continue
     switch (field) {
+      case 'migrate': {
+        if (typeof value.migrate === 'function')
+          config.migrate = value.migrate as NonNullable<ProjectConfig['migrate']>
+        else report('migrate', 'a function')
+        break
+      }
       case 'id':
       case 'title':
       case 'version': {

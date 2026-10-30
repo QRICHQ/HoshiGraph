@@ -1,6 +1,6 @@
 # @hoshigraph/core
 
-运行时内核。当前提供配置类型、插件 schema 收集、表达式求值与 VM-2（事务、逻辑时钟、事件、前台锁及相同内容下的快照恢复）。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
+运行时内核。当前提供配置类型、插件 schema 收集、表达式求值与 VM（事务、逻辑时钟、事件、前台锁、存读档与内容变化解析、回滚前滚及已读追踪）。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
 
 ## 表达式 API
 
@@ -88,29 +88,41 @@ const restored = new SeededRandom(saved)
 
 ## VM API
 
-从 `@hoshigraph/core` 导入 `Vm`、`VmOptions`、`VmSnapshot`、`GameState`、`PersistentState`、`RuntimeDiagnostic`、`EffectRecord`、`VmLogEntry`。状态和执行位置类型包括 `Fiber`、`Frame`、`Activation`、`Wait`、`Slot`、`Timer`、`QueuedEvent`、`BlockEvent`；JSON 视图类型为 `JsonObject`、`ReadonlyValue`、`ReadonlyJson<T>`。
+从 `@hoshigraph/core` 导入 `Vm`、`VmOptions`、`SaveData`、`LoadResult`、`LoadReport`、`ContentId`、`GameId`、`ResolutionIssue`、`Departure`、`VmSnapshot`、`GameState`、`PersistentState`、`RuntimeDiagnostic`、`EffectRecord`、`VmLogEntry`。状态和执行位置类型包括 `Fiber`、`Frame`、`Activation`、`Wait`、`Slot`、`Timer`、`QueuedEvent`、`BlockEvent`；JSON 视图类型为 `JsonObject`、`ReadonlyValue`、`ReadonlyJson<T>`。
 
 ```ts
 const vm = Vm.start({
   program, commands, entry: 'start', seed: 42, dev: true,
-  // functions, data, slices: { stage: { initial: {} } }, persistent,
+  // functions, data, slices: { stage: { initial: {} } },
+  // persistent: { vars: {}, plays: {} }, read: [], rollback: 200,
+  // game: { id: 'game', version: '1' }, content: { ir: 'hash', plugins: {} }, migrate,
   // stepLimit: 100_000, host: { effect(record) {}, log(entry) {} },
 })
 vm.input({ kind: 'action', name: 'advance' })
 vm.advance(0) // 处理当前刻；advance(n) 跳过没有事件的空闲刻
-const snapshot = vm.snapshot()
-const resumed = Vm.resume(options, JSON.parse(JSON.stringify(snapshot)))
+const save = vm.save()
+const result = Vm.load({ ...options, persistent: vm.persistent, read: vm.readIds() },
+  JSON.parse(JSON.stringify(save)))
+if (result.kind === 'resumed') result.vm.advance(0)
+// changed 时展示 result.report；用户选择后才调用 result.restart?.()
+vm.rollback()
+vm.rollforward()
+vm.history // { back, forward }
+vm.isRead('line-id')
+vm.readIds() // 首次标记顺序的独立数组
 ```
 
-`stepLimit` 必须是正安全整数，缺省为 100_000；非法配置由 `start/resume` 同步抛出 `RangeError`，不生成运行时 HS 诊断。
+`stepLimit` 必须是正安全整数，缺省为 100_000；非法配置由 `start/load` 同步抛出 `RangeError`，不生成运行时 HS 诊断。
 
 `start` 同步运行到等待、结束或错误；`input` 只入队，`advance` 才处理。`status` 为 `running | ended | halted`；`diagnostic` 带 `code/message/params/fiber/label/node/src`，文件及行号转换留给调用方。`state` 与 `persistent` 为只读类型视图；`snapshot()` 返回结构共享的已提交 `{ state, persistent }`，调用方不得修改它。已结束或出错时，`input/advance` 不做操作。
 
-**恢复前提：内容相同。** `resume` 检查 JSON 数据，重新挂载所有等待中的插件激活；失败节点尚未运行时继续执行该节点，已停靠实例不重跑 `run`。失败 wake 的事件保留在快照中，可在恢复后 `advance(0)` 重试。内容改变后的 C5.2 解析、变量协调、SaveFile、回滚与已读跟踪尚不在此 API 中。完整语义见 [运行时 §3、§6](../../docs/03-runtime.md)、[C1/C2/C6](../../docs/12-core-contracts.md)、[D101–D120](../../docs/09-decisions.md)。
+`save()` 返回共享已提交 `state` 的 `SaveData`，不包含持久状态、已读与历史；宿主负责序列化与保存这些独立数据。`load(options, save)` 返回 `resumed` 或带可选 `restart()` 的 `changed`；格式、游戏身份及迁移失败同步抛出 `RuntimeError`。`GameConfig.migrate` 与 `VmOptions.migrate` 使用相同签名。`rollback` 容量为非负安全整数（默认 200、0 关闭），非法配置抛出 `RangeError`。`snapshot()` 只保留给内部及结构共享测试使用。
+
+存读档、协调报告、回滚前滚及已读的规范见 [运行时 §7–§9](../../docs/03-runtime.md#7-存档)、[C1/C5/C6](../../docs/12-core-contracts.md)、[D121–D128](../../docs/09-decisions.md)。
 
 插件生命周期类型仍由 `src/plugin/types.ts` 导出：`CommandDefinition = CommandSchema & CommandLifecycle`，以及 `CommandContext`、`MountContext`、`ReadContext`、`FunctionContext`、`Update`、`Outcome`、`Signal`、`CancelReason`、`CommandItem`、`CommandHandler`。`Outcome` 只能由当前回调的 ctx 创建；省略 `run/wake` 或返回 `undefined` 表示完成。`collectSchemas` 只收集 schema，不收集这些生命周期。
 
-`ctx.update('vars', recipe)` 修改变量对象；切片名修改对应切片；`'block'` 修改当前节点的块状态（初始为 `null`，可由 recipe 返回初值）。recipe 可修改草稿或返回替换值。`vars/persistent/slice()/block/args/items/handlers` 提供只读值；开发模式原地冻结读取视图并跳过已经冻结的子树；`options.data` 在构造时冻结一次，读取不复制数据。`FunctionDefinition.call(ctx, ...args)` 接收已求值 JSON 参数，函数 ctx 根据声明的效果限制写入和随机能力。
+`ctx.update('vars', recipe)` 修改变量对象；切片名修改对应切片；`'block'` 修改当前节点的块状态（初始为 `null`，可由 recipe 返回初值）。recipe 可修改草稿或返回替换值。`ctx.isRead(id)` 查询已提交与当前步骤的已读标记。`vars/persistent/slice()/block/args/items/handlers` 提供只读值；开发模式原地冻结读取视图并跳过已经冻结的子树；`options.data` 在构造时冻结一次，读取不复制数据。`FunctionDefinition.call(ctx, ...args)` 接收已求值 JSON 参数，函数 ctx 根据声明的效果限制写入和随机能力。
 
 新增的插件接口与状态类型：
 
@@ -122,7 +134,7 @@ const resumed = Vm.resume(options, JSON.parse(JSON.stringify(snapshot)))
 
 事件匹配、锁、交接、中断、取消与恢复的规范见 [C2](../../docs/12-core-contracts.md#c2-事件调度与前台锁)、[D112–D120](../../docs/09-decisions.md)、[插件 API §4.3](../../docs/04-plugin-api.md#43-执行上下文-ctx)。`@when`、实例级定时事件、玩法执行流和录制文件不在此版本范围内。
 
-回调内重入 `input/advance` 同步抛出 HS6034，调用本身不改变状态；若插件未捕获，按正常回调错误处理。UI emit 的过期、未声明或参数错误：开发模式抛给调用者，正式模式忽略并记 `stale-context`，不停止 VM。`mount/unmount` 执行中 emit 报 HS6025。
+回调内调用 `save/rollback/rollforward` 或重入 `input/advance` 同步抛出 HS6034，调用本身不改变状态；若插件未捕获，按正常回调错误处理。UI emit 的过期、未声明或参数错误：开发模式抛给调用者，正式模式忽略并记 `stale-context`，不停止 VM。`mount/unmount` 执行中 emit 报 HS6025。
 
 每个 VM 使用独立的 `new Immer({ autoFreeze: dev })`。事务同时覆盖游戏状态、持久状态、随机游标和执行位置；宿主动效在提交后发送，失败事务不会泄漏动效。`host.effect` 收到 `{ spec, duration, at, fiber, instance }`，`at` 是发起刻；`host.log` 收到丢弃输入、丢弃计时、过期上下文，以及 `dropped-event`（目标已死亡）、`unhandled-event`（无匹配处理器）记录。宿主 sink 抛出的异常被隔离，不参与逻辑。UI 回调失败按 D110 保留提交，诊断 `params.callback` 标明 `mount/unmount`，剩余 UI 回调被跳过。
 
@@ -142,6 +154,10 @@ const resumed = Vm.resume(options, JSON.parse(JSON.stringify(snapshot)))
 | `src/vm/events.ts` | 目标解析、可投递性、处理器匹配及内联/后台投递 |
 | `src/vm/lock.ts` | 主执行流与持锁者、忙碌判断、交接点和中断 |
 | `src/vm/fibers.ts` | 活实例定位、惰性活动链与执行流移除 |
+| `src/vm/save.ts` | 存档信封、报告类型与 JSON/形状校验 |
+| `src/vm/resolve.ts` | C5.2 位置解析、重启与执行流清理 |
+| `src/vm/reconcile.ts` | 变量、持久状态与切片的纯函数协调 |
+| `src/vm/history.ts` | VM 本地交互点、离开原因与回滚前滚时间线 |
 | `src/vm/vm.ts` | 启动、恢复、推进、提交后 UI 与错误停止 |
 | 相邻 `*.test.ts`、`test-support.ts` | 核心操作、契约、夹具及附着到 sample schemas 的测试插件 |
 
@@ -154,7 +170,7 @@ const resumed = Vm.resume(options, JSON.parse(JSON.stringify(snapshot)))
 | HS6020 | 非法内部 IR/执行位置，包括参数 wildcard |
 | HS6021 | 非 RuntimeError 回调异常，保留回调名与原消息 |
 | HS6022 | 非当前回调构造的 outcome 或其他非 thenable 的非法返回值 |
-| HS6023 | 非 JSON 停靠数据、结果、更新值、输入或快照 |
+| HS6023 | 非 JSON 停靠数据、结果、更新值或输入 |
 | HS6024 | 开发模式使用过期 ctx |
 | HS6025 | 只读上下文请求修改、随机或 outcome 能力 |
 | HS6026 | 当前逻辑刻超出步数限制 |
@@ -165,8 +181,12 @@ const resumed = Vm.resume(options, JSON.parse(JSON.stringify(snapshot)))
 | HS6031 | enterBody/enterItem 指向不存在的容器 |
 | HS6032 | ctx.update 目标切片不存在 |
 | HS6033 | 任意回调返回 Promise/thenable（含 run/wake、cancel、mount/unmount 和注册函数） |
-| HS6034 | VM 执行回调期间重入 input/advance |
+| HS6034 | 回调内调用 save/rollback/rollforward 或重入 input/advance |
 | HS6035 | 发出者活动链上没有实例声明该事件 |
 | HS6036 | 事件实参数量与 schema 声明不符 |
 | HS6037 | 非 run 返回 detach，或后台实例返回 enterBody/enterItem/detach |
 | HS6038 | break/continue 跨越处理器执行流的惰性目标 |
+| HS6039 | 非法存档格式或形状，带 `path`；非法迁移结果路径以 `migrate` 开头 |
+| HS6040 | 存档属于其他游戏，带 `expected` 与 `actual` |
+
+`migrate` 抛出异常使用 HS6021，`callback: 'migrate'`。回滚卸载失败使用 `VmLogEntry.kind: 'unmount-failed'`，继续恢复。

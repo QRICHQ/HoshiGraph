@@ -1,8 +1,7 @@
 /** Runtime version and supported script language contract. */
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 
-/** Runtime version. */
-export const RUNTIME_VERSION = '0.0.0'
+export { RUNTIME_VERSION } from './version'
 
 /** Script language version supported by this runtime. */
 export const SUPPORTED_LANGUAGE_VERSION: string = LANGUAGE_VERSION
@@ -20,6 +19,8 @@ export { equal, isJsonValue, toText, truthy } from './expr/values'
 export { collectSchemas } from './plugin/collect'
 export type * from './plugin/types'
 export { isPluginDefinition } from './plugin/types'
+export type { Departure } from './vm/history'
+export type * from './vm/save'
 export type * from './vm/state'
 export type { CommandHandler, CommandItem } from './vm/values'
 export { Vm } from './vm/vm'

@@ -1,7 +1,7 @@
 import { isDraft } from 'immer'
 import { expect, it } from 'vitest'
 import type { JsonObject } from './state'
-import { end, lit, node, options, program, set } from './test-support'
+import { end, lit, loadVm, node, options, program, set } from './test-support'
 import { Vm } from './vm'
 
 it.each([1500, 3000])('循环读取 %i 行 data 时遍历次数只随表大小增长', (size) => {
@@ -75,7 +75,7 @@ it('data 在启动和恢复构造时冻结一次，读取保持对象身份', ()
   expect(Object.isFrozen(opts.data)).toBe(true)
   expect(Object.isFrozen(table[0])).toBe(true)
   const restoredData = { table: [{ value: 1 }] }
-  Vm.resume({ ...opts, data: restoredData }, vm.snapshot())
+  loadVm({ ...opts, data: restoredData }, vm.save())
   expect(Object.isFrozen(restoredData.table[0])).toBe(true)
 })
 it('读取未改变量保持共享，修改后的视图不是 draft 且不能修改工作副本', () => {

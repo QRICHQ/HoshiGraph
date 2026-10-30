@@ -2,14 +2,20 @@ import type { JsonValue, SrcRef } from '@hoshigraph/script'
 import { Immer } from 'immer'
 import { RuntimeError } from '../diagnostics'
 import { SeededRandom } from '../expr/random'
+import { equal } from '../expr/values'
 import type { MountContext } from '../plugin/types'
+import { RUNTIME_VERSION } from '../version'
 import { type CallbackSite, commandContext, duration, json, own, readEnvironment } from './commands'
 import { Execution, type ExecutionServices, parkedData, type UiCallback, waiting } from './core-ops'
 import { blockEvent, type DeliveryContext, deliver, delivery, resolveEvent } from './events'
 import { indexSites, instanceSite, siteAt } from './fibers'
+import { History } from './history'
 import { handoff, holder } from './lock'
 import { frameAt, locate } from './path'
 import { type DueEvent, due, nextTick } from './queue'
+import { reconcilePersistent, reconcileState } from './reconcile'
+import { resolveState } from './resolve'
+import { type LoadResult, type SaveData, validateSave } from './save'
 import {
   copy,
   deepFreeze,
@@ -33,6 +39,10 @@ export class Vm {
   private steps = 0
   private callbacks = 0
   private readonly limit: number
+  private readonly reads: Set<string>
+  private readonly timeline: History
+  private generation = 0
+  private holderIndex = -1
   private constructor(
     private readonly options: VmOptions,
     snapshot?: VmSnapshot,
@@ -40,10 +50,13 @@ export class Vm {
     this.limit = options.stepLimit === undefined ? 100_000 : options.stepLimit
     if (!Number.isSafeInteger(this.limit) || this.limit <= 0)
       throw new RangeError('stepLimit must be a positive safe integer')
+    this.timeline = new History(options.rollback === undefined ? 200 : options.rollback)
+    this.reads = new Set(options.read)
     this.immer = new Immer({ autoFreeze: options.dev ?? false })
     if (options.dev) deepFreeze(options.data)
-    this.committed = snapshot ? copy(snapshot) : initial(options)
+    this.committed = snapshot ?? initial(options)
     if (options.dev) deepFreeze(this.committed)
+    this.indexHolder()
   }
   static start(options: VmOptions): Vm {
     const vm = new Vm(options)
@@ -65,28 +78,138 @@ export class Vm {
     vm.settleHandoffs()
     return vm
   }
-  /** Same program and compatible plugin schemas/code are a precondition; no C5.2 resolution. */
-  static resume(options: VmOptions, snapshot: VmSnapshot): Vm {
-    json(snapshot, 'Snapshot')
-    const vm = new Vm(options, snapshot)
-    const callbacks: UiCallback[] = []
-    try {
-      for (const fiber of vm.committed.state.fibers)
-        for (const frame of fiber.frames)
-          for (let i = 0; i < frame.path.length; i++) {
-            const act = frame.path[i]
-            if (act?.instance && waiting(act))
-              callbacks.push({
-                kind: 'mount',
-                site: { fiber, frame, act, node: locate(options.program, frame, i).node },
-              })
-          }
-      vm.ui(callbacks)
-      vm.settleHandoffs()
-    } catch (error) {
-      vm.halt(error)
+  static load(options: VmOptions, save: ReadonlyJson<SaveData>): LoadResult {
+    validateSave(save)
+    if (save.game && options.game && save.game.id !== options.game.id)
+      throw new RuntimeError('HS6040', { expected: options.game.id, actual: save.game.id })
+    let migrated: { from: string; to: string } | null = null
+    let data: SaveData = save
+    if (
+      options.migrate &&
+      save.game &&
+      options.game &&
+      save.game.version !== options.game.version
+    ) {
+      migrated = { from: save.game.version, to: options.game.version }
+      try {
+        data = options.migrate(copy(save), save.game.version)
+      } catch (error) {
+        throw new RuntimeError('HS6021', {
+          callback: 'migrate',
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
+      validateSave(data, 'migrate')
     }
-    return vm
+    const reconciled = reconcileState(options, data.state)
+    const resolved = resolveState(options.program, reconciled.state)
+    const persistent = reconcilePersistent(options)
+    const report = {
+      contentChanged:
+        save.content && options.content
+          ? !equal(save.content as unknown as JsonValue, options.content as unknown as JsonValue)
+          : null,
+      migrated,
+      vars: reconciled.vars,
+      persistent: { added: persistent.added },
+      slices: reconciled.slices,
+      issues: resolved.issues,
+      restart: resolved.restart,
+      discarded: resolved.discarded,
+    }
+    const build = (): Vm => {
+      const vm = new Vm(options, { state: resolved.state, persistent: copy(persistent.value) })
+      vm.mount()
+      vm.settleHandoffs()
+      vm.recordInteraction()
+      return vm
+    }
+    return resolved.issues.length
+      ? { kind: 'changed', report, ...(resolved.restartable ? { restart: build } : {}) }
+      : { kind: 'resumed', vm: build(), report }
+  }
+  /** The state is shared: serialize it, do not mutate it. */
+  save(): ReadonlyJson<SaveData> {
+    this.assertNotCallback()
+    return {
+      format: 1,
+      runtime: RUNTIME_VERSION,
+      game: this.options.game ?? null,
+      content: this.options.content ?? null,
+      state: this.committed.state,
+    }
+  }
+  isRead(id: string): boolean {
+    return this.reads.has(id)
+  }
+  readIds(): readonly string[] {
+    return [...this.reads]
+  }
+  get history(): { back: number; forward: number } {
+    return this.timeline.counts(this.interaction())
+  }
+  rollback(): boolean {
+    return this.restoreHistory('back')
+  }
+  rollforward(): boolean {
+    return this.restoreHistory('forward')
+  }
+  private indexHolder(): void {
+    const state = this.committed.state
+    const id = state.foreground.at(-1)
+    // Re-index only when membership/order or lock ownership changes. Ordinary commits use the cached slot.
+    if (state.fibers[this.holderIndex]?.id !== id)
+      this.holderIndex = state.fibers.findIndex((f) => f.id === id)
+  }
+  private interaction(): string | undefined {
+    const fiber = this.committed.state.fibers[this.holderIndex]
+    const frame = fiber?.frames.at(-1)
+    const act = frame?.path.at(-1)
+    if (!frame || act?.wait?.kind !== 'park' || !act.instance) return undefined
+    return own(this.options.commands, locate(this.options.program, frame).node.op)?.foreground
+      ? act.instance
+      : undefined
+  }
+  private recordInteraction(): void {
+    this.timeline.record(this.committed.state, this.interaction())
+  }
+  private waitingUi(kind: UiCallback['kind']): UiCallback[] {
+    const callbacks: UiCallback[] = []
+    for (const fiber of this.committed.state.fibers)
+      for (const frame of fiber.frames)
+        for (const [i, act] of frame.path.entries())
+          if (act.instance && waiting(act))
+            callbacks.push({
+              kind,
+              site: { fiber, frame, act, node: locate(this.options.program, frame, i).node },
+            })
+    return kind === 'unmount' ? callbacks.reverse() : callbacks
+  }
+  private mount(): void {
+    try {
+      this.ui(this.waitingUi('mount'))
+    } catch (error) {
+      this.halt(error)
+    }
+  }
+  private restoreHistory(direction: 'back' | 'forward'): boolean {
+    this.assertNotCallback()
+    const instance = this.interaction()
+    if (!this.timeline.counts(instance)[direction]) return false
+    this.ui(this.waitingUi('unmount'), true)
+    const state = this.timeline.move(direction, instance)
+    if (!state) return false
+    this.stopped = false
+    this.failure = undefined
+    this.countTick = -1
+    this.steps = 0
+    this.committed = { state, persistent: this.committed.persistent }
+    this.indexHolder()
+    this.recordInteraction()
+    this.generation++
+    this.mount()
+    this.settleHandoffs()
+    return true
   }
   get status(): 'running' | 'ended' | 'halted' {
     return this.stopped ? 'halted' : this.committed.state.ended ? 'ended' : 'running'
@@ -100,6 +223,7 @@ export class Vm {
   get persistent(): ReadonlyJson<PersistentState> {
     return this.committed.persistent
   }
+  /** Internal/test accessor; persistence uses save(). */
   snapshot(): VmSnapshot {
     return this.committed
   }
@@ -159,11 +283,18 @@ export class Vm {
       this.callbacks--
     }
   }
-  private uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void {
+  private uiEmit(
+    instance: string,
+    epoch: number,
+    generation: number,
+    name: string,
+    args: JsonValue[],
+  ): void {
     this.assertNotCallback()
     try {
       const site = instanceSite(this.options, this.committed.state, instance)
-      if (!site || epoch !== this.committed.state.epoch) throw new RuntimeError('HS6024', {})
+      if (!site || epoch !== this.committed.state.epoch || generation !== this.generation)
+        throw new RuntimeError('HS6024', {})
       json(args, 'Event arguments')
       const event = resolveEvent(this.options, site, name, args)
       this.input({ kind: 'event', ...event })
@@ -187,12 +318,14 @@ export class Vm {
     if (++this.steps > this.limit) throw new RuntimeError('HS6026', { limit: this.limit })
   }
   private services(): ExecutionServices {
+    const generation = this.generation
     return {
+      isRead: (id) => this.isRead(id),
       options: this.options,
       immer: this.immer,
       count: () => this.count(),
       callback: (fn) => this.callback(fn),
-      uiEmit: (instance, epoch, name, args) => this.uiEmit(instance, epoch, name, args),
+      uiEmit: (instance, epoch, name, args) => this.uiEmit(instance, epoch, generation, name, args),
       stale: () => this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick }),
     }
   }
@@ -223,12 +356,15 @@ export class Vm {
     }
     this.stopped = true
   }
-  private edit(fn: (tx: Transaction) => void, site?: CallbackSite): boolean {
+  private edit(fn: (tx: Transaction) => void, site?: CallbackSite, after?: () => void): boolean {
     let tx: Transaction | undefined
     try {
       tx = new Transaction(this.immer, this.committed, this.options.dev ?? false)
       fn(tx)
       this.committed = tx.commit()
+      this.indexHolder()
+      after?.()
+      this.recordInteraction()
       return true
     } catch (error) {
       tx?.discard()
@@ -243,12 +379,21 @@ export class Vm {
     const fiber = this.committed.state.fibers.find((f) => f.id === fiberId)
     const site = this.currentSite(fiber)
     let execution: Execution | undefined
-    const ok = this.edit((tx) => {
-      const draftFiber = tx.draft.state.fibers.find((f) => f.id === fiberId)
-      if (!draftFiber) return
-      execution = new Execution(this.services(), tx, draftFiber)
-      fn(execution)
-    }, site)
+    const ok = this.edit(
+      (tx) => {
+        const draftFiber = tx.draft.state.fibers.find((f) => f.id === fiberId)
+        if (!draftFiber) return
+        execution = new Execution(this.services(), tx, draftFiber)
+        fn(execution)
+      },
+      site,
+      () => {
+        if (!execution) return
+        for (const id of execution.reads) this.reads.add(id)
+        for (const { instance, exit } of execution.departures)
+          this.timeline.departure(instance, exit)
+      },
+    )
     if (!ok || !execution) return
     for (const effect of execution.effects) {
       try {
@@ -274,6 +419,7 @@ export class Vm {
           site,
           (fn) => this.callback(fn),
           () => this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick }),
+          (id) => this.isRead(id),
         ),
     }
   }
@@ -414,7 +560,7 @@ export class Vm {
     }, selected)
     if (log && !this.stopped) this.log(log)
   }
-  private ui(callbacks: UiCallback[]): void {
+  private ui(callbacks: UiCallback[], restoring = false): void {
     for (const entry of callbacks) {
       const fn = own(this.options.commands, entry.site.node.op)?.[entry.kind]
       if (!fn) continue
@@ -428,7 +574,13 @@ export class Vm {
           fn(ctx?.ctx as MountContext, tx.view(parkedData(entry.site.act))),
         )
       } catch (error) {
-        this.halt(error, entry.site, entry.kind)
+        if (restoring)
+          this.log({
+            kind: 'unmount-failed',
+            tick: this.committed.state.clock.tick,
+            id: entry.site.act.instance,
+          })
+        else this.halt(error, entry.site, entry.kind)
         return
       } finally {
         ctx?.close()

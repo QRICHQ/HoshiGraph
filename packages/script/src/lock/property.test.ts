@@ -4,7 +4,22 @@ import { testEnvironment } from '../test-environment'
 import { applyLocks, lockEntries, randomGenerator } from '../test-support'
 import { serialize } from './format'
 import { idPattern } from './id'
-import type { LockFile } from './types'
+import type { LabelRename, LockFile, LockInput } from './types'
+
+// D122 exposes input collection order. Moving records to another output lock may change it
+// on the next compile; the pre-existing IR fields still satisfy the same fixpoint.
+function inputRenames(locks: LockInput[]): LabelRename[] {
+  const seen = new Set<string>()
+  return [...locks]
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    .flatMap((input) => (JSON.parse(input.text) as LockFile).labelRenames)
+    .filter((record) => {
+      const key = JSON.stringify([record.from, record.to])
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+}
 
 const seeds = process.env.HOSHI_ID_SEEDS?.split(',').map(Number) ?? [73, 7411, 20261027]
 it.each(seeds)('随机多文件编辑满足不动点、确定性、唯一性与未改位置身份：种子 %s', (seed) => {
@@ -86,10 +101,14 @@ it.each(seeds)('随机多文件编辑满足不动点、确定性、唯一性与�
     ).toEqual([])
     expect(result.program).toBeDefined()
     expect(compile({ files: shuffled(input), locks: shuffled(locks), env })).toEqual(result)
+    expect(result.program?.renames).toEqual(inputRenames(locks))
     locks = applyLocks(locks, result.locks)
     const again = compile({ files: input, locks, env })
     expect(again.locks, `fixpoint seed ${seed}, step ${step}`).toEqual([])
-    expect(again.program).toEqual(result.program)
+    expect(again.program?.renames).toEqual(inputRenames(locks))
+    const { renames: _before, ...beforeIR } = result.program ?? {}
+    const { renames: _after, ...afterIR } = again.program ?? {}
+    expect(afterIR).toEqual(beforeIR)
     expect(again.ids?.changes).toEqual([])
     const entries = lockEntries(locks)
     const live = entries.map((e) => e.id)

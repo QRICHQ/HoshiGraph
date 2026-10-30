@@ -179,7 +179,7 @@ it.each([true, false])(
       {
         dev,
         data: { data: 7 },
-        persistent: { p: 3 },
+        persistent: { vars: { p: 3 } },
         slices: { bag: { initial: ['铜钥匙'] } },
         host: { log: (entry) => logs.push(entry.kind) },
         functions: {

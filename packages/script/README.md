@@ -291,6 +291,8 @@ BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 
 公共导出 `textArguments(schema): Set<string>` 是执行签名、文本哈希与 VM 参数保存分区共用的分类。测试环境通过专用 `@hoshigraph/script/testing` 导出 `samplePlugins`、`sampleCharacters`、`testEnvironment`，不进入主入口。
 
+`IRProgram` 的程序级字段为 `version`、`files`、`labels`、`state`、`persistent`、`data`、`plugins`、`renames`。`compile()` 将输入锁文件的 `labelRenames` 按迁移收集顺序去重写入 `renames`，无记录时为 `[]`。公共纯函数 `renameLabel(name, exists, renames): string` 与类型 `LabelRename` 供 ID 迁移及 VM 共用；改名规则见 [D122](../../docs/09-decisions.md)、[C5](../../docs/12-core-contracts.md#c5-执行位置与行-id)。
+
 公共导出 `canonicalJson(value: JsonValue): string` 复用现有规范 JSON 实现，供运行时文字转换使用。
 
 ---

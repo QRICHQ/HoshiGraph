@@ -1,11 +1,25 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { compile } from '../compile'
 import { testEnvironment } from '../test-environment'
 import { applyLocks, compiledLocks, firstNode, lockEntries } from '../test-support'
 import { serialize } from './format'
 import { idPattern } from './id'
+import { renameLabel } from './migrate'
 import { resolveAmbiguity } from './resolve'
 import type { LockFile, LockInput } from './types'
+
+it('改名表按数组身份复用，已存在标签不读取改名记录', () => {
+  const renames = [{ from: 'old', to: 'new' }]
+  const iterate = vi.spyOn(renames, Symbol.iterator)
+  const exists = (name: string) => name === 'new'
+  expect(renameLabel('new', exists, renames)).toBe('new')
+  expect(iterate).not.toHaveBeenCalled()
+  for (let i = 0; i < 100; i++) expect(renameLabel('old', exists, renames)).toBe('new')
+  expect(iterate).toHaveBeenCalledTimes(1)
+  expect(renameLabel('old', (name) => name === 'other', [{ from: 'old', to: 'other' }])).toBe(
+    'other',
+  )
+})
 
 function edit(
   before: string,

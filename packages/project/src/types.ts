@@ -14,6 +14,7 @@ export interface ProjectFiles {
   unreadable: string[]
 }
 export interface ProjectConfig {
+  migrate?: import('@hoshigraph/core').GameConfig['migrate']
   id?: string
   title?: string
   version?: string

@@ -1,8 +1,20 @@
 import type { IRHandler, IRNode, JsonValue } from '@hoshigraph/script'
 import { expect, it } from 'vitest'
 import type { CommandDefinition, MountContext, Signal } from '../plugin/types'
-import type { JsonObject, VmSnapshot } from './state'
-import { compiled, end, fixture, lit, node, options, program, set, stubs } from './test-support'
+import type { SaveData } from './save'
+import type { JsonObject } from './state'
+import {
+  compiled,
+  end,
+  fixture,
+  lit,
+  loadVm,
+  node,
+  options,
+  program,
+  set,
+  stubs,
+} from './test-support'
 import { Vm } from './vm'
 
 function current(vm: Vm) {
@@ -411,7 +423,7 @@ it('完整超时及后台处理器流程每个停靠点 JSON 往返后继续等�
     { advance: 5000 },
     ...Array.from({ length: 4 }, () => ({ input: { kind: 'action', name: 'advance' } })),
   ]
-  const points: { snapshot: VmSnapshot; offset: number }[] = []
+  const points: { snapshot: SaveData; offset: number }[] = []
   const step = (v: Vm, action: (typeof steps)[number]): void => {
     if ('advance' in action) v.advance(action.advance)
     else {
@@ -421,14 +433,14 @@ it('完整超时及后台处理器流程每个停靠点 JSON 往返后继续等�
     expect(v.diagnostic).toBeUndefined()
   }
   for (const [offset, action] of steps.entries()) {
-    points.push({ snapshot: JSON.parse(JSON.stringify(vm.snapshot())), offset })
+    points.push({ snapshot: JSON.parse(JSON.stringify(vm.save())), offset })
     step(vm, action)
   }
   expect(vm.status).toBe('ended')
   expect(signals.some((s) => s.kind === 'handled')).toBe(true)
   for (const point of points) {
     const before = { ...plugin.runs }
-    const restored = Vm.resume(opts, point.snapshot)
+    const restored = loadVm(opts, point.snapshot)
     expect(plugin.runs).toEqual(before)
     for (const action of steps.slice(point.offset)) step(restored, action)
     expect(restored.snapshot()).toEqual(vm.snapshot())
@@ -468,14 +480,14 @@ it('恢复在 yieldable 交接点时仍按输入、计时器、emit 投递，不
     },
   )
   const vm = Vm.start(opts)
-  const snapshot: VmSnapshot = JSON.parse(JSON.stringify(vm.snapshot()))
+  const snapshot: SaveData = JSON.parse(JSON.stringify(vm.save()))
   snapshot.state.queue.push({
     tick: 0,
     seq: ++snapshot.state.seq,
     event: { target: instance(vm, 'bg'), name: 'fire', args: [] },
   })
   snapshot.state.queue.push({ tick: 0, seq: ++snapshot.state.seq, input: { kind: 'go' } })
-  const resumed = Vm.resume(opts, snapshot)
+  const resumed = loadVm(opts, snapshot)
   expect(resumed.diagnostic).toBeUndefined()
   expect(trace).toEqual(['input', 'timer', 'handler'])
 })

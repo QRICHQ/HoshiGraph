@@ -1,6 +1,8 @@
 import type { IRProgram, JsonValue, SrcRef } from '@hoshigraph/script'
 import type { RuntimeCode } from '../diagnostics'
 import type { CommandDefinition, FunctionDefinition } from '../plugin/types'
+import { reconcilePersistent } from './reconcile'
+import type { ContentId, GameId, SaveData } from './save'
 
 export type JsonObject = Record<string, JsonValue>
 export type ReadonlyValue =
@@ -75,7 +77,6 @@ export interface GameState {
 export interface PersistentState {
   vars: JsonObject
   plays: JsonObject
-  read: string[]
 }
 export interface VmSnapshot {
   state: GameState
@@ -98,7 +99,13 @@ export interface EffectRecord {
   instance: string
 }
 export interface VmLogEntry {
-  kind: 'dropped-input' | 'dropped-timer' | 'stale-context' | 'dropped-event' | 'unhandled-event'
+  kind:
+    | 'unmount-failed'
+    | 'dropped-input'
+    | 'dropped-timer'
+    | 'stale-context'
+    | 'dropped-event'
+    | 'unhandled-event'
   tick: number
   id?: string
 }
@@ -110,7 +117,12 @@ export interface VmOptions {
   slices?: Record<string, { initial: JsonValue }>
   entry: string
   seed: number
-  persistent?: JsonObject
+  game?: GameId
+  content?: ContentId
+  migrate?: (save: SaveData, fromVersion: string) => SaveData
+  read?: readonly string[]
+  rollback?: number
+  persistent?: { vars?: JsonObject; plays?: JsonObject }
   dev?: boolean
   stepLimit?: number
   host?: { effect?(e: EffectRecord): void; log?(e: VmLogEntry): void }
@@ -154,10 +166,6 @@ export function initial(options: VmOptions): VmSnapshot {
       ),
       plays: {},
     },
-    persistent: {
-      vars: { ...options.program.persistent, ...options.persistent },
-      plays: {},
-      read: [],
-    },
+    persistent: reconcilePersistent(options).value,
   })
 }

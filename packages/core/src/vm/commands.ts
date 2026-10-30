@@ -70,6 +70,7 @@ export interface ContextServices {
   site: CallbackSite
   env(allow: 'read' | 'random'): EvalEnv
   effect(record: EffectRecord): void
+  isRead(id: string): boolean
   stale(): void
   uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void
 }
@@ -80,6 +81,7 @@ export function readEnvironment(
   site: CallbackSite,
   callback: <T>(fn: () => T) => T,
   stale: () => void,
+  isRead: (id: string) => boolean,
 ): EvalEnv {
   const { state, persistent } = snapshot
   return {
@@ -114,6 +116,9 @@ export function readEnvironment(
             return undefined
           }
           const ctx = {
+            isRead(id: string) {
+              return check() ? isRead(id) : false
+            },
             get vars() {
               return check() ? state.vars : undefined
             },
@@ -172,6 +177,9 @@ export function capability(
     },
   }) as SeededRandom
   const ctx = {
+    isRead(id: string) {
+      return check() ? services.isRead(id) : false
+    },
     get vars() {
       return check() ? tx.view(tx.draft.state.vars) : undefined
     },

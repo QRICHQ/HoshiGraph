@@ -11,6 +11,7 @@ import {
 import { samplePlugins, testEnvironment } from '@hoshigraph/script/testing'
 import type { CommandDefinition } from '../plugin/types'
 import type { JsonObject, VmOptions } from './state'
+import { Vm } from './vm'
 
 export function compiled(text: string): IRProgram {
   const result = compile({ files: [{ path: 'test.hoshi', text }], env: testEnvironment() })
@@ -112,6 +113,7 @@ export function program(
     persistent: {},
     data: {},
     plugins: {},
+    renames: [],
     labels: { start: { name: 'start', params: [], body, src: { f: 0, s: 0, e: 1 } }, ...labels },
   }
 }
@@ -132,4 +134,14 @@ export function set(id: string, name: string, expression: IRExpr, operator = '='
 export const end: IRNode = node('end', 'core.end')
 export function lit(value: JsonValue): IRValue {
   return { lit: value }
+}
+
+/** All restore tests exercise the public save envelope and a real JSON boundary. */
+export function loadVm(
+  options: VmOptions,
+  save: Parameters<typeof import('./vm').Vm.load>[1],
+): import('./vm').Vm {
+  const result = Vm.load(options, JSON.parse(JSON.stringify(save)))
+  if (result.kind !== 'resumed') throw new Error(JSON.stringify(result.report))
+  return result.vm
 }

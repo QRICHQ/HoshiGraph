@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { RuntimeError } from '../diagnostics'
 import type { CommandDefinition, MountContext } from '../plugin/types'
 import type { VmLogEntry } from './state'
-import { end, lit, node, options, program, set } from './test-support'
+import { end, lit, loadVm, node, options, program, set } from './test-support'
 import { Vm } from './vm'
 
 function handler(
@@ -62,7 +62,7 @@ it('内联通配事件的铜钥匙参数与停靠数据经过 JSON 恢复后原�
     event: { target: target(vm), name: 'use', args: ['铜钥匙'] },
   })
   expect(vm.state.timers).toEqual([])
-  const resumed = Vm.resume(opts, JSON.parse(JSON.stringify(vm.snapshot())))
+  const resumed = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   expect(resumed.snapshot()).toEqual(vm.snapshot())
   resumed.input({ kind: 'advance' })
   resumed.advance(0)
@@ -331,7 +331,7 @@ it('emit 沿调用帧向外查找最近声明实例，事务失败一并丢弃�
   expect(bad.diagnostic?.code).toBe('HS6021')
   expect(bad.state.queue).toEqual([])
   fail = false
-  const vm = Vm.resume(opts, bad.snapshot())
+  const vm = loadVm(opts, bad.save())
   expect(vm.state.queue[0]).toMatchObject({
     event: { target: target(vm), name: 'use', args: ['铜钥匙'] },
   })

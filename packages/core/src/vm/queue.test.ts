@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { CommandDefinition } from '../plugin/types'
 import type { VmLogEntry } from './state'
-import { end, lit, node, options, program, set } from './test-support'
+import { end, lit, loadVm, node, options, program, set } from './test-support'
 import { Vm } from './vm'
 
 it.each([
@@ -132,7 +132,7 @@ it('parallel 中调用标签的动效也计入最长时长，存读档保留等�
   const opts = options(ir, commands)
   const vm = Vm.start(opts)
   expect(vm.status).toBe('running')
-  const restored = Vm.resume(opts, JSON.parse(JSON.stringify(vm.snapshot())))
+  const restored = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   restored.advance(10)
   expect(restored.status).toBe('ended')
 })

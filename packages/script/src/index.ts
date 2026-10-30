@@ -19,6 +19,7 @@ export { textArguments } from './ir/text'
 export type * from './ir/types'
 export type { LintCode, LintOptions } from './lint'
 export { lockPath } from './lock/format'
+export { renameLabel } from './lock/migrate'
 export { resolveAmbiguity } from './lock/resolve'
 export type {
   Ambiguity,

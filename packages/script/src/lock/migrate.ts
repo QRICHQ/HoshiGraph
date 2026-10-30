@@ -59,6 +59,38 @@ interface MigrationInput {
   gameVersion?: string
 }
 
+const renameMaps = new WeakMap<readonly LabelRename[], Map<string, string>>()
+
+export function renameLabel(
+  name: string,
+  exists: (label: string) => boolean,
+  renames: readonly LabelRename[],
+): string {
+  if (exists(name)) return name
+  let explicit = renameMaps.get(renames)
+  if (!explicit) {
+    explicit = new Map<string, string>()
+    for (const record of renames)
+      if (!explicit.has(record.from)) explicit.set(record.from, record.to)
+    renameMaps.set(renames, explicit)
+  }
+  const visited = new Set<string>()
+  let candidate = name
+  while (!visited.has(candidate)) {
+    visited.add(candidate)
+    let next = explicit.get(candidate)
+    if (!next && candidate.includes('.')) {
+      const dot = candidate.indexOf('.')
+      const global = explicit.get(candidate.slice(0, dot))
+      if (global && !exists(candidate.slice(0, dot))) next = global + candidate.slice(dot)
+    }
+    if (!next) break
+    candidate = next
+    if (exists(candidate)) return candidate
+  }
+  return name
+}
+
 export function migrate(
   { program, subjects, previous, labelRanges, gameVersion }: MigrationInput,
   diagnostics: CompileDiagnostics,
@@ -87,28 +119,9 @@ export function migrate(
         renameSeen.add(k)
       }
     }
-  const explicit = new Map<string, string>()
-  for (const { record } of renames)
-    if (!explicit.has(record.from)) explicit.set(record.from, record.to)
-  const rename = (name: string): string => {
-    if (currentLabels.has(name)) return name
-    const visited = new Set<string>()
-    let candidate = name
-    while (!visited.has(candidate)) {
-      visited.add(candidate)
-      let next = explicit.get(candidate)
-      if (!next && candidate.includes('.')) {
-        const dot = candidate.indexOf('.')
-        const global = explicit.get(candidate.slice(0, dot))
-        if (global && !currentLabels.has(candidate.slice(0, dot)))
-          next = global + candidate.slice(dot)
-      }
-      if (!next) break
-      candidate = next
-      if (currentLabels.has(candidate)) return candidate
-    }
-    return name
-  }
+  program.renames = renames.map(({ record }) => ({ ...record }))
+  const rename = (name: string): string =>
+    renameLabel(name, (label) => currentLabels.has(label), program.renames)
   const sections = new Map<string, Section[]>()
   const old: Old[] = []
   let dead: Dead[] = []

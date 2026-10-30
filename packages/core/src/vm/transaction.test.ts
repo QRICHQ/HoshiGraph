@@ -1,7 +1,7 @@
 import { Immer } from 'immer'
 import { expect, it } from 'vitest'
 import type { CommandDefinition } from '../plugin/types'
-import { compiled, end, node, options, program } from './test-support'
+import { compiled, end, loadVm, node, options, program } from './test-support'
 import { Vm } from './vm'
 
 const protoKey = '__proto__'
@@ -39,7 +39,7 @@ it('脚本 __proto__ 根与路径赋值经历 JSON 恢复仍作为普通键', ()
   )
   const opts = options(ir, { 'vn.say': { run: (c) => c.park(null) } })
   const vm = Vm.start(opts)
-  const restored = Vm.resume(opts, JSON.parse(JSON.stringify(vm.snapshot())))
+  const restored = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   restored.input({ kind: 'go' })
   restored.advance(0)
   expect(restored.diagnostic).toBeUndefined()
@@ -142,7 +142,7 @@ it('空原型变量通过 ctx.update 和 JSON 存读档后保留数据', () => {
   const vm = Vm.start(opts)
   vm.input({ kind: 'go' })
   vm.advance(0)
-  const restored = Vm.resume(opts, JSON.parse(JSON.stringify(vm.snapshot())))
+  const restored = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   restored.input({ kind: 'go' })
   restored.advance(0)
   expect(restored.diagnostic).toBeUndefined()

@@ -126,6 +126,7 @@ export function deliver(
       site.fiber.frames.pop()
     }
     target.cancel(site.frame, site.frame.path.indexOf(site.act) + 1, 'event')
+    target.depart(site.act, { kind: 'event', name: event.name, args: event.args })
     target.removeTimers(site.act)
     const data = site.act.wait && 'data' in site.act.wait ? site.act.wait.data : undefined
     target.enter(site, { handler: handler.id }, data)

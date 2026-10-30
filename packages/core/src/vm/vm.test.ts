@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import type { CommandContext, CommandDefinition, Outcome } from '../plugin/types'
-import type { JsonObject, VmSnapshot } from './state'
-import { end, fixture, lit, node, options, program, stubs } from './test-support'
+import type { SaveData } from './save'
+import type { JsonObject } from './state'
+import { end, fixture, lit, loadVm, node, options, program, stubs } from './test-support'
 import { Vm } from './vm'
 
 function complete(vm: Vm, choices: number[] = []): void {
@@ -37,11 +38,11 @@ it('每个停靠点 JSON 存读档均等价且恢复不重跑 run', () => {
   const plugin = stubs()
   const opts = options(ir, plugin.commands)
   const vm = Vm.start(opts)
-  const checkpoints: { snapshot: VmSnapshot; offset: number }[] = []
+  const checkpoints: { snapshot: SaveData; offset: number }[] = []
   const inputs: { kind: string; [key: string]: import('@hoshigraph/script').JsonValue }[] = []
   let choice = 0
   for (let step = 0; vm.status === 'running' && step < 200; step++) {
-    checkpoints.push({ snapshot: JSON.parse(JSON.stringify(vm.snapshot())), offset: inputs.length })
+    checkpoints.push({ snapshot: JSON.parse(JSON.stringify(vm.save())), offset: inputs.length })
     const act = vm.state.fibers[0]?.frames.at(-1)?.path.at(-1)
     const input = { kind: 'action', name: 'advance' }
     inputs.push(input)
@@ -58,7 +59,7 @@ it('每个停靠点 JSON 存读档均等价且恢复不重跑 run', () => {
   for (const point of checkpoints) {
     const before = { ...plugin.runs }
     const mounts = plugin.mounts.length
-    const resumed = Vm.resume(opts, point.snapshot)
+    const resumed = loadVm(opts, point.snapshot)
     expect(plugin.runs).toEqual(before)
     const waiting = point.snapshot.state.fibers
       .flatMap((f) => f.frames.flatMap((fr) => fr.path))
@@ -118,7 +119,7 @@ it('随机非文本参数保存，文本与响应式参数重算，默认值不�
   expect(Object.keys(saved ?? {})).toEqual(['roll'])
   vm.input({ kind: 'test' })
   vm.advance(0)
-  const resumed = Vm.resume(opts, JSON.parse(JSON.stringify(vm.snapshot())))
+  const resumed = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   expect(resumed.state.rng.counter).toBe(1)
   expect(observed).toEqual([
     { roll: saved?.roll, text: [{ text: '1' }], live: 1, defaulted: 9 },
@@ -154,7 +155,7 @@ it('run 抛错回滚变量切片随机游标，恢复从失败节点重试', () 
   vm.advance(1)
   expect(vm.snapshot()).toBe(before)
   fail = false
-  const resumed = Vm.resume(opts, JSON.parse(JSON.stringify(before)))
+  const resumed = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   expect(resumed.status).toBe('ended')
   expect(resumed.state.vars.n).toBe(9)
   expect(resumed.state.rng.counter).toBe(1)
@@ -180,7 +181,7 @@ it('wake 抛错保留停靠和未消费输入，恢复后可以重试', () => {
   expect(vm.status).toBe('halted')
   expect(vm.snapshot()).toBe(before)
   fail = false
-  const restored = Vm.resume(opts, vm.snapshot())
+  const restored = loadVm(opts, vm.save())
   restored.advance(0)
   expect(restored.status).toBe('ended')
 })
@@ -307,7 +308,7 @@ it('mount 中 update 抛错，保持已提交停靠，恢复重挂载后继续',
   expect(vm.state.vars.x).toBe(1)
   expect(vm.state.fibers[0]?.frames[0]?.path[0]?.wait).toEqual({ kind: 'park', data: null })
   fail = false
-  const restored = Vm.resume(opts, JSON.parse(JSON.stringify(vm.snapshot())))
+  const restored = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   expect(mounts).toBe(2)
   expect(runs).toBe(1)
   restored.input({ kind: 'x' })
@@ -337,8 +338,8 @@ it('底层帧返回防御性报错', () => {
 })
 it('快照拒绝非 JSON 数据', () => {
   const opts = options(program([end]))
-  expect(() => Vm.resume(opts, { state: { bad: () => {} } } as unknown as VmSnapshot)).toThrow(
-    'Snapshot must be a JSON value',
+  expect(() => Vm.load(opts, { state: { bad: () => {} } } as unknown as SaveData)).toThrow(
+    expect.objectContaining({ code: 'HS6039', params: { path: '/' } }),
   )
 })
 it.each(['mount', 'unmount', 'cancel'] as const)('拒绝 %s 的 Promise 返回', (callback) => {
@@ -485,7 +486,7 @@ it('恢复跨调用帧的等待插件时按栈底到栈顶、外到内挂载', (
   const vm = Vm.start(opts)
   expect(mounted).toEqual(['outer', 'inner', 'leaf'])
   mounted.length = 0
-  const resumed = Vm.resume(opts, JSON.parse(JSON.stringify(vm.snapshot())))
+  const resumed = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   expect(resumed.diagnostic).toBeUndefined()
   expect(mounted).toEqual(['outer', 'inner', 'leaf'])
   expect(resumed.snapshot()).toEqual(vm.snapshot())
@@ -506,12 +507,10 @@ it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, null, '10', fal
         },
       },
     })
-    const snapshot = Vm.start(opts).snapshot()
+    const snapshot = Vm.start(opts).save()
     calls = 0
     expect(() => Vm.start({ ...opts, stepLimit: stepLimit as number })).toThrow(RangeError)
-    expect(() => Vm.resume({ ...opts, stepLimit: stepLimit as number }, snapshot)).toThrow(
-      RangeError,
-    )
+    expect(() => loadVm({ ...opts, stepLimit: stepLimit as number }, snapshot)).toThrow(RangeError)
     expect(calls).toBe(0)
   },
 )
@@ -525,7 +524,7 @@ it.each([undefined, 1, Number.MAX_SAFE_INTEGER])(
     )
     const vm = Vm.start(opts)
     expect(vm.status).toBe('running')
-    expect(Vm.resume(opts, vm.snapshot()).status).toBe('running')
+    expect(loadVm(opts, vm.save()).status).toBe('running')
   },
 )
 it.each(['run', 'wake'] as const)(

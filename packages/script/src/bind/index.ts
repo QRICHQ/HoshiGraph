@@ -47,6 +47,7 @@ class Binder {
       persistent: Object.create(null),
       data: Object.create(null),
       plugins: {},
+      renames: [],
     }
   }
   context(file: AstFile, f: number, label?: AstLabel): Context {

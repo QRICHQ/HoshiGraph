@@ -1,8 +1,9 @@
 import type { IRHandler, IRNode } from '@hoshigraph/script'
 import { expect, it } from 'vitest'
 import type { CommandDefinition, MountContext, Signal } from '../plugin/types'
+import type { SaveData } from './save'
 import type { VmOptions, VmSnapshot } from './state'
-import { end, lit, node, options, program, set } from './test-support'
+import { end, lit, loadVm, node, options, program, set } from './test-support'
 import { Vm } from './vm'
 
 function h(id: string, body: IRNode[] = [], interrupt = false): IRHandler {
@@ -94,7 +95,7 @@ it('detach 发起方继续、as 为 null，惰性祖先不保留实例与循环�
     wait: { kind: 'child', slot: { body: true } },
   })
   expect(vm.state.timers[0]?.fiber).toBe(detached?.id)
-  const restored = Vm.resume(opts, JSON.parse(JSON.stringify(vm.snapshot())))
+  const restored = loadVm(opts, JSON.parse(JSON.stringify(vm.save())))
   expect(runs).toBe(1)
   expect(mounts).toBe(2)
   restored.advance(5)
@@ -666,12 +667,12 @@ it('后台处理器持锁时每个停靠点 JSON 恢复与全新运行完全一�
       },
     },
   )
-  function go(): { final: VmSnapshot; points: VmSnapshot[] } {
+  function go(): { final: VmSnapshot; points: SaveData[] } {
     const vm = Vm.start(opts)
     fire(vm, 'bg')
-    const points: VmSnapshot[] = []
+    const points: SaveData[] = []
     while (vm.status === 'running') {
-      points.push(JSON.parse(JSON.stringify(vm.snapshot())))
+      points.push(JSON.parse(JSON.stringify(vm.save())))
       advance(vm)
     }
     return { final: vm.snapshot(), points }
@@ -681,7 +682,7 @@ it('后台处理器持锁时每个停靠点 JSON 恢复与全新运行完全一�
   expect(a).toEqual(b)
   for (const point of a.points) {
     const before = runs
-    const resumed = Vm.resume(opts, point)
+    const resumed = loadVm(opts, point)
     expect(runs).toBe(before)
     while (resumed.status === 'running') advance(resumed)
     expect(resumed.snapshot()).toEqual(a.final)
