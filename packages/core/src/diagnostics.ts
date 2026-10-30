@@ -33,8 +33,28 @@ export const DiagnosticCode = {
   InvalidEntry: 'HS6031',
   UpdateTarget: 'HS6032',
   AsyncCallback: 'HS6033',
+  VmReentry: 'HS6034',
+  UndeclaredEvent: 'HS6035',
+  EventArity: 'HS6036',
+  InvalidDetach: 'HS6037',
+  HandlerLoopControl: 'HS6038',
 } as const
 export const DiagnosticMessages = {
+  HS6034: (): string => 'VM input or advance cannot be re-entered during a callback',
+  HS6035: ({ name }: { name: string }): string =>
+    `Event ${name} is not declared on the emitter's instance chain`,
+  HS6036: ({
+    name,
+    expected,
+    actual,
+  }: {
+    name: string
+    expected: number
+    actual: number
+  }): string => `Event ${name} expects ${expected} arguments, received ${actual}`,
+  HS6037: (): string =>
+    'Detach is only valid as a run result; detached instances may only park or finish',
+  HS6038: (): string => 'Loop control cannot cross a handler fiber target',
   HS6033: ({ callback }: { callback: string }): string =>
     `Callback ${callback} must be synchronous`,
   HS6018: ({ label }: { label: string }): string => `Unknown label: ${label}`,

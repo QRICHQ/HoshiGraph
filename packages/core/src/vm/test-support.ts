@@ -41,7 +41,11 @@ export function stubs(): {
         run(ctx) {
           runs[op] = (runs[op] ?? 0) + 1
           if (op === 'vn.say') return ctx.park(null)
-          if (op === 'vn.choice') return ctx.park(null)
+          if (op === 'vn.choice')
+            return ctx.park(
+              null,
+              typeof ctx.args.timeout === 'number' ? { wakeAfter: ctx.args.timeout } : {},
+            )
           if (op === 'vn.nvl') return ctx.enterBody()
           if (op === 'vn.input') {
             ctx.update('vars', (vars) => {
@@ -62,7 +66,7 @@ export function stubs(): {
           return ctx.done()
         },
         wake(ctx, data, signal) {
-          if (signal.kind === 'childDone') return ctx.done()
+          if (signal.kind === 'childDone' || signal.kind === 'handled') return ctx.done()
           if (
             op === 'vn.say' &&
             signal.kind === 'input' &&
@@ -70,6 +74,11 @@ export function stubs(): {
             signal.input.name === 'advance'
           )
             return ctx.done()
+          if (op === 'vn.choice' && signal.kind === 'timer') {
+            if (!ctx.handlers.some((h) => h.event === 'timeout' && h.available)) return ctx.done()
+            ctx.emit('timeout')
+            return ctx.park(data)
+          }
           if (op === 'vn.choice' && signal.kind === 'input' && signal.input.kind === 'choice') {
             const item = ctx.items.filter((i) => i.if && !i.spent)[Number(signal.input.index)]
             if (item) return ctx.enterItem(item.id)

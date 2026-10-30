@@ -2,6 +2,7 @@ export default {
   id: 'vn',
   setup(api) {
     api.command('say', {
+      foreground: true,
       args: {
         text: { type: 'text', positional: 0, required: true },
         speaker: { type: 'character' },
@@ -11,6 +12,7 @@ export default {
       },
     })
     api.command('choice', {
+      foreground: true,
       flow: 'select',
       args: { timeout: { type: 'duration' }, style: { type: 'enum', values: ['rebuttal'] } },
       body: 'clauses',
@@ -18,6 +20,7 @@ export default {
       events: { timeout: {} },
     })
     api.command('input', {
+      foreground: true,
       args: {
         variable: { type: 'string', positional: 0, required: true },
         prompt: { type: 'text' },

@@ -7,6 +7,7 @@ export const samplePlugins: PluginSchemas[] = [
     version: '1.0.0',
     commands: {
       say: {
+        foreground: true,
         args: {
           text: { type: 'text', positional: 0, required: true },
           speaker: { type: 'character' },
@@ -16,6 +17,7 @@ export const samplePlugins: PluginSchemas[] = [
         },
       },
       choice: {
+        foreground: true,
         flow: 'select',
         args: { timeout: { type: 'duration' }, style: { type: 'enum', values: ['rebuttal'] } },
         body: 'clauses',
@@ -23,6 +25,7 @@ export const samplePlugins: PluginSchemas[] = [
         events: { timeout: {} },
       },
       input: {
+        foreground: true,
         args: {
           variable: { type: 'string', positional: 0, required: true },
           prompt: { type: 'text' },

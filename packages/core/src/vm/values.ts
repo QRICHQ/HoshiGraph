@@ -103,3 +103,22 @@ export function itemsFor(node: IRNode, state: GameState, env: EvalEnv): CommandI
     spent: Object.hasOwn(state.blocks, item.id) && state.blocks[item.id]?.once === true,
   }))
 }
+
+export interface CommandHandler {
+  id: string
+  event: string
+  args: JsonValue[]
+  available: boolean
+}
+export function handlersFor(node: IRNode, state: GameState, env: EvalEnv): CommandHandler[] {
+  return (node.handlers ?? []).map((handler) => ({
+    id: handler.id,
+    event: handler.event,
+    args: handler.args.map((arg) =>
+      'wildcard' in arg ? { wildcard: true } : value(arg, { ...env, allow: 'read' }),
+    ),
+    available:
+      !(Object.hasOwn(state.blocks, handler.id) && state.blocks[handler.id]?.once) &&
+      condition(handler.mods, env),
+  }))
+}

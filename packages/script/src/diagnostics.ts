@@ -302,7 +302,8 @@ export const DiagnosticMessages = {
   HS2144: ({ name, target }: { name: string; target: string }): string =>
     `Invalid command alias ${name} -> ${target}`,
   HS2146: ({ name }: { name: string }): string => `Argument ${name} default must be a JSON value`,
-  HS2147: ({ name }: { name: string }): string => `Command ${name} waits must be a boolean`,
+  HS2147: ({ name, field }: { name: string; field: string }): string =>
+    `Command ${name} ${field} must be a boolean`,
   HS2220: ({ name, effect }: { name: string; effect: string }): string =>
     `Function ${name} with effect ${effect} is not allowed in text`,
   HS2145: ({ name }: { name: string }): string =>

@@ -11,10 +11,12 @@ import {
   capability,
   commandContext,
   duration,
+  invokeCallback,
   own,
   safeWrite,
-  synchronous,
 } from './commands'
+import { inert, instanceSite, removeFiber, waiting } from './fibers'
+import { main } from './lock'
 import { activation, container, frameAt, isParallel, locate } from './path'
 import {
   type Activation,
@@ -38,23 +40,30 @@ export interface ExecutionServices {
   immer: Immer
   count(): void
   stale(): void
+  callback<T>(fn: () => T): T
+  uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void
 }
-export function waiting(act: Activation): boolean {
-  return act.wait?.kind === 'park' || act.wait?.kind === 'child'
-}
+export { waiting } from './fibers'
 export function parkedData(act: Activation): JsonValue {
   return act.wait && 'data' in act.wait ? (act.wait.data ?? null) : null
 }
 
 /** Executes exactly one node/wake; cancellation callbacks join its transaction. */
 export class Execution {
-  readonly ui: UiCallback[] = []
-  readonly effects: EffectRecord[] = []
+  readonly ui: UiCallback[]
+  readonly effects: EffectRecord[]
   constructor(
     readonly services: ExecutionServices,
     readonly tx: Transaction,
     readonly fiber: Fiber,
-  ) {}
+    shared?: { ui: UiCallback[]; effects: EffectRecord[] },
+  ) {
+    this.ui = shared?.ui ?? []
+    this.effects = shared?.effects ?? []
+  }
+  on(fiber: Fiber): Execution {
+    return fiber === this.fiber ? this : new Execution(this.services, this.tx, fiber, this)
+  }
   get frame(): Frame {
     return this.fiber.frames.at(-1) as Frame
   }
@@ -110,17 +119,7 @@ export class Execution {
     }
   }
   invoke<T>(callback: string, fn: () => T): T {
-    try {
-      const result = fn()
-      synchronous(result, callback)
-      return result
-    } catch (error) {
-      if (error instanceof RuntimeError) throw error
-      throw new RuntimeError('HS6021', {
-        callback,
-        message: error instanceof Error ? error.message : String(error),
-      })
-    }
+    return invokeCallback(callback, () => this.services.callback(fn))
   }
   scheduleUi(kind: UiCallback['kind'], site: CallbackSite): void {
     this.ui.push({
@@ -160,6 +159,10 @@ export class Execution {
     const wasWaiting = waiting(site.act)
     if (wasWaiting && site.act.instance) this.scheduleUi('unmount', site)
     this.removeTimers(site.act)
+    if (this.fiber.kind === 'background') {
+      removeFiber(this.tx.draft.state, this.fiber)
+      return
+    }
     if (site.node.result) site.frame.locals = safeWrite(site.frame.locals, site.node.result, result)
     if (
       effectWait &&
@@ -216,6 +219,7 @@ export class Execution {
       }
       site.act.instance = `i${++this.tx.draft.state.seq}`
     }
+    if (signal) this.removeTimers(site.act)
     const ctx = commandContext(this.contextServices(site), !signal, false)
     let outcome: Outcome
     try {
@@ -229,10 +233,42 @@ export class Execution {
     } finally {
       ctx.close()
     }
+    if (
+      (outcome.kind === 'detach' && signal) ||
+      (this.fiber.kind === 'background' && outcome.kind !== 'park' && outcome.kind !== 'done')
+    )
+      throw new RuntimeError('HS6037', {})
     this.applyOutcome(site, outcome)
   }
   applyOutcome(site: CallbackSite, outcome: Outcome): void {
     switch (outcome.kind) {
+      case 'detach': {
+        const state = this.tx.draft.state
+        const moved = copy(this.tx.view(site.act))
+        moved.wait = { kind: 'park', data: outcome.data }
+        const frame: Frame = {
+          label: site.frame.label,
+          locals: copy(this.tx.view(site.frame.locals)),
+          path: [...site.frame.path.slice(0, -1).map(inert), moved],
+        }
+        const fiber: Fiber = {
+          id: `f${++state.seq}`,
+          kind: 'background',
+          epoch: state.epoch,
+          frames: [frame],
+          effectsUntil: 0,
+        }
+        state.fibers.push(fiber)
+        const detached = this.on(fiber)
+        if (outcome.wakeAfter !== undefined)
+          detached.timer(state.clock.tick + outcome.wakeAfter, moved.instance)
+        detached.scheduleUi('mount', { ...site, act: moved, frame, fiber })
+        // The originating activation finishes without owning the moved instance.
+        delete site.act.instance
+        delete site.act.args
+        this.finish(site, null, true)
+        return
+      }
       case 'done':
         this.finish(site, outcome.value, true)
         return
@@ -241,7 +277,6 @@ export class Execution {
         site.act.wait = {
           kind: 'park',
           data: outcome.data,
-          ...(outcome.foreground ? { foreground: true } : {}),
         }
         if (outcome.wakeAfter !== undefined)
           this.timer(this.tx.draft.state.clock.tick + outcome.wakeAfter, site.act.instance)
@@ -277,12 +312,42 @@ export class Execution {
         }
         this.scheduleUi('unmount', site)
       }
-      this.removeTimers(act)
+      if (act.instance || act.wait?.kind === 'delay') this.removeTimers(act)
     }
     frame.path.splice(from)
   }
   cancelAll(reason: CancelReason): void {
     for (const frame of [...this.fiber.frames].reverse()) this.cancel(frame, 0, reason)
+  }
+  cancelGlobal(reason: CancelReason): void {
+    for (const fiber of [...this.tx.draft.state.fibers].reverse()) this.on(fiber).cancelAll(reason)
+  }
+  handlerTargetDepth(): number {
+    if (!this.fiber.handler || this.fiber.frames.length !== 1) return -1
+    return this.frame.path.findIndex(
+      (act) =>
+        !act.instance &&
+        act.wait?.kind === 'child' &&
+        'handler' in act.wait.slot &&
+        act.wait.slot.handler === this.fiber.handler?.id,
+    )
+  }
+  completeHandler(result?: JsonValue): void {
+    const handler = this.fiber.handler
+    if (!handler) throw new RuntimeError('HS6020', { detail: 'Missing handler metadata' })
+    const state = this.tx.draft.state
+    const target = instanceSite(this.services.options, state, handler.target)
+    removeFiber(state, this.fiber)
+    if (!target) return
+    const execution = this.on(target.fiber)
+    if (result !== undefined) execution.finish(target, result)
+    else
+      execution.plugin(target, {
+        kind: 'handled',
+        event: handler.event.name,
+        args: copy(this.tx.view(handler.event.args)),
+        handler: handler.id,
+      })
   }
   target(site: CallbackSite): string {
     const target = this.arg(site, 'target')
@@ -322,6 +387,19 @@ export class Execution {
       return
     }
     const site = this.site
+    if (this.handlerTargetDepth() === site.frame.path.length - 1) {
+      this.completeHandler()
+      return
+    }
+    if (site.act.wait?.kind === 'child' && 'handler' in site.act.wait.slot && site.act.wait.event) {
+      const { event, slot } = site.act.wait
+      signal = {
+        kind: 'handled',
+        event: event.name,
+        args: copy(this.tx.view(event.args)),
+        handler: slot.handler,
+      }
+    }
     if (!site.node.op.startsWith('core.')) {
       this.plugin(site, signal)
       return
@@ -398,6 +476,8 @@ export class Execution {
         const depth = site.frame.path.findLastIndex(
           (_, i) => locate(this.services.options.program, site.frame, i).node.op === 'core.for',
         )
+        if (this.handlerTargetDepth() >= 0 && depth <= this.handlerTargetDepth())
+          throw new RuntimeError('HS6038', {})
         if (depth < 0) throw new RuntimeError('HS6020', { detail: 'Loop control outside a for' })
         this.cancel(site.frame, depth + 1, 'break')
         if (site.node.op === 'core.break') this.finish(this.site)
@@ -409,7 +489,7 @@ export class Execution {
         const locals = this.parameters(target, [])
         const reset = site.node.mods?.some((m) => m.name === 'reset')
         if (reset) {
-          this.cancelAll('reset')
+          this.cancelGlobal('reset')
           const state = this.tx.draft.state
           state.epoch++
           state.timers = []
@@ -421,9 +501,24 @@ export class Execution {
               epoch: state.epoch,
               frames: [frameAt(this.services.options.program, target, locals)],
               effectsUntil: 0,
-              holdsForeground: true,
             },
           ]
+          state.foreground = state.fibers.map((f) => f.id)
+        } else if (this.fiber.kind === 'handler' && this.fiber.frames.length === 1) {
+          const state = this.tx.draft.state
+          for (const id of [...state.foreground].reverse()) {
+            const fiber = state.fibers.find((f) => f.id === id)
+            if (fiber?.kind === 'handler') {
+              this.on(fiber).cancelAll('jump')
+              removeFiber(state, fiber)
+            }
+          }
+          const primary = main(state)
+          if (!primary) throw new RuntimeError('HS6020', { detail: 'Missing main fiber' })
+          state.foreground = [primary.id]
+          const execution = this.on(primary)
+          execution.cancel(execution.frame, 0, 'jump')
+          Object.assign(execution.frame, frameAt(this.services.options.program, target, locals))
         } else {
           this.cancel(site.frame, 0, 'jump')
           Object.assign(site.frame, frameAt(this.services.options.program, target, locals))
@@ -444,10 +539,11 @@ export class Execution {
         const ending = this.arg(site, 'ending')
         if (ending !== null && typeof ending !== 'string')
           throw new RuntimeError('HS6020', { detail: 'Ending must be a string' })
-        this.cancelAll('end')
+        this.cancelGlobal('end')
         const state = this.tx.draft.state
         state.ended = { ending }
         state.fibers = []
+        state.foreground = []
         state.timers = []
         state.queue = []
         return
@@ -467,7 +563,8 @@ export class Execution {
         if (depth < 0)
           throw new RuntimeError('HS6020', { detail: 'Resolve outside a plugin block' })
         this.cancel(site.frame, depth + 1, 'resolve')
-        this.finish(this.site, result, true)
+        if (depth === this.handlerTargetDepth()) this.completeHandler(result)
+        else this.finish(this.site, result, true)
         return
       }
       case 'core.wait': {

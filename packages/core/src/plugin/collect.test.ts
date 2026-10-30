@@ -329,3 +329,29 @@ it('嵌套参数、返回值、事件和标签的 default 都被验证', () => {
   ])
   expect(registry.problems.map((p) => p.code)).toEqual(Array(4).fill('HS2146'))
 })
+
+it.each(['foreground', 'yieldable'] as const)(
+  '%s schema 投影保留布尔值并使用带字段名的 HS2147',
+  (field) => {
+    for (const flag of [true, false, 'yes', 0, null]) {
+      const collected = collectSchemas(
+        {
+          id: 'p',
+          setup(api) {
+            api.command('c', { [field]: flag as boolean })
+          },
+        },
+        '1',
+      )
+      expect(collected.ok).toBe(true)
+      if (!collected.ok) continue
+      expect(collected.schemas.commands?.c?.[field]).toBe(flag)
+      const problems = createRegistry([collected.schemas]).problems
+      if (typeof flag === 'boolean') expect(problems).toEqual([])
+      else
+        expect(problems).toEqual([
+          { code: 'HS2147', message: `Command p.c ${field} must be a boolean`, plugin: 'p' },
+        ])
+    }
+  },
+)

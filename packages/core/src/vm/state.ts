@@ -17,8 +17,8 @@ export type ReadonlyJson<T> = JsonValue extends T
     : T
 export type Slot = { body: true } | { item: string } | { branch: string } | { handler: string }
 export type Wait =
-  | { kind: 'park'; data: JsonValue; foreground?: true }
-  | { kind: 'child'; slot: Slot; data?: JsonValue }
+  | { kind: 'park'; data: JsonValue }
+  | { kind: 'child'; slot: Slot; data?: JsonValue; event?: BlockEvent }
   | { kind: 'call' }
   | { kind: 'delay' }
 export interface Activation {
@@ -37,11 +37,11 @@ export interface Frame {
 }
 export interface Fiber {
   id: string
-  kind: 'main'
+  kind: 'main' | 'handler' | 'background'
   epoch: number
   frames: Frame[]
   effectsUntil: number
-  holdsForeground: boolean
+  handler?: { target: string; id: string; event: BlockEvent }
 }
 export interface Timer {
   id: string
@@ -49,11 +49,14 @@ export interface Timer {
   instance?: string
   at: number
 }
-export interface QueuedEvent {
-  tick: number
-  seq: number
-  input: JsonObject
+export interface BlockEvent {
+  target: string
+  name: string
+  args: JsonValue[]
 }
+export type QueuedEvent =
+  | { tick: number; seq: number; input: JsonObject }
+  | { tick: number; seq: number; event: BlockEvent }
 export interface GameState {
   vars: JsonObject
   rng: { seed: number; counter: number }
@@ -61,6 +64,7 @@ export interface GameState {
   epoch: number
   seq: number
   fibers: Fiber[]
+  foreground: string[]
   timers: Timer[]
   queue: QueuedEvent[]
   ended?: { ending: string | null }
@@ -94,7 +98,7 @@ export interface EffectRecord {
   instance: string
 }
 export interface VmLogEntry {
-  kind: 'dropped-input' | 'dropped-timer' | 'stale-context'
+  kind: 'dropped-input' | 'dropped-timer' | 'stale-context' | 'dropped-event' | 'unhandled-event'
   tick: number
   id?: string
 }
@@ -141,6 +145,7 @@ export function initial(options: VmOptions): VmSnapshot {
       epoch: 0,
       seq: 0,
       fibers: [],
+      foreground: [],
       timers: [],
       queue: [],
       blocks: {},

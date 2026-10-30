@@ -176,7 +176,7 @@ it('同刻计时器按注册顺序处理，新计时追加而不抢先', () => {
   vm.input({ kind: 'x' })
   vm.advance(0)
   vm.advance(5)
-  expect(trace).toEqual(['input:0', 'timer:1', 'timer:2'])
+  expect(trace).toEqual(['input:0', 'timer:1'])
 })
 it('长空闲跨度仅访问到期事件，与逐刻推进相同', () => {
   let wakes = 0

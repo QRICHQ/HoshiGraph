@@ -1,18 +1,29 @@
 import type { GameState, QueuedEvent, Timer } from './state'
 
-export type DueEvent = { kind: 'input'; event: QueuedEvent } | { kind: 'timer'; timer: Timer }
-/** Freeze the tick's arrival set before callbacks; newly registered events form the next batch. */
+export type DueEvent = { kind: 'queued'; event: QueuedEvent } | { kind: 'timer'; timer: Timer }
+/** Arrival order; deliverability is evaluated by events.ts against the current lock and instances. */
 export function due(state: GameState): DueEvent[] {
-  const tick = state.clock.tick
-  return [
+  const candidates = [
     ...state.queue
-      .filter((e) => e.tick === tick)
-      .sort((a, b) => a.seq - b.seq)
-      .map((event) => ({ kind: 'input' as const, event })),
+      .filter((e) => e.tick <= state.clock.tick)
+      .map((event) => ({
+        tick: event.tick,
+        category: 'input' in event ? 0 : 2,
+        seq: event.seq,
+        item: { kind: 'queued' as const, event },
+      })),
     ...state.timers
-      .filter((t) => t.at === tick)
-      .map((timer) => ({ kind: 'timer' as const, timer })),
+      .filter((t) => t.at <= state.clock.tick)
+      .map((timer) => ({
+        tick: timer.at,
+        category: 1,
+        seq: Number(timer.id.slice(1)),
+        item: { kind: 'timer' as const, timer },
+      })),
   ]
+  return candidates
+    .sort((a, b) => a.tick - b.tick || a.category - b.category || a.seq - b.seq)
+    .map((c) => c.item)
 }
 export function nextTick(state: GameState, end: number): number {
   let next = end

@@ -6,11 +6,20 @@ import type { EvalEnv } from '../expr/evaluate'
 import type { SeededRandom } from '../expr/random'
 import { isJsonValue } from '../expr/values'
 import type { CommandContext, FunctionContext, Outcome } from '../plugin/types'
+import { resolveEvent } from './events'
 import { isParallel } from './path'
-import type { Activation, EffectRecord, Fiber, Frame, JsonObject, VmOptions } from './state'
+import type {
+  Activation,
+  EffectRecord,
+  Fiber,
+  Frame,
+  JsonObject,
+  VmOptions,
+  VmSnapshot,
+} from './state'
 import { copy } from './state'
 import type { Transaction } from './transaction'
-import { argumentsFor, itemsFor } from './values'
+import { argumentsFor, handlersFor, itemsFor } from './values'
 
 export function own<T>(map: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(map, key) ? map[key] : undefined
@@ -32,6 +41,19 @@ export function synchronous(result: unknown, callback: string): void {
     throw new RuntimeError('HS6033', { callback })
   }
 }
+export function invokeCallback<T>(callback: string, fn: () => T): T {
+  try {
+    const result = fn()
+    synchronous(result, callback)
+    return result
+  } catch (error) {
+    if (error instanceof RuntimeError) throw error
+    throw new RuntimeError('HS6021', {
+      callback,
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
 export function safeWrite(map: JsonObject, name: string, value: JsonValue): JsonObject {
   return assignPath(map, [name], value) as JsonObject
 }
@@ -49,6 +71,78 @@ export interface ContextServices {
   env(allow: 'read' | 'random'): EvalEnv
   effect(record: EffectRecord): void
   stale(): void
+  uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void
+}
+/** Read-only matching against committed state: no Immer draft or random cursor. */
+export function readEnvironment(
+  options: VmOptions,
+  snapshot: VmSnapshot,
+  site: CallbackSite,
+  callback: <T>(fn: () => T) => T,
+  stale: () => void,
+): EvalEnv {
+  const { state, persistent } = snapshot
+  return {
+    allow: 'read',
+    read: (scope, name) =>
+      own(
+        scope === 'state'
+          ? state.vars
+          : scope === 'persistent'
+            ? persistent.vars
+            : scope === 'local'
+              ? site.frame.locals
+              : (options.data ?? {}),
+        name,
+      ) ?? null,
+    fn: (name) => {
+      const def = own(options.functions ?? {}, name)
+      if (!def) return undefined
+      return {
+        ...def,
+        effect: def.effect ?? 'read',
+        call: (args) => {
+          let active = true
+          const check = (): boolean => {
+            if (active) return true
+            if (options.dev) throw new RuntimeError('HS6024', {})
+            stale()
+            return false
+          }
+          const denied = (): undefined => {
+            if (check()) throw new RuntimeError('HS6025', {})
+            return undefined
+          }
+          const ctx = {
+            get vars() {
+              return check() ? state.vars : undefined
+            },
+            get persistent() {
+              return check() ? persistent.vars : undefined
+            },
+            get block() {
+              return check() ? (own(state.blocks, site.node.id)?.state ?? null) : undefined
+            },
+            get now() {
+              return check() ? state.clock.tick : undefined
+            },
+            slice(name: string) {
+              return check() ? (own(state.slices, name) ?? null) : undefined
+            },
+            get random() {
+              return denied()
+            },
+            update: denied,
+          } as unknown as FunctionContext
+          try {
+            return invokeCallback('function', () => callback(() => def.call(ctx, ...args)))
+          } finally {
+            active = false
+          }
+        },
+      }
+    },
+  }
 }
 /** A capability lives for exactly one callback, not for the whole transaction. */
 export function capability(
@@ -147,6 +241,10 @@ export function commandContext(
     argumentsFor(site.node, schema, first ? site.act : tx.plain(site.act), env, first),
   )
   const items = tx.view(itemsFor(site.node, tx.draft.state, env))
+  const handlers = tx.view(handlersFor(site.node, tx.draft.state, services.env('read')))
+  const instance = site.act.instance ?? ''
+  const epoch = tx.draft.state.epoch
+  let open = true
   const outcomes = new WeakSet<object>()
   const make = (value: object): Outcome => {
     if (!cap.check()) return undefined as unknown as Outcome
@@ -157,7 +255,20 @@ export function commandContext(
   const ctx = Object.defineProperties(cap.ctx, {
     args: { get: () => (cap.check() ? args : undefined) },
     items: { get: () => (cap.check() ? items : undefined) },
+    handlers: { get: () => (cap.check() ? handlers : undefined) },
   }) as CommandContext
+  ctx.emit = (name, ...args) => {
+    if (readonly) {
+      if (open) throw new RuntimeError('HS6025', {})
+      services.uiEmit(instance, epoch, name, args)
+      return
+    }
+    if (!cap.check()) return
+    json(args, 'Event arguments')
+    const event = resolveEvent(services.options, site, name, args)
+    const state = tx.draft.state
+    state.queue.push({ tick: state.clock.tick, seq: ++state.seq, event })
+  }
   ctx.done = (v = null) => {
     if (!cap.check()) return undefined as unknown as Outcome
     json(v, 'Done value')
@@ -168,6 +279,13 @@ export function commandContext(
     json(data, 'Park data')
     if (opts.wakeAfter !== undefined) duration(opts.wakeAfter)
     return make({ kind: 'park', data: copy(data), ...opts })
+  }
+  ctx.detach = (data, opts = {}) => {
+    if (!cap.check()) return undefined as unknown as Outcome
+    if (!readonly && !first) throw new RuntimeError('HS6037', {})
+    json(data, 'Detach data')
+    if (opts.wakeAfter !== undefined) duration(opts.wakeAfter)
+    return make({ kind: 'detach', data: copy(data), ...opts })
   }
   ctx.enterBody = (data = null) => {
     if (!cap.check()) return undefined as unknown as Outcome
@@ -208,7 +326,10 @@ export function commandContext(
   }
   return {
     ctx,
-    close: cap.close,
+    close() {
+      open = false
+      cap.close()
+    },
     outcome(result) {
       if (result === undefined) return { kind: 'done', value: null } as Outcome
       if (result === null || typeof result !== 'object' || !outcomes.has(result)) {

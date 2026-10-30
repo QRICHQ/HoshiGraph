@@ -2,13 +2,15 @@ import type { JsonValue, SrcRef } from '@hoshigraph/script'
 import { Immer } from 'immer'
 import { RuntimeError } from '../diagnostics'
 import { SeededRandom } from '../expr/random'
-import type { MountContext, Signal } from '../plugin/types'
-import { type CallbackSite, commandContext, duration, json, own } from './commands'
+import type { MountContext } from '../plugin/types'
+import { type CallbackSite, commandContext, duration, json, own, readEnvironment } from './commands'
 import { Execution, type ExecutionServices, parkedData, type UiCallback, waiting } from './core-ops'
+import { blockEvent, type DeliveryContext, deliver, delivery, resolveEvent } from './events'
+import { indexSites, instanceSite, siteAt } from './fibers'
+import { handoff, holder } from './lock'
 import { frameAt, locate } from './path'
 import { type DueEvent, due, nextTick } from './queue'
 import {
-  type Activation,
   copy,
   deepFreeze,
   type GameState,
@@ -29,6 +31,7 @@ export class Vm {
   private failure: RuntimeDiagnostic | undefined
   private countTick = -1
   private steps = 0
+  private callbacks = 0
   private readonly limit: number
   private constructor(
     private readonly options: VmOptions,
@@ -56,10 +59,10 @@ export class Vm {
         epoch: 0,
         frames: [frame],
         effectsUntil: 0,
-        holdsForeground: true,
       })
+      tx.draft.state.foreground = tx.draft.state.fibers.map((f) => f.id)
     })
-    vm.drive()
+    vm.settleHandoffs()
     return vm
   }
   /** Same program and compatible plugin schemas/code are a precondition; no C5.2 resolution. */
@@ -79,7 +82,7 @@ export class Vm {
               })
           }
       vm.ui(callbacks)
-      vm.drive()
+      vm.settleHandoffs()
     } catch (error) {
       vm.halt(error)
     }
@@ -101,9 +104,18 @@ export class Vm {
     return this.committed
   }
   input(input: { kind: string; [k: string]: JsonValue }): void {
+    this.assertNotCallback()
     if (this.status !== 'running') return
     this.edit((tx) => {
       json(input, 'Input')
+      if (
+        typeof input.kind !== 'string' ||
+        (input.kind === 'event' &&
+          (typeof input.target !== 'string' ||
+            typeof input.name !== 'string' ||
+            !Array.isArray(input.args)))
+      )
+        throw new RuntimeError('HS6023', { name: 'Event input shape' })
       tx.draft.state.queue.push({
         tick: tx.draft.state.clock.tick,
         seq: ++tx.draft.state.seq,
@@ -112,6 +124,7 @@ export class Vm {
     })
   }
   advance(ticks: number): void {
+    this.assertNotCallback()
     if (this.status !== 'running') return
     try {
       duration(ticks)
@@ -123,13 +136,9 @@ export class Vm {
     const end = this.committed.state.clock.tick + ticks
     this.drive()
     while (this.status === 'running') {
-      const events = due(this.committed.state)
+      const events = this.batch()
       if (events.length) {
-        for (const event of events) {
-          if (this.stopped) return
-          this.event(event)
-          this.drive()
-        }
+        this.dispatchBatch(events)
         continue
       }
       if (this.committed.state.clock.tick >= end) break
@@ -139,9 +148,33 @@ export class Vm {
       })
     }
   }
+  private assertNotCallback(): void {
+    if (this.callbacks) throw new RuntimeError('HS6034', {})
+  }
+  private callback<T>(fn: () => T): T {
+    this.callbacks++
+    try {
+      return fn()
+    } finally {
+      this.callbacks--
+    }
+  }
+  private uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void {
+    this.assertNotCallback()
+    try {
+      const site = instanceSite(this.options, this.committed.state, instance)
+      if (!site || epoch !== this.committed.state.epoch) throw new RuntimeError('HS6024', {})
+      json(args, 'Event arguments')
+      const event = resolveEvent(this.options, site, name, args)
+      this.input({ kind: 'event', ...event })
+    } catch (error) {
+      if (this.options.dev) throw error
+      this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick, id: instance })
+    }
+  }
   private log(entry: VmLogEntry): void {
     try {
-      this.options.host?.log?.(entry)
+      this.callback(() => this.options.host?.log?.(entry))
     } catch {
       /* Host sinks never determine logic. */
     }
@@ -158,18 +191,13 @@ export class Vm {
       options: this.options,
       immer: this.immer,
       count: () => this.count(),
+      callback: (fn) => this.callback(fn),
+      uiEmit: (instance, epoch, name, args) => this.uiEmit(instance, epoch, name, args),
       stale: () => this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick }),
     }
   }
-  private currentSite(fiber = this.committed.state.fibers[0]): CallbackSite | undefined {
-    const frame = fiber?.frames.at(-1)
-    if (!fiber || !frame?.path.length) return undefined
-    return {
-      fiber,
-      frame,
-      act: frame.path.at(-1) as Activation,
-      node: locate(this.options.program, frame).node,
-    }
+  private currentSite(fiber = holder(this.committed.state)): CallbackSite | undefined {
+    return fiber && siteAt(this.options, fiber)
   }
   private halt(error: unknown, site?: CallbackSite, callback?: string): void {
     const runtime =
@@ -208,70 +236,183 @@ export class Vm {
       return false
     }
   }
-  private step(signal?: Signal, consume?: (tx: Transaction) => void, delay = false): void {
-    const site = this.currentSite()
+  private execute(
+    fn: (execution: Execution) => void,
+    fiberId = holder(this.committed.state)?.id,
+  ): void {
+    const fiber = this.committed.state.fibers.find((f) => f.id === fiberId)
+    const site = this.currentSite(fiber)
     let execution: Execution | undefined
     const ok = this.edit((tx) => {
-      consume?.(tx)
-      const fiber = tx.draft.state.fibers[0]
-      if (!fiber) return
-      execution = new Execution(this.services(), tx, fiber)
-      if (delay) {
-        this.count()
-        execution.finish(execution.site)
-      } else execution.run(signal)
+      const draftFiber = tx.draft.state.fibers.find((f) => f.id === fiberId)
+      if (!draftFiber) return
+      execution = new Execution(this.services(), tx, draftFiber)
+      fn(execution)
     }, site)
     if (!ok || !execution) return
     for (const effect of execution.effects) {
       try {
-        this.options.host?.effect?.(effect)
+        this.callback(() => this.options.host?.effect?.(effect))
       } catch {
         /* Observational only. */
       }
     }
     this.ui(execution.ui)
   }
-  private drive(): void {
-    while (this.status === 'running') {
-      const fiber = this.committed.state.fibers[0]
-      const frame = fiber?.frames.at(-1)
-      if (!frame) break
-      const act = frame.path.at(-1)
-      if (act?.wait && act.wait.kind !== 'child') break
-      this.step(act?.wait?.kind === 'child' ? { kind: 'childDone' } : undefined)
+  private probe(): DeliveryContext {
+    const snapshot = this.committed
+    const index = indexSites(this.options, snapshot.state)
+    return {
+      options: this.options,
+      state: snapshot.state,
+      index,
+      atHandoff: handoff(this.options, snapshot.state, index),
+      env: (site) =>
+        readEnvironment(
+          this.options,
+          snapshot,
+          site,
+          (fn) => this.callback(fn),
+          () => this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick }),
+        ),
     }
   }
-  private event(event: DueEvent): void {
-    const site = this.currentSite()
-    if (event.kind === 'input') {
-      if (!this.committed.state.queue.some((e) => e.seq === event.event.seq)) return
-      const consume = (tx: Transaction): void => {
-        tx.draft.state.queue = tx.draft.state.queue.filter((e) => e.seq !== event.event.seq)
-      }
-      if (site?.act.wait?.kind === 'park')
-        this.step({ kind: 'input', input: event.event.input }, consume)
-      else {
-        this.edit(consume)
-        this.log({ kind: 'dropped-input', tick: this.committed.state.clock.tick })
-      }
-    } else {
-      const timer = event.timer
-      const consume = (tx: Transaction): void => {
-        tx.draft.state.timers = tx.draft.state.timers.filter((t) => t.id !== timer.id)
-      }
-      const exists = this.committed.state.timers.some((t) => t.id === timer.id)
-      const valid =
-        exists &&
-        site?.fiber.id === timer.fiber &&
-        (timer.instance
-          ? site.act.instance === timer.instance && site.act.wait?.kind === 'park'
-          : site.act.wait?.kind === 'delay')
-      if (valid) this.step(timer.instance ? { kind: 'timer' } : undefined, consume, !timer.instance)
-      else {
-        if (exists) this.edit(consume)
-        this.log({ kind: 'dropped-timer', tick: this.committed.state.clock.tick, id: timer.id })
-      }
+  private batch(): DueEvent[] {
+    const candidates = due(this.committed.state)
+    if (!candidates.length) return []
+    try {
+      const context = this.probe()
+      return candidates.filter((item) => {
+        if (item.kind === 'queued') {
+          const event = blockEvent(item.event)
+          return !event || delivery(context, event).kind !== 'defer'
+        }
+        const fiber = context.index?.fibers.get(item.timer.fiber)
+        return !fiber || fiber.kind === 'background' || fiber.id === context.index?.holder?.id
+      })
+    } catch (error) {
+      this.halt(error, this.currentSite())
+      return []
     }
+  }
+  private handoffEvent(): boolean {
+    try {
+      const context = this.probe()
+      return this.committed.state.queue.some((entry) => {
+        if (entry.tick > context.state.clock.tick) return false
+        const event = blockEvent(entry)
+        return event !== undefined && delivery(context, event).kind === 'background'
+      })
+    } catch (error) {
+      this.halt(error, this.currentSite())
+      return false
+    }
+  }
+  private dispatchBatch(events: DueEvent[]): void {
+    for (const event of events) {
+      if (this.stopped) break
+      this.event(event)
+      this.drive()
+    }
+  }
+  private settleHandoffs(): void {
+    while (this.drive() && this.status === 'running') this.dispatchBatch(this.batch())
+  }
+  /** Pause before a handoff so the ordered, frozen batch owns every dispatch. */
+  private drive(): boolean {
+    while (this.status === 'running') {
+      const fiber = holder(this.committed.state)
+      const frame = fiber?.frames.at(-1)
+      if (!frame) break
+      const state = this.committed.state
+      const event = state.queue.length > 0 && handoff(this.options, state) && this.handoffEvent()
+      if (this.stopped) break
+      if (event) return true
+      const act = frame.path.at(-1)
+      if (act?.wait && act.wait.kind !== 'child') break
+      this.execute((execution) =>
+        execution.run(act?.wait?.kind === 'child' ? { kind: 'childDone' } : undefined),
+      )
+    }
+    return false
+  }
+  private event(item: DueEvent): void {
+    let log: VmLogEntry | undefined
+    const fiberId = item.kind === 'timer' ? item.timer.fiber : holder(this.committed.state)?.id
+    // Invalid timers still have a dispatch step on the current holder.
+    const selected = this.committed.state.fibers.some((f) => f.id === fiberId)
+      ? fiberId
+      : holder(this.committed.state)?.id
+    if (!selected) {
+      if (item.kind === 'timer' && this.edit(() => this.count()))
+        this.log({
+          kind: 'dropped-timer',
+          tick: this.committed.state.clock.tick,
+          id: item.timer.id,
+        })
+      return
+    }
+    this.execute((execution) => {
+      const state = execution.tx.draft.state
+      if (item.kind === 'queued' && !state.queue.some((e) => e.seq === item.event.seq)) return
+      if (item.kind === 'queued') {
+        const event = blockEvent(item.event)
+        const result =
+          event &&
+          delivery(
+            {
+              options: this.options,
+              state,
+              env: (site) => execution.env(site, 'read'),
+            },
+            event,
+          )
+        if (result?.kind === 'defer') return
+        state.queue = state.queue.filter((e) => e.seq !== item.event.seq)
+        if (event && result) {
+          this.count()
+          if ('site' in result) deliver(execution, event, result)
+          else
+            log = {
+              kind: result.kind as 'dropped-event' | 'unhandled-event',
+              tick: state.clock.tick,
+              id: event.target,
+            }
+        } else {
+          const site = siteAt(this.options, execution.fiber)
+          if (site?.act.wait?.kind === 'park' && 'input' in item.event)
+            execution.run({ kind: 'input', input: item.event.input })
+          else {
+            this.count()
+            log = { kind: 'dropped-input', tick: state.clock.tick }
+          }
+        }
+      } else {
+        const timer = item.timer
+        if (execution.fiber.kind !== 'background' && execution.fiber.id !== holder(state)?.id)
+          return
+        const exists = state.timers.some((t) => t.id === timer.id)
+        const site = siteAt(this.options, execution.fiber)
+        const valid =
+          exists &&
+          site?.fiber.id === timer.fiber &&
+          (timer.instance
+            ? site.act.instance === timer.instance && site.act.wait?.kind === 'park'
+            : site.act.wait?.kind === 'delay')
+        state.timers = state.timers.filter((t) => t.id !== timer.id)
+        if (valid) {
+          if (timer.instance) execution.run({ kind: 'timer' })
+          else {
+            this.count()
+            execution.finish(execution.site)
+          }
+        } else {
+          this.count()
+          log = { kind: 'dropped-timer', tick: state.clock.tick, id: timer.id }
+        }
+      }
+    }, selected)
+    if (log && !this.stopped) this.log(log)
   }
   private ui(callbacks: UiCallback[]): void {
     for (const entry of callbacks) {

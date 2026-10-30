@@ -9,12 +9,13 @@ import type {
 
 import type { SeededRandom } from '../expr/random'
 import type { JsonObject, ReadonlyJson } from '../vm/state'
-import type { CommandItem } from '../vm/values'
+import type { CommandHandler, CommandItem } from '../vm/values'
 
 declare const outcomeBrand: unique symbol
 export type Outcome = (
   | { kind: 'done'; value: JsonValue }
-  | { kind: 'park'; data: JsonValue; wakeAfter?: number; foreground?: boolean }
+  | { kind: 'park'; data: JsonValue; wakeAfter?: number }
+  | { kind: 'detach'; data: JsonValue; wakeAfter?: number }
   | { kind: 'body'; data: JsonValue }
   | { kind: 'item'; id: string; data: JsonValue }
 ) & { readonly [outcomeBrand]: true }
@@ -22,7 +23,8 @@ export type Signal =
   | { kind: 'input'; input: JsonObject }
   | { kind: 'timer' }
   | { kind: 'childDone' }
-export type CancelReason = 'jump' | 'break' | 'resolve' | 'reset' | 'end'
+  | { kind: 'handled'; event: string; args: JsonValue[]; handler: string }
+export type CancelReason = 'jump' | 'break' | 'resolve' | 'reset' | 'end' | 'event' | 'interrupt'
 export interface ReadContext {
   readonly vars: ReadonlyJson<JsonObject>
   readonly persistent: ReadonlyJson<JsonObject>
@@ -41,11 +43,14 @@ export interface FunctionContext extends ReadContext {
 export interface MountContext extends ReadContext {
   readonly args: ReadonlyJson<JsonObject>
   readonly items: ReadonlyJson<CommandItem[]>
+  readonly handlers: ReadonlyJson<CommandHandler[]>
+  emit(name: string, ...args: JsonValue[]): void
 }
 export interface CommandContext extends MountContext, FunctionContext {
   effect(spec: JsonValue, options: { duration: number }): void
   done(value?: JsonValue): Outcome
-  park(data: JsonValue, options?: { wakeAfter?: number; foreground?: boolean }): Outcome
+  park(data: JsonValue, options?: { wakeAfter?: number }): Outcome
+  detach(data: JsonValue, options?: { wakeAfter?: number }): Outcome
   enterBody(data?: JsonValue): Outcome
   enterItem(id: string, data?: JsonValue): Outcome
 }

@@ -287,7 +287,7 @@ BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 
 绑定器允许独立调用语句（无 target 的 `core.set`）最外层调用 `write` 函数；其参数及其他表达式不允许 `write`。`IRValue` 标为 `reactive: true` 的表达式只允许 `read`，包含嵌套和未执行分支中的调用。`@when` 尚未实现，后续复用响应式检查。文本值的插值、标签参数、动作参数、内联指令参数和文字列表项同样只允许 `read`，由同一个表达式位置检查报告 HS2220；`text` 参数的 `$(…)` 写法也受此约束。效果不会写入 IR，不改变执行签名或锁文件。
 
-`ArgSchema.default?: JsonValue` 为运行时补齐的 JSON 默认值，`CommandSchema.waits?: boolean` 为默认动效等待标志；两者不写入 IR。`createRegistry` 通过现有 `registry.problems` 报告非法默认值（HS2146）和非布尔 waits（HS2147），包含嵌套参数、事件、标签与返回 schema 的默认值。
+`ArgSchema.default?: JsonValue` 为运行时补齐的 JSON 默认值，`CommandSchema.waits?: boolean` 为默认动效等待标志，`foreground?: boolean` / `yieldable?: boolean` 为前台指令与可让出停靠标志；这些字段不写入 IR。`createRegistry` 通过现有 `registry.problems` 报告非法默认值（HS2146）和非布尔 waits/foreground/yieldable（HS2147，消息包含字段名），包含嵌套参数、事件、标签与返回 schema 的默认值。
 
 公共导出 `textArguments(schema): Set<string>` 是执行签名、文本哈希与 VM 参数保存分区共用的分类。测试环境通过专用 `@hoshigraph/script/testing` 导出 `samplePlugins`、`sampleCharacters`、`testEnvironment`，不进入主入口。
 
@@ -397,7 +397,7 @@ BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 | HS2145 | 函数 schema 的 `effect` 不是 `read`、`random` 或 `write` | `registry.problems`，附插件名，无源码区间 |
 | HS2218 | `write` 函数未处于无目标调用语句的最外层 | 调用表达式 |
 | HS2146 | 参数 default 不是 JSON 值 | `registry.problems`，附插件名，无源码区间 |
-| HS2147 | 指令 waits 不是布尔值 | `registry.problems`，附插件名，无源码区间 |
+| HS2147 | 指令 waits/foreground/yieldable 不是布尔值 | `registry.problems`，附插件名，无源码区间 |
 | HS2220 | 文本表达式调用 `random` 或 `write` 函数 | 调用表达式 |
 | HS2219 | 响应式表达式调用 `random` 或 `write` 函数 | 调用表达式 |
 

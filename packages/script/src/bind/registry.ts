@@ -17,6 +17,8 @@ export interface PluginSchemas {
 }
 export interface CommandSchema {
   waits?: boolean
+  foreground?: boolean
+  yieldable?: boolean
   flow?: 'next' | 'never' | 'body' | 'select' | 'resolve'
   args?: Record<string, ArgSchema>
   modifiers?: string[]
@@ -162,8 +164,9 @@ export function createRegistry(
         report('HS2142', { name }, plugin.id)
         continue
       }
-      if (schema.waits !== undefined && typeof schema.waits !== 'boolean')
-        report('HS2147', { name: `${plugin.id}.${name}` }, plugin.id)
+      for (const field of ['waits', 'foreground', 'yieldable'] as const)
+        if (schema[field] !== undefined && typeof schema[field] !== 'boolean')
+          report('HS2147', { name: `${plugin.id}.${name}`, field }, plugin.id)
       if (schema.returns) checkArg(schema.returns, `${plugin.id}.${name}.returns`, plugin.id)
       for (const [event, value] of Object.entries(schema.events ?? {}))
         value.args?.forEach((arg, index) => {
