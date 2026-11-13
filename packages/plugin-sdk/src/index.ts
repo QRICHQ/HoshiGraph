@@ -3,6 +3,7 @@ import type { CommandDefinition, GameConfig, PluginDefinition } from '@hoshigrap
 
 export type {
   CancelReason,
+  CharacterTable,
   CommandContext,
   CommandDefinition,
   CommandLifecycle,
@@ -10,6 +11,7 @@ export type {
   FunctionDefinition,
   GameConfig,
   Input,
+  JsonObject,
   ModifierDefinition,
   MotionDefinition,
   MountContext,
@@ -19,12 +21,16 @@ export type {
   PluginMeta,
   Prompt,
   ReadContext,
+  ReadonlyJson,
+  ReadonlyValue,
   Signal,
   SliceDefinition,
   TagDefinition,
   TransitionDefinition,
   Update,
 } from '@hoshigraph/core'
+
+export type { JsonValue } from '@hoshigraph/script'
 
 export function definePlugin<T extends PluginDefinition>(definition: T): T {
   return definition

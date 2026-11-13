@@ -182,20 +182,3 @@ export function loadVm(
   if (result.kind !== 'resumed') throw new Error(JSON.stringify(result.report))
   return result.vm
 }
-
-/** C3 stage-3g probe; replace with std-vn in stage 4 (D137). */
-export function textSpeedStub(): CommandDefinition {
-  return {
-    foreground: true,
-    run: (ctx) => ctx.park({ at: ctx.now, complete: false }),
-    wake(ctx, data, signal) {
-      if (signal.kind !== 'input') return ctx.park(data)
-      const parked = data as { at: number; complete: boolean }
-      const speed = typeof ctx.settings.textSpeed === 'number' ? ctx.settings.textSpeed : 40
-      if (!parked.complete && ctx.now - parked.at < 5 * speed)
-        return ctx.park({ ...parked, complete: true })
-      return ctx.done()
-    },
-    prompt: () => ({ kind: 'say', show: 'hello', default: { kind: 'action', name: 'advance' } }),
-  }
-}

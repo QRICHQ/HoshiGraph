@@ -17,6 +17,7 @@ export type RuntimeOptions = Pick<
   | 'functions'
   | 'slices'
   | 'data'
+  | 'characters'
   | 'game'
   | 'content'
   | 'migrate'
@@ -105,6 +106,12 @@ export async function runtimeOptions(
   }
   if (diagnostics.items.length) return { diagnostics: diagnostics.items }
   const { config, runtime } = project
+  const characters = Object.fromEntries(
+    Object.entries(project.characters).map(([id, { name, groups }]) => [
+      id,
+      { ...(name === undefined ? {} : { name }), groups },
+    ]),
+  )
   return {
     options: {
       program,
@@ -113,12 +120,14 @@ export async function runtimeOptions(
       functions: runtime.functions,
       slices: runtime.slices,
       data,
+      characters,
       ...(config.id === undefined
         ? {}
         : { game: { id: config.id, version: config.version ?? '0.0.0' } }),
       content: {
         ir: createHash('sha256').update(JSON.stringify(program)).digest('hex'),
         data: createHash('sha256').update(canonicalJson(data)).digest('hex'),
+        characters: createHash('sha256').update(canonicalJson(characters)).digest('hex'),
         plugins: Object.fromEntries(project.plugins.map((plugin) => [plugin.id, plugin.version])),
       },
       ...(config.migrate === undefined ? {} : { migrate: config.migrate }),

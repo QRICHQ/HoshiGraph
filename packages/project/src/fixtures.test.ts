@@ -32,7 +32,10 @@ for (const sample of samples) {
     for (const plugin of loaded.project.plugins)
       expect(plugin.schemas).toEqual(samplePlugins.find((schema) => schema.id === plugin.id))
     for (const [name, character] of Object.entries(loaded.project.characters))
-      expect(character).toEqual(sampleCharacters[name])
+      expect({
+        groups: character.groups,
+        ...(character.motions === undefined ? {} : { motions: character.motions }),
+      }).toEqual(sampleCharacters[name])
     const result = await compileProject(loaded.project)
     if (!result.compile) throw new Error('source read failed')
     expect(result.diagnostics).toEqual([])

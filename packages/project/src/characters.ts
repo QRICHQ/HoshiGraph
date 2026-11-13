@@ -1,10 +1,10 @@
 import path from 'node:path'
-import { type BindEnvironment, isIdentifier, type TextRange } from '@hoshigraph/script'
+import { isIdentifier, type TextRange } from '@hoshigraph/script'
 import { isMap, isNode, isScalar, isSeq } from 'yaml'
 import { ProjectDiagnostics } from './diagnostics'
 import { comparePaths, defineEntry, expectField, isIdentifierValue, nonempty } from './internal'
 import { readSource } from './source'
-import type { ProjectDiagnostic } from './types'
+import type { ProjectCharacters, ProjectDiagnostic } from './types'
 import { parseYaml } from './yaml'
 
 function rangeOf(node: unknown, fallback: TextRange): TextRange {
@@ -16,8 +16,8 @@ function scalar(node: unknown): unknown {
 export async function loadCharacters(
   root: string,
   files: string[],
-): Promise<{ characters: BindEnvironment['characters']; diagnostics: ProjectDiagnostic[] }> {
-  const characters: BindEnvironment['characters'] = {}
+): Promise<{ characters: ProjectCharacters; diagnostics: ProjectDiagnostic[] }> {
+  const characters: ProjectCharacters = {}
   const diagnostics = new ProjectDiagnostics()
   for (const file of [...files].sort(comparePaths)) {
     const name = path.posix.basename(file, '.yaml')
@@ -51,9 +51,11 @@ export async function loadCharacters(
         diagnostics.report('HS5105', { path, expected }, { file, range: rangeOf(node, whole) }),
       )
     const mapping = doc.contents
+    let displayName: string | undefined
     if (mapping.has('name')) {
       const node = mapping.get('name', true)
-      check(scalar(node), nonempty, 'name', 'a nonempty string', node)
+      const value = scalar(node)
+      if (check(value, nonempty, 'name', 'a nonempty string', node)) displayName = value
     }
     const groups: Record<string, string[]> = {}
     if (mapping.has('sprite')) {
@@ -105,6 +107,7 @@ export async function loadCharacters(
     if (diagnostics.items.length === before)
       defineEntry(characters, name, {
         groups,
+        ...(displayName === undefined ? {} : { name: displayName }),
         ...(motions === undefined ? {} : { motions }),
       })
   }

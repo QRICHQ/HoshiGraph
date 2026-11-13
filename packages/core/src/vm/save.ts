@@ -6,6 +6,7 @@ import type { Vm } from './vm'
 export interface ContentId {
   ir: string
   data?: string
+  characters?: string
   plugins: Record<string, string>
 }
 export interface GameId {
@@ -67,6 +68,7 @@ export function validateSave(value: unknown, prefix = ''): asserts value is Save
     const c = record(save.content, '/content')
     string(c.ir, '/content/ir')
     optional(c, 'data', '/content', string)
+    optional(c, 'characters', '/content', string)
     for (const [k, v] of Object.entries(record(c.plugins, '/content/plugins')))
       string(v, `/content/plugins/${pointer(k)}`)
   }

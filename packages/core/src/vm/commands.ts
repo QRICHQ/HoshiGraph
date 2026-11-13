@@ -135,6 +135,9 @@ export function readEnvironment(
             get block() {
               return check() ? (own(state.blocks, site.node.id)?.state ?? null) : undefined
             },
+            get characters() {
+              return check() ? (options.characters ?? {}) : undefined
+            },
             get settings() {
               return check() ? settings() : undefined
             },
@@ -198,6 +201,9 @@ export function capability(
     },
     get block() {
       return check() ? tx.view(own(tx.draft.state.blocks, site.node.id)?.state ?? null) : undefined
+    },
+    get characters() {
+      return check() ? (options.characters ?? {}) : undefined
     },
     get settings() {
       return check() ? services.settings() : undefined

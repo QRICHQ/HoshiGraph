@@ -8,19 +8,21 @@ async function character(text: string, name = 'hina') {
   await write(root, file, text)
   return loadCharacters(root, [file])
 }
-it('有效角色只投影组和动作名，忽略描述字段', async () => {
+it('有效角色保留显示名并投影组和动作名，忽略描述字段', async () => {
   expect(
     await character(
       'name: 日菜\ncolor: 42\nsprite:\n  type: layered\n  groups:\n    face: [smile, shy]\n    empty: []\nmotions:\n  peek: { any: [value] }\nunknown: true\n',
     ),
   ).toEqual({
-    characters: { hina: { groups: { face: ['smile', 'shy'], empty: [] }, motions: ['peek'] } },
+    characters: {
+      hina: { name: '日菜', groups: { face: ['smile', 'shy'], empty: [] }, motions: ['peek'] },
+    },
     diagnostics: [],
   })
 })
 it('未提供动作时省略 motions，YAML 1.2 将 yes 当字符串', async () => {
   expect(await character('name: yes\nsprite: {}')).toEqual({
-    characters: { hina: { groups: {} } },
+    characters: { hina: { name: 'yes', groups: {} } },
     diagnostics: [],
   })
 })

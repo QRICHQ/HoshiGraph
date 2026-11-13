@@ -70,7 +70,10 @@ export class Vm {
     if (options.dev) deepFreeze(this.preferences)
     this.reads = new Set(options.read)
     this.immer = new Immer({ autoFreeze: options.dev ?? false })
-    if (options.dev) deepFreeze(options.data)
+    if (options.dev) {
+      deepFreeze(options.data)
+      deepFreeze(options.characters)
+    }
     this.committed = snapshot ?? initial(options)
     if (options.dev) deepFreeze(this.committed)
     this.indexHolder()

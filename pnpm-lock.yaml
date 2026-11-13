@@ -129,6 +129,28 @@ importers:
 
   packages/script: {}
 
+  plugins/std-audio:
+    dependencies:
+      '@hoshigraph/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
+  plugins/std-stage:
+    dependencies:
+      '@hoshigraph/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
+  plugins/std-vn:
+    dependencies:
+      '@hoshigraph/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+    devDependencies:
+      '@hoshigraph/plugin-std-stage':
+        specifier: workspace:*
+        version: link:../std-stage
+
 packages:
 
   '@biomejs/biome@2.6.3':

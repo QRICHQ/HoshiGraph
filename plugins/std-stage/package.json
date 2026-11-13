@@ -1,0 +1,32 @@
+{
+  "name": "@hoshigraph/plugin-std-stage",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "hoshigraph": {
+    "kind": "plugin",
+    "id": "stage",
+    "engine": "^0.0.0",
+    "runtime": "./dist/runtime.js",
+    "provides": [
+      "stage"
+    ]
+  },
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/plugin-sdk": "workspace:*"
+  }
+}

@@ -188,7 +188,7 @@ motions:
   peek: preset:peek_from_side
 ```
 
-M1 只校验绑定需要的字段，其余字段（`color`、`side_image`、`sprite.type`、`idle`、`voice`……）原样忽略，由 M2 的舞台补全规范：
+M1 校验显示名和绑定需要的字段，其余字段（`color`、`side_image`、`sprite.type`、`idle`、`voice`……）原样忽略，由 M2 的舞台补全规范：
 
 | 字段 | 规则 |
 |---|---|
@@ -200,7 +200,7 @@ M1 只校验绑定需要的字段，其余字段（`color`、`side_image`、`spr
 
 字段不合法时报 HS5105，该角色不进入角色表。YAML 文件的诊断带有区间（指向出错的节点），这是唯一带区间的项目诊断。
 
-结果：`characters[名字] = { groups: sprite.groups ?? {}, motions?: motions 的键 }`（没有 `motions` 时省略该键）。
+结果：`characters[名字] = { name?, groups: sprite.groups ?? {}, motions?: motions 的键 }`（没有 `name` 或 `motions` 时省略对应键）。运行时投影为 `{name?, groups}`，通过 `ctx.characters` 读取（D143）。
 
 ---
 
@@ -310,8 +310,9 @@ interface PluginRuntime {
 | `entry` | `config.entry` |
 | `commands`、`functions`、`slices` | `project.runtime` |
 | `data` | `program.data` 中的每个名字 → 读取 `data/<路径>`（D88）的 YAML，结果必须是 JSON 值 |
+| `characters` | `project.characters` 投影为 `{角色id: {name?, groups}}`，不包含编译期动作名 |
 | `game` | 配置有 `id` 时为 `{ id, version: config.version ?? '0.0.0' }`，否则没有 |
-| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, data: canonicalJson(data) 的 SHA-256 十六进制, plugins: project.plugins 的 id → 版本 }`；没有数据表时 data 对 `{}` 计算，见 [D140](../../docs/09-decisions.md) |
+| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, data: canonicalJson(data) 的 SHA-256 十六进制, characters: canonicalJson(characters) 的 SHA-256 十六进制, plugins: project.plugins 的 id → 版本 }`；没有数据表或角色时对应字段对 `{}` 计算，见 D143 与 [D140](../../docs/09-decisions.md) |
 | `migrate` | `config.migrate` |
 
 - 种子、已读记录、持久状态、回滚容量、开发模式与宿主回调（`host`）由运行它的一方给出（`hoshi run`、测试工具、外壳）。

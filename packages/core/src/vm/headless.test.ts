@@ -435,3 +435,61 @@ it('公开 emit 沿活动链向外找声明，过期纪元和不等待实例拒�
   expect(logs).toMatchObject([{ kind: 'stale-context' }])
   expect(vm.state.queue).toHaveLength(1)
 })
+
+it('character tables are deeply readonly in every context, and default to empty', () => {
+  const table = { hina: { name: 'Hina', groups: { face: ['smile'] } } }
+  const seen: string[] = []
+  const check = (ctx: Pick<MountContext, 'characters'>, label: string) => {
+    expect(ctx.characters).toBe(table)
+    expect(ctx.characters).toEqual({ hina: { name: 'Hina', groups: { face: ['smile'] } } })
+    expect(Object.isFrozen(ctx.characters.hina?.groups.face)).toBe(true)
+    seen.push(label)
+  }
+  const opts = setup({
+    ...parked,
+    args: { x: { type: 'number', reactive: true } },
+    run(ctx) {
+      check(ctx, 'run')
+      return ctx.park(null)
+    },
+    wake(ctx) {
+      check(ctx, 'wake')
+      return ctx.done()
+    },
+    mount(ctx) {
+      check(ctx, 'mount')
+    },
+    prompt(ctx) {
+      check(ctx, 'prompt')
+      return { kind: 'x' }
+    },
+  })
+  opts.characters = table
+  opts.functions = {
+    character: {
+      minArgs: 0,
+      call(ctx) {
+        check(ctx, 'function')
+        return 1
+      },
+    },
+  }
+  const first = opts.program.labels.start?.body[0]
+  if (!first) throw new Error('missing node')
+  first.args = { x: { expr: { call: 'character', args: [] } } }
+  const vm = Vm.start(opts)
+  expect(Object.isFrozen(table)).toBe(true)
+  expect(() => table.hina.groups.face.push('sad')).toThrow(TypeError)
+  vm.prompt()
+  vm.input({ kind: 'next' })
+  vm.advance(0)
+  expect(seen).toEqual(expect.arrayContaining(['run', 'wake', 'mount', 'prompt', 'function']))
+  Vm.start(
+    setup({
+      run(ctx) {
+        expect(ctx.characters).toEqual({})
+        return ctx.done()
+      },
+    }),
+  )
+})

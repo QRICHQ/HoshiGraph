@@ -31,11 +31,15 @@ export interface LoadedPlugin {
   manifest: PluginManifest
   schemas: PluginSchemas
 }
+export type ProjectCharacters = Record<
+  string,
+  BindEnvironment['characters'][string] & { name?: string }
+>
 export interface Project {
   location: ProjectLocation
   files: ProjectFiles
   config: ProjectConfig
-  characters: BindEnvironment['characters']
+  characters: ProjectCharacters
   plugins: LoadedPlugin[]
   runtime: PluginRuntime
   env: BindEnvironment

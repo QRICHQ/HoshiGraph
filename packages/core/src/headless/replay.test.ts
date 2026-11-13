@@ -1,9 +1,7 @@
 import { expect, it } from 'vitest'
 import type { Recording, VmOptions } from '../index'
 import { Recorder, replay, Vm } from '../index'
-import { end, node, options, program, set, textSpeedStub } from '../vm/test-support'
-import { sequence } from './answers'
-import { drive } from './drive'
+import { end, node, options, program, set } from '../vm/test-support'
 
 function setup(): VmOptions {
   return options(
@@ -131,24 +129,6 @@ it('多次回滚前滚、分支清除前滚、出错后回滚全都可重放', (
   expect(result.applied).toBe(r.entries.length)
   expect(result.vm?.state).toEqual(vm.state)
 })
-it('C3 文字速度改变同组回答的结果，中途设置被录制且重放一致（阶段 4 改用 std-vn，D137）', () => {
-  const opts = options(program([node('say', 'p.say'), end]), { 'p.say': textSpeedStub() })
-  const answers = [{ input: { kind: 'action', name: 'advance' } }] as const
-  const fast = Vm.start({ ...opts, settings: { textSpeed: 0 } }),
-    slow = Vm.start({ ...opts, settings: { textSpeed: 40 } })
-  expect(drive(fast, sequence(answers)).outcome).toBe('ended')
-  expect(drive(slow, sequence(answers)).outcome).toBe('stopped')
-  const rec = Recorder.start({ ...opts, settings: { textSpeed: 40 } })
-  rec.vm.input({ kind: 'setting', name: 'textSpeed', value: 0 })
-  expect(drive(rec.vm, sequence(answers)).outcome).toBe('ended')
-  const r = rec.recording()
-  expect(r.entries[0]).toMatchObject({ op: 'input', input: { kind: 'setting', value: 0 } })
-  expect(replay(r, opts).ok).toBe(true)
-  expect(replay(r, opts).vm?.state).toEqual(replay(r, opts).vm?.state)
-  if (r.entries[0]?.op === 'input') r.entries[0].input.value = 40
-  expect(replay(r, opts).divergence).toMatchObject({ entry: 0, reason: 'hash' })
-})
-
 it('无 maxArgs 的函数参数错误诊断仍为 JSON，可录制和重放', () => {
   const opts = options(
     program([set('bad', 'value', { call: 'p.fn', args: [] }), end]),
@@ -165,4 +145,23 @@ it('无 maxArgs 的函数参数错误诊断仍为 JSON，可录制和重放', ()
   })
   expect(rec.vm.diagnostic?.params).not.toHaveProperty('max')
   expect(replay(rec.recording(), opts).ok).toBe(true)
+})
+
+it('character content identifiers survive save and recording validation and detect changes', () => {
+  const opts = { ...setup(), content: { ir: 'ir', characters: 'characters-v1', plugins: {} } }
+  const recorder = Recorder.start(opts)
+  expect(Vm.load(opts, recorder.vm.save()).kind).toBe('resumed')
+  expect(replay(recorder.recording(), opts)).toMatchObject({ ok: true, contentChanged: false })
+  const changed = { ...opts, content: { ...opts.content, characters: 'characters-v2' } }
+  expect(replay(recorder.recording(), changed)).toMatchObject({ ok: true, contentChanged: true })
+  expect(Vm.load(changed, recorder.vm.save()).report.contentChanged).toBe(true)
+  const save = recorder.vm.save()
+  expect(() =>
+    Vm.load(opts, { ...save, content: { ...save.content, characters: 42 } } as never),
+  ).toThrow()
+  const recording = recorder.recording()
+  expect(() =>
+    replay({ ...recording, content: { ...recording.content, characters: 42 } }, opts),
+  ).toThrow()
+  expect(replay(Recorder.start(setup()).recording(), setup()).ok).toBe(true)
 })

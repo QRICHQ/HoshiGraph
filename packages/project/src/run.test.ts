@@ -50,6 +50,7 @@ it('内容哈希稳定且取决于 IR，插件版本包含只有 schema 的插�
   expect(first.options?.content).toEqual({
     ir: createHash('sha256').update(JSON.stringify(ir)).digest('hex'),
     data: createHash('sha256').update('{}').digest('hex'),
+    characters: createHash('sha256').update('{}').digest('hex'),
     plugins: { runtime: '1.0.0', schemas: '2.0.0' },
   })
   expect(loaded.runtime.plugins).toEqual({ runtime: '1.0.0' })
@@ -212,4 +213,27 @@ it('样例 04 数据哈希稳定，复制后修改数据表改变哈希，没有
   expect(changed.options?.content?.ir).toBe(first.options?.content?.ir)
   const empty = await runtimeOptions(loaded.project, { ...ir, data: {} })
   expect(empty.options?.content?.data).toBe(createHash('sha256').update('{}').digest('hex'))
+})
+
+it('runtime characters retain names and groups, exclude motions, and affect the content hash', async () => {
+  const loaded = await project()
+  loaded.characters = { hina: { name: 'Hina', groups: { face: ['smile'] }, motions: ['jump'] } }
+  const first = await runtimeOptions(loaded, program([]))
+  const table = { hina: { name: 'Hina', groups: { face: ['smile'] } } }
+  expect(first.options?.characters).toEqual(table)
+  expect(first.options?.content?.characters).toBe(
+    createHash('sha256').update(canonicalJson(table)).digest('hex'),
+  )
+  const hina = loaded.characters.hina
+  if (!hina) throw new Error('missing character')
+  hina.name = 'New name'
+  const renamed = await runtimeOptions(loaded, program([]))
+  expect(renamed.options?.content?.characters).not.toBe(first.options?.content?.characters)
+  hina.groups = { expression: ['smile'] }
+  const regrouped = await runtimeOptions(loaded, program([]))
+  expect(regrouped.options?.content?.characters).not.toBe(renamed.options?.content?.characters)
+  hina.motions = ['wave']
+  expect((await runtimeOptions(loaded, program([]))).options?.content?.characters).toBe(
+    regrouped.options?.content?.characters,
+  )
 })

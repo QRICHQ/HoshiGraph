@@ -1,0 +1,35 @@
+{
+  "name": "@hoshigraph/plugin-std-vn",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "hoshigraph": {
+    "kind": "plugin",
+    "id": "vn",
+    "engine": "^0.0.0",
+    "runtime": "./dist/runtime.js",
+    "optionalDependsOn": {
+      "stage": "^0.0.0"
+    }
+  },
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/plugin-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@hoshigraph/plugin-std-stage": "workspace:*"
+  }
+}

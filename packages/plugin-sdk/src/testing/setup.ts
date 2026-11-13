@@ -24,7 +24,7 @@ export type TestPlugin =
 export interface HeadlessSetup {
   script: string | { path: string; text: string }[]
   plugins: TestPlugin[]
-  characters?: BindEnvironment['characters']
+  characters?: BindEnvironment['characters'] & VmOptions['characters']
   data?: JsonObject
   entry?: string
   seed?: number
@@ -75,6 +75,7 @@ export function prepare(setup: HeadlessSetup): VmOptions {
     seed: setup.seed ?? 0,
     dev: setup.dev ?? true,
     data: setup.data,
+    characters: setup.characters,
     settings: setup.settings,
     persistent: setup.persistent,
     read: setup.read,

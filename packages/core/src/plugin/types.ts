@@ -8,7 +8,7 @@ import type {
 } from '@hoshigraph/script'
 
 import type { SeededRandom } from '../expr/random'
-import type { JsonObject, Prompt, ReadonlyJson } from '../vm/state'
+import type { CharacterTable, JsonObject, Prompt, ReadonlyJson } from '../vm/state'
 import type { CommandHandler, CommandItem } from '../vm/values'
 
 declare const outcomeBrand: unique symbol
@@ -26,6 +26,7 @@ export type Signal =
   | { kind: 'handled'; event: string; args: JsonValue[]; handler: string }
 export type CancelReason = 'jump' | 'break' | 'resolve' | 'reset' | 'end' | 'event' | 'interrupt'
 export interface ReadContext {
+  readonly characters: ReadonlyJson<CharacterTable>
   isRead(id: string): boolean
   readonly vars: ReadonlyJson<JsonObject>
   readonly persistent: ReadonlyJson<JsonObject>

@@ -135,7 +135,9 @@ export interface VmLogEntry {
   message?: string
   id?: string
 }
+export type CharacterTable = Record<string, { name?: string; groups: Record<string, string[]> }>
 export interface VmOptions {
+  characters?: CharacterTable
   program: IRProgram
   commands: Record<string, CommandDefinition>
   functions?: Record<string, FunctionDefinition>
