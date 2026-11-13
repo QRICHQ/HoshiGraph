@@ -1,0 +1,254 @@
+import type { PluginDefinition } from '@hoshigraph/core'
+import { expect, it } from 'vitest'
+import { checkReplay, checkSaveRoundTrip, runHeadless } from './index'
+
+const plugin: PluginDefinition = {
+  id: 'p',
+  setup(api) {
+    api.command('say', {
+      foreground: true,
+      run: (ctx) => ctx.park(null),
+      wake: (ctx) => ctx.done(),
+      prompt: () => ({ kind: 'say', show: 'hello', default: { kind: 'next' } }),
+    })
+    api.command('choice', {
+      foreground: true,
+      run: (ctx) => ctx.park(null),
+      wake(ctx, data, signal) {
+        if (signal.kind === 'input') {
+          ctx.update('vars', (vars) => {
+            vars.selected = signal.input.index ?? null
+          })
+          return ctx.done()
+        }
+        return ctx.park(data)
+      },
+      prompt: () => ({
+        kind: 'choice',
+        options: [0, 1].map((index) => ({
+          label: String(index),
+          input: { kind: 'choice', index },
+        })),
+      }),
+    })
+    api.command('event', {
+      foreground: true,
+      events: { click: {} },
+      body: 'clauses',
+      run: (ctx) => ctx.park(null),
+      wake: (ctx) => ctx.done(),
+      prompt: () => ({ kind: 'event' }),
+    })
+    api.command('timer', {
+      foreground: true,
+      run: (ctx) => ctx.park(null, { wakeAfter: 5 }),
+      wake: (ctx) => ctx.done(),
+      prompt: () => ({ kind: 'timer' }),
+    })
+  },
+}
+const script =
+  '#start\n@p.say\n@p.choice\n@p.say\n@p.choice\n@p.say\n@p.choice\n@p.event\n  @on click\n    @resolve\n@p.timer\n@p.timer\n@end good\n'
+
+it('内联剧本完整测试 API：advanceUntil 各形式、choose/answer/input/emit/wait/last/transcript/ending', () => {
+  const game = runHeadless({ script, plugins: [plugin] })
+  expect(game.ending).toBeUndefined()
+  expect(game.last('say')).toEqual({ kind: 'say', show: 'hello' })
+  expect(game.advanceUntil('choice').prompt?.kind).toBe('choice')
+  expect(game.last('say')).toEqual({ kind: 'say', show: 'hello' })
+  game.choose(1)
+  expect(game.state.vars.selected).toBe(1)
+  expect(game.advanceUntil('p.choice').node.op).toBe('p.choice')
+  game.answer({ option: 0 })
+  expect(game.state.vars.selected).toBe(0)
+  expect(game.advanceUntil((site) => site.prompt?.kind === 'choice').prompt?.kind).toBe('choice')
+  game.input({ kind: 'choice', index: 1 })
+  expect(game.advanceUntil().prompt?.kind).toBe('event')
+  game.emit('click')
+  expect(game.prompt()?.prompt?.kind).toBe('timer')
+  game.wait('next')
+  game.wait(5)
+  expect(game.status).toBe('ended')
+  expect(game.ending).toBe('good')
+  expect(game.transcript).toHaveLength(9)
+  expect(game.transcript[6]?.answer).toEqual({ emit: { name: 'click', args: [] } })
+  expect(game.transcript[6]?.input).toMatchObject({ kind: 'event', name: 'click' })
+  expect(game.recording().entries.some((e) => e.op === 'input' && e.input.kind === 'event')).toBe(
+    true,
+  )
+  expect(checkReplay(game).ok).toBe(true)
+  expect(game.replay().ok).toBe(true)
+  expect(() => game.emit('click')).toThrow('no current prompt')
+  expect(() => game.advanceUntil()).toThrow(/ended at/)
+  expect(game.last('missing')).toBeUndefined()
+})
+it('drive 薄包装和 checkSaveRoundTrip 共享内核实现', () => {
+  const setup = { script: '#start\n@p.say\n@p.choice\n@end good\n', plugins: [plugin] }
+  const game = runHeadless(setup)
+  expect(game.drive([{ option: 1 }])).toMatchObject({ outcome: 'ended', ending: 'good' })
+  expect(game.transcript).toHaveLength(2)
+  expect(checkSaveRoundTrip(setup, [{ option: 1 }])).toEqual({ ok: true, points: 2, failures: [] })
+  expect(checkSaveRoundTrip(setup, [{ option: 0 }], { at: [1] }).points).toBe(1)
+})
+it('编译错误、注册失败、服务问题和 registry 问题列出每个问题', () => {
+  expect(() => runHeadless({ script: '#start\n@unknown\n@end\n', plugins: [] })).toThrow(
+    /main\.hoshi:2:\d+ HS\d+ /,
+  )
+  expect(() =>
+    runHeadless({
+      script: '#start\n@end\n',
+      plugins: [
+        {
+          id: 'bad',
+          setup() {
+            throw new Error('boom')
+          },
+        },
+      ],
+    }),
+  ).toThrow(/plugin bad:.*boom/)
+  expect(() =>
+    runHeadless({
+      script: '#start\n@end\n',
+      plugins: [
+        {
+          id: 'needs',
+          setup(api) {
+            api.use('missing')
+          },
+        },
+      ],
+    }),
+  ).toThrow(/plugin needs:.*missing/)
+  expect(() =>
+    runHeadless({
+      script: '#start\n@end\n',
+      plugins: [
+        {
+          id: 'reserved',
+          setup(api) {
+            api.fn('len', { minArgs: 1, call: () => 1 })
+          },
+        },
+      ],
+    }),
+  ).toThrow(/plugin reserved: HS2148/)
+  expect(() =>
+    runHeadless({ script: '#start\n@unknown\n@end\n', plugins: [plugin, plugin] }),
+  ).toThrow(/plugin p:.*duplicate-plugin[\s\S]*main.hoshi:2:/)
+})
+it('依赖按给出的顺序注册，不静默排序', () => {
+  const order: string[] = []
+  const provider: PluginDefinition = {
+    id: 'provider',
+    setup(api) {
+      order.push('provider')
+      api.provide('svc', { read: () => 1 })
+    },
+  }
+  const consumer: PluginDefinition = {
+    id: 'consumer',
+    setup(api) {
+      order.push('consumer')
+      api.use('svc')
+    },
+  }
+  const plugins = [
+    { definition: provider, provides: ['svc'] },
+    { definition: consumer, dependsOn: ['provider'] },
+  ]
+  runHeadless({ script: '#start\n@end\n', plugins })
+  expect(order).toEqual(['provider', 'consumer'])
+  expect(() => runHeadless({ script: '#start\n@end\n', plugins: [...plugins].reverse() })).toThrow(
+    /plugin consumer:.*missing/,
+  )
+})
+it('模块级计数器插件重放发散，setup 内局部计数器由新实例重新创建', () => {
+  let moduleCounter = 0
+  const bad: PluginDefinition = {
+    id: 'bad',
+    setup(api) {
+      api.command('count', {
+        run(ctx) {
+          ctx.update('vars', (vars) => {
+            vars.n = ++moduleCounter
+          })
+          return ctx.done()
+        },
+      })
+    },
+  }
+  const badGame = runHeadless({ script: '#start\n@bad.count\n@end\n', plugins: [bad] })
+  expect(checkReplay(badGame)).toMatchObject({
+    ok: false,
+    divergence: { entry: -1, reason: 'hash' },
+  })
+  const good: PluginDefinition = {
+    id: 'good',
+    setup(api) {
+      let counter = 0
+      api.command('count', {
+        run(ctx) {
+          ctx.update('vars', (vars) => {
+            vars.n = ++counter
+          })
+          return ctx.done()
+        },
+      })
+    },
+  }
+  expect(
+    checkReplay(runHeadless({ script: '#start\n@good.count\n@end\n', plugins: [good] })).ok,
+  ).toBe(true)
+})
+it('advanceUntil 的 halted/stuck/limit 错误包含结果和位置', () => {
+  const halt: PluginDefinition = {
+    id: 'halt',
+    setup(api) {
+      api.command('fail', {
+        run() {
+          throw new Error('bad')
+        },
+      })
+    },
+  }
+  expect(() =>
+    runHeadless({ script: '#start\n@halt.fail\n@end\n', plugins: [halt] }).advanceUntil(),
+  ).toThrow(/halted at start\//)
+  const stuck: PluginDefinition = {
+    id: 'stuck',
+    setup(api) {
+      api.command('park', { run: (ctx) => ctx.park(null) })
+    },
+  }
+  expect(() =>
+    runHeadless({ script: '#start\n@stuck.park\n@end\n', plugins: [stuck] }).advanceUntil(),
+  ).toThrow(/stuck at start\//)
+  const timer: PluginDefinition = {
+    id: 'timer',
+    setup(api) {
+      api.command('park', {
+        run: (ctx) => ctx.park(null, { wakeAfter: 86400001 }),
+        wake: (ctx) => ctx.park(null, { wakeAfter: 86400001 }),
+      })
+    },
+  }
+  expect(() =>
+    runHeadless({ script: '#start\n@timer.park\n@end\n', plugins: [timer] }).advanceUntil(),
+  ).toThrow(/limit at start\//)
+})
+
+it('emit 回答列表共享 drive、录制重放和存档往返', () => {
+  const setup = {
+    script: '#start\n@p.event\n  @on click\n    @resolve\n@end good\n',
+    plugins: [plugin],
+  }
+  const answers = [{ emit: { name: 'click', args: [] } }]
+  const game = runHeadless(setup)
+  expect(game.drive(answers)).toMatchObject({ outcome: 'ended', ending: 'good' })
+  expect(game.transcript).toMatchObject([
+    { answer: answers[0], input: { kind: 'event', name: 'click' } },
+  ])
+  expect(checkReplay(game).ok).toBe(true)
+  expect(checkSaveRoundTrip(setup, answers)).toEqual({ ok: true, points: 1, failures: [] })
+})

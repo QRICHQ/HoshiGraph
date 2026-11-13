@@ -1,10 +1,11 @@
 import { RuntimeError } from '../diagnostics'
-import { json } from './commands'
+import { pointer, validator } from '../validate'
 import type { Fiber, GameState } from './state'
 import type { Vm } from './vm'
 
 export interface ContentId {
   ir: string
+  data?: string
   plugins: Record<string, string>
 }
 export interface GameId {
@@ -43,42 +44,16 @@ export type LoadResult =
   | { kind: 'resumed'; vm: Vm; report: LoadReport }
   | { kind: 'changed'; report: LoadReport; restart?: () => Vm }
 
-type RecordValue = Record<string, unknown>
-const pointer = (key: string): string => key.replaceAll('~', '~0').replaceAll('/', '~1')
 /** Validate external JSON before any resolver or lifecycle can observe it. */
 export function validateSave(value: unknown, prefix = ''): asserts value is SaveData {
   const fail = (path: string): never => {
     throw new RuntimeError('HS6039', { path: `${prefix}${path || '/'}` })
   }
+  const { record, json, string, integer, array, optional, event } = validator(fail)
   try {
-    json(value, 'Save')
+    json(value, '')
   } catch {
     fail('')
-  }
-  const record = (v: unknown, p: string): RecordValue => {
-    if (v === null || typeof v !== 'object' || Array.isArray(v)) return fail(p)
-    return v as RecordValue
-  }
-  const string = (v: unknown, p: string): void => {
-    if (typeof v !== 'string') fail(p)
-  }
-  const integer = (v: unknown, p: string): void => {
-    if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0) fail(p)
-  }
-  const array = (v: unknown, p: string): unknown[] => (Array.isArray(v) ? v : fail(p))
-  const optional = (
-    v: RecordValue,
-    k: string,
-    p: string,
-    check: (v: unknown, p: string) => unknown,
-  ): void => {
-    if (Object.hasOwn(v, k)) check(v[k], `${p}/${k}`)
-  }
-  const event = (v: unknown, p: string): void => {
-    const e = record(v, p)
-    string(e.target, `${p}/target`)
-    string(e.name, `${p}/name`)
-    array(e.args, `${p}/args`)
   }
   const save = record(value, '')
   if (save.format !== 1) fail('/format')
@@ -91,6 +66,7 @@ export function validateSave(value: unknown, prefix = ''): asserts value is Save
   if (save.content !== null) {
     const c = record(save.content, '/content')
     string(c.ir, '/content/ir')
+    optional(c, 'data', '/content', string)
     for (const [k, v] of Object.entries(record(c.plugins, '/content/plugins')))
       string(v, `/content/plugins/${pointer(k)}`)
   }

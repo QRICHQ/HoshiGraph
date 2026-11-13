@@ -10,6 +10,11 @@
       "@hoshigraph/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "@hoshigraph/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "files": [
@@ -20,6 +25,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hoshigraph/core": "workspace:*"
+    "@hoshigraph/core": "workspace:*",
+    "@hoshigraph/script": "workspace:*"
   }
 }

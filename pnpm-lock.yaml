@@ -56,6 +56,9 @@ importers:
       '@hoshigraph/core':
         specifier: workspace:*
         version: link:../core
+      '@hoshigraph/script':
+        specifier: workspace:*
+        version: link:../script
 
   packages/project:
     dependencies:

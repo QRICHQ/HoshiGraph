@@ -311,7 +311,7 @@ interface PluginRuntime {
 | `commands`、`functions`、`slices` | `project.runtime` |
 | `data` | `program.data` 中的每个名字 → 读取 `data/<路径>`（D88）的 YAML，结果必须是 JSON 值 |
 | `game` | 配置有 `id` 时为 `{ id, version: config.version ?? '0.0.0' }`，否则没有 |
-| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, plugins: project.plugins 的 id → 版本 }` |
+| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, data: canonicalJson(data) 的 SHA-256 十六进制, plugins: project.plugins 的 id → 版本 }`；没有数据表时 data 对 `{}` 计算，见 [D140](../../docs/09-decisions.md) |
 | `migrate` | `config.migrate` |
 
 - 种子、已读记录、持久状态、回滚容量、开发模式与宿主回调（`host`）由运行它的一方给出（`hoshi run`、测试工具、外壳）。
@@ -391,7 +391,8 @@ src/
 ├─ characters.ts   loadCharacters（§5）
 ├─ plugins/        定位包、清单校验、排序、导入与注册、兼容性检查（§6）
 ├─ project.ts      loadProject、compileProject
-├─ run.ts          runtimeOptions 与数据 JSON 校验（§6.8）
+├─ run.ts          runtimeOptions、数据 JSON 校验与内容哈希（§6.8）
+├─ headless-test-support.ts / headless-fixture.test.ts  样例 01 路线枚举、重放及存档往返验收
 ├─ yaml.ts         角色与数据共用 YAML 解析及错误区间
 ├─ write.ts        writeSource、writeLocks（§7.1）
 ├─ diagnostics.ts  全部诊断代码、消息与级别

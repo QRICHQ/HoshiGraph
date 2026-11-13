@@ -10,7 +10,7 @@ import {
 } from '@hoshigraph/script'
 import { samplePlugins, testEnvironment } from '@hoshigraph/script/testing'
 import type { CommandDefinition } from '../plugin/types'
-import type { JsonObject, VmOptions } from './state'
+import type { JsonObject, Prompt, ReadonlyValue, VmOptions } from './state'
 import { Vm } from './vm'
 
 export function compiled(text: string): IRProgram {
@@ -25,6 +25,15 @@ export function fixture(): IRProgram {
       'utf8',
     ),
   )
+}
+function flatten(value: ReadonlyValue | undefined): string {
+  return Array.isArray(value)
+    ? value
+        .map((run) =>
+          typeof run === 'object' && run !== null && 'text' in run ? String(run.text) : '',
+        )
+        .join('')
+    : ''
 }
 export function stubs(): {
   commands: Record<string, CommandDefinition>
@@ -86,6 +95,34 @@ export function stubs(): {
           }
           return ctx.park(data)
         },
+        prompt(ctx): Prompt | null {
+          if (op === 'vn.say') {
+            const speaker = ctx.args.speaker
+            return {
+              kind: 'say',
+              show: {
+                speaker:
+                  speaker && typeof speaker === 'object' && 'name' in speaker
+                    ? ((speaker.name ?? null) as JsonValue)
+                    : null,
+                text: flatten(ctx.args.text),
+              },
+              default: { kind: 'action', name: 'advance' },
+            }
+          }
+          if (op === 'vn.choice') {
+            const open = ctx.items.filter((i) => i.if && !i.spent)
+            return {
+              kind: 'choice',
+              show: { options: open.map((i) => flatten(i.label)) },
+              options: open.map((item, index) => ({
+                label: flatten(item.label),
+                input: { kind: 'choice', index },
+              })),
+            }
+          }
+          return null
+        },
         mount() {
           mounts.push(op)
         },
@@ -144,4 +181,21 @@ export function loadVm(
   const result = Vm.load(options, JSON.parse(JSON.stringify(save)))
   if (result.kind !== 'resumed') throw new Error(JSON.stringify(result.report))
   return result.vm
+}
+
+/** C3 stage-3g probe; replace with std-vn in stage 4 (D137). */
+export function textSpeedStub(): CommandDefinition {
+  return {
+    foreground: true,
+    run: (ctx) => ctx.park({ at: ctx.now, complete: false }),
+    wake(ctx, data, signal) {
+      if (signal.kind !== 'input') return ctx.park(data)
+      const parked = data as { at: number; complete: boolean }
+      const speed = typeof ctx.settings.textSpeed === 'number' ? ctx.settings.textSpeed : 40
+      if (!parked.complete && ctx.now - parked.at < 5 * speed)
+        return ctx.park({ ...parked, complete: true })
+      return ctx.done()
+    },
+    prompt: () => ({ kind: 'say', show: 'hello', default: { kind: 'action', name: 'advance' } }),
+  }
 }

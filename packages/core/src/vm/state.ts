@@ -4,6 +4,30 @@ import type { CommandDefinition, FunctionDefinition } from '../plugin/types'
 import { reconcilePersistent } from './reconcile'
 import type { ContentId, GameId, SaveData } from './save'
 
+export type Input = { kind: string; [k: string]: JsonValue }
+export interface Prompt {
+  kind: string
+  show?: JsonValue
+  options?: { label: JsonValue; input: Input }[]
+  default?: Input
+}
+export interface PromptSite {
+  fiber: string
+  instance: string
+  label: string
+  node: { id: string; op: string }
+  prompt: Prompt | null
+}
+export interface Waiting {
+  fiber: string
+  label: string
+  node: { id: string; op: string; src: SrcRef } | null
+  wait: string | null
+}
+export type VmOperation =
+  | { op: 'input'; tick: number; input: Input }
+  | { op: 'advance'; tick: number; to: number }
+  | { op: 'rollback' | 'rollforward'; tick: number }
 export type JsonObject = Record<string, JsonValue>
 export type ReadonlyValue =
   | null
@@ -116,6 +140,7 @@ export interface VmOptions {
   commands: Record<string, CommandDefinition>
   functions?: Record<string, FunctionDefinition>
   data?: JsonObject
+  settings?: JsonObject
   slices?: Record<string, { initial: JsonValue; owner?: string }>
   entry: string
   seed: number
@@ -127,7 +152,11 @@ export interface VmOptions {
   persistent?: { vars?: JsonObject; plays?: JsonObject }
   dev?: boolean
   stepLimit?: number
-  host?: { effect?(e: EffectRecord): void; log?(e: VmLogEntry): void }
+  host?: {
+    effect?(e: EffectRecord): void
+    log?(e: VmLogEntry): void
+    operation?(op: VmOperation): void
+  }
 }
 /** Copy external JSON without changing its object prototypes or invoking JSON hooks. */
 export function copy<T>(value: T): T {

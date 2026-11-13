@@ -293,7 +293,7 @@ BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 
 `IRProgram` 的程序级字段为 `version`、`files`、`labels`、`state`、`persistent`、`data`、`plugins`、`renames`。`compile()` 将输入锁文件的 `labelRenames` 按迁移收集顺序去重写入 `renames`，无记录时为 `[]`。公共纯函数 `renameLabel(name, exists, renames): string` 与类型 `LabelRename` 供 ID 迁移及 VM 共用；改名规则见 [D122](../../docs/09-decisions.md)、[C5](../../docs/12-core-contracts.md#c5-执行位置与行-id)。
 
-公共导出 `canonicalJson(value: JsonValue): string` 复用现有规范 JSON 实现，供运行时文字转换使用。
+公共导出 `canonicalJson(value: JsonValue): string` 复用现有规范 JSON 实现，供运行时文字转换使用。`fnv1a64(text: string): string` 是签名、ID 与运行时结构哈希共用的 UTF-8 FNV-1a64 实现，返回 16 位十六进制字符串。`jsonErrorPath(value: unknown): string | null` 返回首个非法 JSON 值的 JSON 指针（空字符串代表根，null 代表合法），与 `isJsonValue` 共用不执行访问器或 toJSON 的遍历。
 
 ---
 

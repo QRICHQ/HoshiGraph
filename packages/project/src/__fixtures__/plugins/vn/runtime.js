@@ -37,6 +37,34 @@ export default {
 
 function lifecycle(op) {
   return {
+    prompt(ctx) {
+      if (op === 'vn.say') {
+        const speaker = ctx.args.speaker
+        return {
+          kind: 'say',
+          show: {
+            speaker:
+              speaker && typeof speaker === 'object' && 'name' in speaker
+                ? (speaker.name ?? null)
+                : null,
+            text: flatten(ctx.args.text),
+          },
+          default: { kind: 'action', name: 'advance' },
+        }
+      }
+      if (op === 'vn.choice') {
+        const open = ctx.items.filter((i) => i.if && !i.spent)
+        return {
+          kind: 'choice',
+          show: { options: open.map((i) => flatten(i.label)) },
+          options: open.map((item, index) => ({
+            label: flatten(item.label),
+            input: { kind: 'choice', index },
+          })),
+        }
+      }
+      return null
+    },
     run(ctx) {
       if (op === 'vn.say') return ctx.park(null)
       if (op === 'vn.choice')
@@ -84,4 +112,14 @@ function lifecycle(op) {
       return ctx.park(data)
     },
   }
+}
+
+function flatten(value) {
+  return Array.isArray(value)
+    ? value
+        .map((run) =>
+          typeof run === 'object' && run !== null && 'text' in run ? String(run.text) : '',
+        )
+        .join('')
+    : ''
 }

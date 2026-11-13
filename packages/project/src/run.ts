@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { toText, type VmOptions } from '@hoshigraph/core'
-import type { IRProgram, JsonValue } from '@hoshigraph/script'
+import { canonicalJson, type IRProgram, type JsonValue } from '@hoshigraph/script'
 import { type Document, isAlias, isMap, isScalar, isSeq } from 'yaml'
 import { ProjectDiagnostics } from './diagnostics'
 import { defineEntry, errorReason } from './internal'
@@ -118,6 +118,7 @@ export async function runtimeOptions(
         : { game: { id: config.id, version: config.version ?? '0.0.0' } }),
       content: {
         ir: createHash('sha256').update(JSON.stringify(program)).digest('hex'),
+        data: createHash('sha256').update(canonicalJson(data)).digest('hex'),
         plugins: Object.fromEntries(project.plugins.map((plugin) => [plugin.id, plugin.version])),
       },
       ...(config.migrate === undefined ? {} : { migrate: config.migrate }),

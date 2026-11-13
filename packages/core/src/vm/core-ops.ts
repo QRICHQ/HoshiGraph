@@ -42,6 +42,7 @@ export interface ExecutionServices {
   immer: Immer
   count(): void
   isRead(id: string): boolean
+  settings(): JsonObject
   stale(): void
   callback<T>(fn: () => T): T
   uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void

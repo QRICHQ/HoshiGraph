@@ -4,9 +4,9 @@ import { RuntimeError } from '../diagnostics'
 import { assignPath } from '../expr/assign'
 import type { EvalEnv } from '../expr/evaluate'
 import type { SeededRandom } from '../expr/random'
-import { isJsonValue } from '../expr/values'
 import { actingPlugin } from '../plugin/acting'
 import type { CommandContext, FunctionContext, Outcome } from '../plugin/types'
+import { validateJson } from '../validate'
 import { resolveEvent } from './events'
 import { isParallel } from './path'
 import type {
@@ -27,7 +27,9 @@ export function own<T>(map: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(map, key) ? map[key] : undefined
 }
 export function json(value: unknown, name: string): asserts value is JsonValue {
-  if (!isJsonValue(value)) throw new RuntimeError('HS6023', { name })
+  validateJson(value, () => {
+    throw new RuntimeError('HS6023', { name })
+  })
 }
 export function duration(value: number): void {
   if (!Number.isSafeInteger(value) || value < 0) throw new RuntimeError('HS6027', {})
@@ -74,6 +76,7 @@ export interface ContextServices {
   effect(record: EffectRecord): void
   diagnostic(entry: VmLogEntry): void
   isRead(id: string): boolean
+  settings(): JsonObject
   stale(): void
   uiEmit(instance: string, epoch: number, name: string, args: JsonValue[]): void
 }
@@ -85,6 +88,7 @@ export function readEnvironment(
   callback: <T>(fn: () => T) => T,
   stale: () => void,
   isRead: (id: string) => boolean,
+  settings: () => JsonObject,
 ): EvalEnv {
   const { state, persistent } = snapshot
   return {
@@ -130,6 +134,9 @@ export function readEnvironment(
             },
             get block() {
               return check() ? (own(state.blocks, site.node.id)?.state ?? null) : undefined
+            },
+            get settings() {
+              return check() ? settings() : undefined
             },
             get now() {
               return check() ? state.clock.tick : undefined
@@ -191,6 +198,9 @@ export function capability(
     },
     get block() {
       return check() ? tx.view(own(tx.draft.state.blocks, site.node.id)?.state ?? null) : undefined
+    },
+    get settings() {
+      return check() ? services.settings() : undefined
     },
     get now() {
       return check() ? tx.draft.state.clock.tick : undefined

@@ -84,7 +84,7 @@ export function createPluginHost(): PluginHost {
           register('command', name, () => {
             const projected = command(def)
             const entry: CommandDefinition = { ...projected }
-            for (const key of ['run', 'wake', 'cancel', 'mount', 'unmount'] as const) {
+            for (const key of ['run', 'wake', 'cancel', 'mount', 'unmount', 'prompt'] as const) {
               if (!(key in def)) continue
               const callback = def[key]
               if (typeof callback !== 'function') {

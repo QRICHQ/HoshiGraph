@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { canonicalJson } from '@hoshigraph/script'
 import { expect, it } from 'vitest'
 import { program } from '../../core/src/vm/test-support'
 import { compileProject, loadProject } from './project'
@@ -46,6 +49,7 @@ it('内容哈希稳定且取决于 IR，插件版本包含只有 schema 的插�
   expect(first.options?.content).toEqual(second.options?.content)
   expect(first.options?.content).toEqual({
     ir: createHash('sha256').update(JSON.stringify(ir)).digest('hex'),
+    data: createHash('sha256').update('{}').digest('hex'),
     plugins: { runtime: '1.0.0', schemas: '2.0.0' },
   })
   expect(loaded.runtime.plugins).toEqual({ runtime: '1.0.0' })
@@ -178,3 +182,34 @@ it.each(['1: first\n"1": second', '"1": first\n1: second', '-0: first\n"0": seco
     expect(result.options).toBeUndefined()
   },
 )
+
+it('样例 04 数据哈希稳定，复制后修改数据表改变哈希，没有数据表使用空对象哈希', async () => {
+  const loaded = await loadProject(
+    fileURLToPath(new URL('./__fixtures__/projects/04-impostor', import.meta.url)),
+  )
+  if (!loaded.project) throw new Error('fixture not loaded')
+  const compiled = await compileProject(loaded.project),
+    ir = compiled.compile?.program
+  if (!ir) throw new Error('not compiled')
+  const first = await runtimeOptions(loaded.project, ir),
+    second = await runtimeOptions(loaded.project, ir)
+  if (!first.options?.data) throw new Error('missing data')
+  expect(first.options.content?.data).toBe(
+    createHash('sha256').update(canonicalJson(first.options.data)).digest('hex'),
+  )
+  expect(second.options?.content?.data).toBe(first.options?.content?.data)
+  const { root } = await tempProject()
+  for (const relative of Object.values(ir.data)) {
+    const text = await readFile(path.join(loaded.project.location.root, 'data', relative), 'utf8')
+    await write(root, path.join('data', relative), `${text}\nhash_probe: true\n`)
+  }
+  const changed = await runtimeOptions(
+    { ...loaded.project, location: { ...loaded.project.location, root } },
+    ir,
+  )
+  expect(changed.diagnostics).toEqual([])
+  expect(changed.options?.content?.data).not.toBe(first.options?.content?.data)
+  expect(changed.options?.content?.ir).toBe(first.options?.content?.ir)
+  const empty = await runtimeOptions(loaded.project, { ...ir, data: {} })
+  expect(empty.options?.content?.data).toBe(createHash('sha256').update('{}').digest('hex'))
+})

@@ -3,6 +3,7 @@ import { type EffectRecord, Vm, type VmLogEntry } from '@hoshigraph/core'
 import type { IRNode, IRProgram } from '@hoshigraph/script'
 import { expect, it } from 'vitest'
 import { options, stubs } from '../../core/src/vm/test-support'
+import { enumerateRoutes } from './headless-test-support'
 import { compileProject, loadProject } from './project'
 import { runtimeOptions } from './run'
 
@@ -37,13 +38,9 @@ it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主与手�
   expect(assembled.diagnostics).toEqual([])
   if (!assembled.options) throw new Error('runtime not assembled')
   const index = nodes(program)
-  const paths: number[][] = []
-  for (const umbrella of [0, 1])
-    for (const route of [0, 1])
-      for (const answer of [0, 1])
-        for (let rain = 0; rain < (umbrella === 0 ? 3 : 2); rain++)
-          paths.push([umbrella, route, answer, rain])
-  paths.push([0, 0, -1, 0])
+  const paths = enumerateRoutes({ ...assembled.options, seed: 42, dev: true }).map((route) =>
+    route.answers.map((answer) => ('option' in answer ? answer.option : -1)),
+  )
   const endings = new Set<string>()
   for (const choices of paths) {
     const effects: EffectRecord[][] = [[], []]
@@ -59,6 +56,7 @@ it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主与手�
       expect(baseline.diagnostic).toBeUndefined()
       expect(vm.save().state).toEqual(baseline.save().state)
       expect(vm.persistent).toEqual(baseline.persistent)
+      expect(vm.prompt()).toEqual(baseline.prompt())
       expect(effects[0]).toEqual(effects[1])
       expect(logs[0]).toEqual(logs[1])
     }
@@ -97,6 +95,6 @@ it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主与手�
     expect(Object.keys(vm.persistent.vars.endings ?? {})).toHaveLength(1)
     for (const ending of Object.keys(vm.persistent.vars.endings ?? {})) endings.add(ending)
   }
-  expect(paths).toHaveLength(21)
+  expect(paths).toHaveLength(30)
   expect([...endings].sort()).toEqual(['bad', 'good', 'normal'])
 })

@@ -9,13 +9,19 @@ export function canonicalJson(value: JsonValue): string {
     .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key] ?? null)}`)
     .join(',')}}`
 }
+/** UTF-8 FNV-1a64, using two exact 32-bit limbs rather than a BigInt per byte. */
 export function fnv1a64(text: string): string {
-  let hash = 0xcbf29ce484222325n
-  const byte = (value: number): void => {
-    hash = BigInt.asUintN(64, (hash ^ BigInt(value)) * 0x100000001b3n)
+  let hi = 0xcbf29ce4,
+    lo = 0x84222325
+  const byte = (byte: number): void => {
+    lo = (lo ^ byte) >>> 0
+    const product = lo * 0x1b3
+    hi = (hi * 0x1b3 + lo * 0x100 + Math.floor(product / 0x100000000)) >>> 0
+    lo = product >>> 0
   }
-  for (const char of text) {
-    let cp = char.codePointAt(0) ?? 0
+  for (let i = 0; i < text.length; i++) {
+    let cp = text.codePointAt(i) as number
+    if (cp > 0xffff) i++
     if (cp >= 0xd800 && cp <= 0xdfff) cp = 0xfffd
     if (cp < 0x80) byte(cp)
     else if (cp < 0x800) {
@@ -32,5 +38,5 @@ export function fnv1a64(text: string): string {
       byte(0x80 | (cp & 63))
     }
   }
-  return hash.toString(16).padStart(16, '0')
+  return hi.toString(16).padStart(8, '0') + lo.toString(16).padStart(8, '0')
 }

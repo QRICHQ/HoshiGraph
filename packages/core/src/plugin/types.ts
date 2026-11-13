@@ -8,7 +8,7 @@ import type {
 } from '@hoshigraph/script'
 
 import type { SeededRandom } from '../expr/random'
-import type { JsonObject, ReadonlyJson } from '../vm/state'
+import type { JsonObject, Prompt, ReadonlyJson } from '../vm/state'
 import type { CommandHandler, CommandItem } from '../vm/values'
 
 declare const outcomeBrand: unique symbol
@@ -31,6 +31,7 @@ export interface ReadContext {
   readonly persistent: ReadonlyJson<JsonObject>
   readonly block: ReadonlyJson<JsonValue>
   readonly now: number
+  readonly settings: ReadonlyJson<JsonObject>
   slice(name: string): ReadonlyJson<JsonValue>
 }
 export interface Update {
@@ -58,6 +59,7 @@ export interface CommandContext extends MountContext, FunctionContext {
   enterItem(id: string, data?: JsonValue): Outcome
 }
 export interface CommandLifecycle {
+  prompt?(ctx: MountContext, data: JsonValue): Prompt | null | undefined
   run?(ctx: CommandContext): Outcome | undefined
   wake?(ctx: CommandContext, data: JsonValue, signal: Signal): Outcome | undefined
   cancel?(ctx: CommandContext, data: JsonValue, reason: CancelReason): void

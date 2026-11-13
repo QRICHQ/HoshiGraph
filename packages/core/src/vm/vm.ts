@@ -2,7 +2,7 @@ import type { JsonValue, SrcRef } from '@hoshigraph/script'
 import { Immer } from 'immer'
 import { RuntimeError } from '../diagnostics'
 import { SeededRandom } from '../expr/random'
-import { equal } from '../expr/values'
+import { equal, isJsonValue } from '../expr/values'
 import type { MountContext } from '../plugin/types'
 import { RUNTIME_VERSION } from '../version'
 import { type CallbackSite, commandContext, duration, json, own, readEnvironment } from './commands'
@@ -12,6 +12,7 @@ import { indexSites, instanceSite, siteAt } from './fibers'
 import { History } from './history'
 import { handoff, holder } from './lock'
 import { frameAt, locate } from './path'
+import { validatePrompt } from './prompt'
 import { type DueEvent, due, nextTick } from './queue'
 import { reconcilePersistent, reconcileState } from './reconcile'
 import { resolveState } from './resolve'
@@ -20,13 +21,18 @@ import {
   copy,
   deepFreeze,
   type GameState,
+  type Input,
   initial,
+  type JsonObject,
   type PersistentState,
+  type PromptSite,
   type ReadonlyJson,
   type RuntimeDiagnostic,
   type VmLogEntry,
+  type VmOperation,
   type VmOptions,
   type VmSnapshot,
+  type Waiting,
 } from './state'
 import { Transaction } from './transaction'
 
@@ -43,6 +49,7 @@ export class Vm {
   private readonly timeline: History
   private generation = 0
   private holderIndex = -1
+  private preferences: JsonObject
   private constructor(
     private readonly options: VmOptions,
     snapshot?: VmSnapshot,
@@ -51,6 +58,16 @@ export class Vm {
     if (!Number.isSafeInteger(this.limit) || this.limit <= 0)
       throw new RangeError('stepLimit must be a positive safe integer')
     this.timeline = new History(options.rollback === undefined ? 200 : options.rollback)
+    const settings = options.settings === undefined ? {} : options.settings
+    if (
+      settings === null ||
+      typeof settings !== 'object' ||
+      Array.isArray(settings) ||
+      !isJsonValue(settings)
+    )
+      throw new RangeError('settings must be a JSON object')
+    this.preferences = copy(settings)
+    if (options.dev) deepFreeze(this.preferences)
     this.reads = new Set(options.read)
     this.immer = new Immer({ autoFreeze: options.dev ?? false })
     if (options.dev) deepFreeze(options.data)
@@ -118,7 +135,11 @@ export class Vm {
       discarded: resolved.discarded,
     }
     const build = (): Vm => {
-      const vm = new Vm(options, { state: resolved.state, persistent: copy(persistent.value) })
+      // Each restarted VM snapshots its options so it retains its own host callbacks.
+      const vm = new Vm(
+        { ...options },
+        { state: resolved.state, persistent: copy(persistent.value) },
+      )
       vm.mount()
       vm.settleHandoffs()
       vm.recordInteraction()
@@ -194,6 +215,7 @@ export class Vm {
   }
   private restoreHistory(direction: 'back' | 'forward'): boolean {
     this.assertNotCallback()
+    const tick = this.state.clock.tick
     const instance = this.interaction()
     if (!this.timeline.counts(instance)[direction]) return false
     this.ui(this.waitingUi('unmount'), true)
@@ -209,6 +231,7 @@ export class Vm {
     this.generation++
     this.mount()
     this.settleHandoffs()
+    this.operation({ op: direction === 'back' ? 'rollback' : 'rollforward', tick })
     return true
   }
   get status(): 'running' | 'ended' | 'halted' {
@@ -227,25 +250,85 @@ export class Vm {
   snapshot(): VmSnapshot {
     return this.committed
   }
-  input(input: { kind: string; [k: string]: JsonValue }): void {
+  get settings(): ReadonlyJson<JsonObject> {
+    return this.preferences
+  }
+  /** Earliest future timer or queue tick, without creating a transaction. */
+  nextTick(): number | null {
+    const tick = nextTick(this.committed.state, Infinity)
+    return tick === Infinity ? null : tick
+  }
+  /** The holder's innermost committed activation, including non-prompt waits. */
+  waiting(): Waiting | null {
+    if (this.status !== 'running') return null
+    const fiber = this.committed.state.fibers[this.holderIndex]
+    const frame = fiber?.frames.at(-1)
+    const site = fiber && this.currentSite(fiber)
+    return {
+      fiber: fiber?.id ?? '',
+      label: frame?.label ?? '',
+      node: site ? { id: site.node.id, op: site.node.op, src: { ...site.node.src } } : null,
+      wait: site?.act.wait?.kind ?? null,
+    }
+  }
+  /** Query the same foreground interaction point used by history. */
+  prompt(): PromptSite | null {
     this.assertNotCallback()
-    if (this.status !== 'running') return
-    this.edit((tx) => {
+    if (this.status !== 'running' || !this.interaction()) return null
+    const site = this.currentSite() as CallbackSite
+    const fn = own(this.options.commands, site.node.op)?.prompt
+    const prompt = fn ? this.readCallback(site, 'prompt', (ctx, data) => fn(ctx, data)) : null
+    validatePrompt(prompt, site.node.op)
+    return {
+      fiber: site.fiber.id,
+      instance: site.act.instance as string,
+      label: site.frame.label,
+      node: { id: site.node.id, op: site.node.op },
+      prompt: prompt == null ? null : copy(prompt),
+    }
+  }
+  /** Emit from a currently waiting instance using the UI event resolution path. */
+  emit(instance: string, name: string, ...args: JsonValue[]): Input | undefined {
+    return this.uiEmit(instance, this.state.epoch, this.generation, name, args)
+  }
+  input(input: Input): void {
+    this.assertNotCallback()
+    if (this.status !== 'running' && input?.kind !== 'setting') return
+    const tick = this.state.clock.tick
+    try {
       json(input, 'Input')
-      if (
-        typeof input.kind !== 'string' ||
-        (input.kind === 'event' &&
-          (typeof input.target !== 'string' ||
-            typeof input.name !== 'string' ||
-            !Array.isArray(input.args)))
-      )
-        throw new RuntimeError('HS6023', { name: 'Event input shape' })
-      tx.draft.state.queue.push({
-        tick: tx.draft.state.clock.tick,
-        seq: ++tx.draft.state.seq,
-        input: copy(input),
+      if (input === null || typeof input !== 'object' || Array.isArray(input))
+        throw new RuntimeError('HS6023', { name: 'Input object' })
+    } catch (error) {
+      this.halt(error)
+      return
+    }
+    if (input.kind === 'setting') {
+      try {
+        if (
+          typeof input.name !== 'string' ||
+          !Object.hasOwn(input, 'value') ||
+          Object.keys(input).some((k) => !['kind', 'name', 'value'].includes(k))
+        )
+          throw new RuntimeError('HS6023', { name: 'Setting input shape' })
+        this.preferences = { ...this.preferences, [input.name]: copy(input.value as JsonValue) }
+        if (this.options.dev) deepFreeze(this.preferences)
+      } catch (error) {
+        this.halt(error)
+      }
+    } else
+      this.edit((tx) => {
+        if (
+          typeof input.kind !== 'string' ||
+          (input.kind === 'event' &&
+            (typeof input.target !== 'string' ||
+              typeof input.name !== 'string' ||
+              !Array.isArray(input.args)))
+        )
+          throw new RuntimeError('HS6023', { name: 'Event input shape' })
+        tx.draft.state.queue.push({ tick, seq: ++tx.draft.state.seq, input: copy(input) })
       })
-    })
+    this.operation({ op: 'input', tick, input: copy(input) })
   }
   advance(ticks: number): void {
     this.assertNotCallback()
@@ -257,7 +340,8 @@ export class Vm {
       this.halt(error)
       return
     }
-    const end = this.committed.state.clock.tick + ticks
+    const tick = this.committed.state.clock.tick
+    const end = tick + ticks
     this.drive()
     while (this.status === 'running') {
       const events = this.batch()
@@ -270,6 +354,14 @@ export class Vm {
       this.edit((tx) => {
         tx.draft.state.clock.tick = tick
       })
+    }
+    this.operation({ op: 'advance', tick, to: end })
+  }
+  private operation(op: VmOperation): void {
+    try {
+      this.callback(() => this.options.host?.operation?.(op))
+    } catch {
+      /* Host sinks never determine logic. */
     }
   }
   private assertNotCallback(): void {
@@ -289,15 +381,23 @@ export class Vm {
     generation: number,
     name: string,
     args: JsonValue[],
-  ): void {
+  ): Input | undefined {
     this.assertNotCallback()
     try {
       const site = instanceSite(this.options, this.committed.state, instance)
-      if (!site || epoch !== this.committed.state.epoch || generation !== this.generation)
+      if (
+        !site ||
+        site.fiber.epoch !== this.committed.state.epoch ||
+        epoch !== this.committed.state.epoch ||
+        generation !== this.generation
+      )
         throw new RuntimeError('HS6024', {})
       json(args, 'Event arguments')
       const event = resolveEvent(this.options, site, name, args)
-      this.input({ kind: 'event', ...event })
+      if (this.status !== 'running') return undefined
+      const input: Input = { kind: 'event', ...event }
+      this.input(input)
+      return input
     } catch (error) {
       if (this.options.dev) throw error
       this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick, id: instance })
@@ -321,6 +421,7 @@ export class Vm {
     const generation = this.generation
     return {
       isRead: (id) => this.isRead(id),
+      settings: () => this.preferences,
       options: this.options,
       immer: this.immer,
       count: () => this.count(),
@@ -421,6 +522,7 @@ export class Vm {
           (fn) => this.callback(fn),
           () => this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick }),
           (id) => this.isRead(id),
+          () => this.preferences,
         ),
     }
   }
@@ -561,19 +663,31 @@ export class Vm {
     }, selected)
     if (log && !this.stopped) this.log(log)
   }
+  private readCallback<T>(
+    site: CallbackSite,
+    kind: string,
+    fn: (ctx: MountContext, data: JsonValue) => T,
+  ): T {
+    const tx = new Transaction(this.immer, this.committed, this.options.dev ?? false)
+    let ctx: ReturnType<typeof commandContext> | undefined
+    try {
+      const execution = new Execution(this.services(), tx, site.fiber)
+      ctx = commandContext(execution.contextServices(site), false, true)
+      return execution.invoke(kind, () =>
+        fn(ctx?.ctx as MountContext, tx.view(parkedData(site.act))),
+      )
+    } finally {
+      ctx?.close()
+      tx.discard()
+    }
+  }
   private ui(callbacks: UiCallback[], restoring = false): void {
     for (const entry of callbacks) {
       const fn = own(this.options.commands, entry.site.node.op)?.[entry.kind]
       if (!fn) continue
-      const tx = new Transaction(this.immer, this.committed, this.options.dev ?? false)
-      let ctx: ReturnType<typeof commandContext> | undefined
       try {
         this.count()
-        const execution = new Execution(this.services(), tx, entry.site.fiber)
-        ctx = commandContext(execution.contextServices(entry.site), false, true)
-        execution.invoke(entry.kind, () =>
-          fn(ctx?.ctx as MountContext, tx.view(parkedData(entry.site.act))),
-        )
+        this.readCallback(entry.site, entry.kind, fn)
       } catch (error) {
         if (restoring)
           this.log({
@@ -583,9 +697,6 @@ export class Vm {
           })
         else this.halt(error, entry.site, entry.kind)
         return
-      } finally {
-        ctx?.close()
-        tx.discard()
       }
     }
   }

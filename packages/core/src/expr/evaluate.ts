@@ -40,7 +40,7 @@ function call(
     throw new RuntimeError('HS6009', {
       name: expr.call,
       min: fn.minArgs,
-      max: fn.maxArgs,
+      ...(fn.maxArgs === undefined ? {} : { max: fn.maxArgs }),
       actual: expr.args.length,
     })
   const args = expr.args.map((arg) => evaluate(arg, env))

@@ -132,6 +132,7 @@ it('事务中新增已读在同一步的函数 ctx 可见，未提交不会泄�
     tx = new Transaction(immer, base, true)
   const execution = new Execution(
     {
+      settings: () => ({}),
       options: opts,
       immer,
       count() {},

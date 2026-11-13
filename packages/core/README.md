@@ -1,6 +1,6 @@
 # @hoshigraph/core
 
-运行时内核。当前提供配置类型、插件宿主、表达式求值与 VM（事务、逻辑时钟、事件、前台锁、存读档与内容变化解析、回滚前滚及已读追踪）。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
+运行时内核。当前提供配置类型、插件宿主、表达式求值与 VM（事务、逻辑时钟、事件、前台锁、存读档与内容变化解析、回滚前滚及已读追踪）、无头驱动、录制重放与存档往返检查。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
 
 ## 插件宿主 API
 
@@ -123,15 +123,15 @@ vm.readIds() // 首次标记顺序的独立数组
 
 `stepLimit` 必须是正安全整数，缺省为 100_000；非法配置由 `start/load` 同步抛出 `RangeError`，不生成运行时 HS 诊断。
 
-`start` 同步运行到等待、结束或错误；`input` 只入队，`advance` 才处理。`status` 为 `running | ended | halted`；`diagnostic` 带 `code/message/params/fiber/label/node/src`，文件及行号转换留给调用方。`state` 与 `persistent` 为只读类型视图；`snapshot()` 返回结构共享的已提交 `{ state, persistent }`，调用方不得修改它。已结束或出错时，`input/advance` 不做操作。
+`start` 同步运行到等待、结束或错误；`input` 只入队，`advance` 才处理。`status` 为 `running | ended | halted`；`diagnostic` 带 `code/message/params/fiber/label/node/src`，文件及行号转换留给调用方。`state` 与 `persistent` 为只读类型视图；`snapshot()` 返回结构共享的已提交 `{ state, persistent }`，调用方不得修改它。已结束或出错时，普通 `input/advance` 不做操作；`kind: 'setting'` 输入仍立即生效。
 
-`save()` 返回共享已提交 `state` 的 `SaveData`，不包含持久状态、已读与历史；宿主负责序列化与保存这些独立数据。`load(options, save)` 返回 `resumed` 或带可选 `restart()` 的 `changed`；格式、游戏身份及迁移失败同步抛出 `RuntimeError`。`GameConfig.migrate` 与 `VmOptions.migrate` 使用相同签名。`rollback` 容量为非负安全整数（默认 200、0 关闭），非法配置抛出 `RangeError`。`snapshot()` 只保留给内部及结构共享测试使用。
+`save()` 返回共享已提交 `state` 的 `SaveData`，不包含持久状态、已读、设置与历史；宿主负责序列化与保存这些独立数据。`load(options, save)` 返回 `resumed` 或带可选 `restart()` 的 `changed`；格式、游戏身份及迁移失败同步抛出 `RuntimeError`。`GameConfig.migrate` 与 `VmOptions.migrate` 使用相同签名。`rollback` 容量为非负安全整数（默认 200、0 关闭），非法配置抛出 `RangeError`。`snapshot()` 只保留给内部及结构共享测试使用。
 
 存读档、协调报告、回滚前滚及已读的规范见 [运行时 §7–§9](../../docs/03-runtime.md#7-存档)、[C1/C5/C6](../../docs/12-core-contracts.md)、[D121–D128](../../docs/09-decisions.md)。
 
 插件生命周期类型仍由 `src/plugin/types.ts` 导出：`CommandDefinition = CommandSchema & CommandLifecycle`，以及 `CommandContext`、`MountContext`、`ReadContext`、`FunctionContext`、`Update`、`Outcome`、`Signal`、`CancelReason`、`CommandItem`、`CommandHandler`。`Outcome` 只能由当前回调的 ctx 创建；省略 `run/wake` 或返回 `undefined` 表示完成。`createPluginHost` 同一次注册产生 schema 与包装后的运行时回调。
 
-`ctx.update('vars', recipe)` 修改变量对象；切片名修改对应切片；`'block'` 修改当前节点的块状态（初始为 `null`，可由 recipe 返回初值）。recipe 可修改草稿或返回替换值。`ctx.isRead(id)` 查询已提交与当前步骤的已读标记。`vars/persistent/slice()/block/args/items/handlers` 提供只读值；开发模式原地冻结读取视图并跳过已经冻结的子树；`options.data` 在构造时冻结一次，读取不复制数据。`FunctionDefinition.call(ctx, ...args)` 接收已求值 JSON 参数，函数 ctx 根据声明的效果限制写入和随机能力。
+`ctx.update('vars', recipe)` 修改变量对象；切片名修改对应切片；`'block'` 修改当前节点的块状态（初始为 `null`，可由 recipe 返回初值）。recipe 可修改草稿或返回替换值。`ctx.isRead(id)` 查询已提交与当前步骤的已读标记。`vars/persistent/settings/slice()/block/args/items/handlers` 提供只读值；开发模式原地冻结读取视图并跳过已经冻结的子树；`options.data` 在构造时冻结一次，读取不复制数据。`FunctionDefinition.call(ctx, ...args)` 接收已求值 JSON 参数，函数 ctx 根据声明的效果限制写入和随机能力。
 
 新增的插件接口与状态类型：
 
@@ -141,9 +141,9 @@ vm.readIds() // 首次标记顺序的独立数组
 - `Signal` 新增 `{ kind: 'handled', event, args, handler }`；`CancelReason` 新增 `'event' | 'interrupt'`。
 - `GameState.foreground: string[]`；`Fiber.kind` 支持 `main | handler | background`，处理器执行流带 `handler: { target, id, event }`；`QueuedEvent` 区分 `input` 与 `event`。内联事件由目标的 `Wait.child.event?: BlockEvent` 保存。
 
-事件匹配、锁、交接、中断、取消与恢复的规范见 [C2](../../docs/12-core-contracts.md#c2-事件调度与前台锁)、[D112–D120](../../docs/09-decisions.md)、[插件 API §4.3](../../docs/04-plugin-api.md#43-执行上下文-ctx)。`@when`、实例级定时事件、玩法执行流和录制文件不在此版本范围内。
+事件匹配、锁、交接、中断、取消与恢复的规范见 [C2](../../docs/12-core-contracts.md#c2-事件调度与前台锁)、[D112–D120](../../docs/09-decisions.md)、[插件 API §4.3](../../docs/04-plugin-api.md#43-执行上下文-ctx)。`@when`、实例级定时事件、玩法执行流不在此版本范围内。
 
-回调内调用 `save/rollback/rollforward` 或重入 `input/advance` 同步抛出 HS6034，调用本身不改变状态；若插件未捕获，按正常回调错误处理。UI emit 的过期、未声明或参数错误：开发模式抛给调用者，正式模式忽略并记 `stale-context`，不停止 VM。`mount/unmount` 执行中 emit 报 HS6025。
+回调内调用 `save/rollback/rollforward/prompt/emit` 或重入 `input/advance` 同步抛出 HS6034，调用本身不改变状态；若插件未捕获，按正常回调错误处理。UI emit 的过期、未声明或参数错误：开发模式抛给调用者，正式模式忽略并记 `stale-context`，不停止 VM。`mount/unmount` 执行中 emit 报 HS6025。
 
 每个 VM 使用独立的 `new Immer({ autoFreeze: dev })`。事务同时覆盖游戏状态、持久状态、随机游标和执行位置；宿主动效在提交后发送，失败事务不会泄漏动效。`host.effect` 收到 `{ spec, duration, at, fiber, instance }`，`at` 是发起刻；`host.log` 收到丢弃输入、丢弃计时、过期上下文，以及 `dropped-event`（目标已死亡）、`unhandled-event`（无匹配处理器）记录。宿主 sink 抛出的异常被隔离，不参与逻辑。UI 回调失败按 D110 保留提交，诊断 `params.callback` 标明 `mount/unmount`，剩余 UI 回调被跳过。
 
@@ -203,5 +203,68 @@ vm.readIds() // 首次标记顺序的独立数组
 | HS6040 | 存档属于其他游戏，带 `expected` 与 `actual` |
 | HS6041 | 当前执行身份不能修改其他插件的切片，带 `target`、`owner`、`actor` |
 | HS6042 | 调用了不可用服务的占位方法，带 `service` |
+| HS6043 | 非法录制结构，带 JSON 指针 `path` |
+| HS6044 | 非法回答列表，带 JSON 指针 `path` |
+| HS6045 | 非法 prompt 描述，带 `op` 和 JSON 指针 `path` |
 
 `migrate` 抛出异常使用 HS6021，`callback: 'migrate'`。回滚卸载失败使用 `VmLogEntry.kind: 'unmount-failed'`，继续恢复。
+
+## 无头运行与录制
+
+规范见 [D134–D140](../../docs/09-decisions.md)、[C3](../../docs/12-core-contracts.md#c3-逻辑时间与确定性)；插件作者的包装 API 见 [plugin-sdk/testing](../plugin-sdk/README.md)。本模块无 Node 依赖。
+
+VM 新增公开成员：
+
+| API | 返回 / 用途 |
+|---|---|
+| `vm.prompt(): PromptSite \| null` | 查询前台交互点；生命周期 `prompt(ctx, data)` 使用 mount 风格的只读上下文 |
+| `vm.waiting(): Waiting \| null` | 查询持锁执行流最内层已提交活动记录；非 running 时为 null |
+| `vm.nextTick(): number \| null` | 查询未来最早计时器或队列刻，不创建草稿 |
+| `vm.emit(instance, name, ...args): Input \| undefined` | 复用 UI 事件路径，返回实际排入的输入；正式版忽略时返回 undefined |
+| `vm.settings`、`ctx.settings` | 只读逻辑设置；`VmOptions.settings` 提供初值，非法初值抛 RangeError |
+| `VmOptions.host.operation(op)` | 生效操作之后的观察回调，异常隔离 |
+
+导出 `Input`、`Prompt`、`PromptSite`、`Waiting`、`VmOperation`。`Waiting = { fiber, label, node: { id, op, src: SrcRef } \| null, wait: string \| null }`。`ContentId.data?: string` 接受宿主给出的数据表哈希。设置及操作的规范见 D135、D137；设置输入在 ended/halted 状态下仍可用。
+
+| API | 用途 |
+|---|---|
+| `Recorder.start(options)`、`Recorder.load(options, save)` | 从创建开始捕获操作；后者返回 resumed/changed，restart 返回 Recorder |
+| `recorder.vm`、`recorder.recording()` | 操作 VM；读取独立的 JSON 录制对象 |
+| `validateRecording(value)` | HS6043 结构校验 |
+| `replay(recording, content, { host? }?)` | 逐条验证；仅 load 未产生 VM 的发散结果中 `vm` 为 null |
+| `stateHash(capture: StateCapture)` | 对共享已提交视图和本条动效计算按对象身份缓存的结构哈希 |
+| `drive(vm, driver, limits?)` | 自动处理逻辑时间与回答，返回结果和 transcript |
+| `scripted(answers)`、`sequence(answers)` | 决策点回答列表 / 每次询问回答列表 |
+| `isDecision(site)` | 判断无 prompt、无 default 或含 options 的决策点 |
+| `parseAnswers(value)` | HS6044 校验并返回独立回答列表 |
+| `applyAnswer(vm, site, answer, maxTick?)` | 通过 VM 公开 API 应用单次 Answer，记录实际 input |
+| `roundTrip(options, answers, { at? }?)` | 对指定或全部询问点检查 JSON 存读档往返 |
+
+同时导出 `Recording`、`RecordingEntry`、`RecorderLoadResult`、`ReplayContent`、`ReplayResult`、`StateCapture`、`Answer`、`Driver`、`DriveLimits`、`DriveResult`、`TranscriptEntry`、`AnswerResult`、`RoundTripReport`。
+
+`drive` 的 prompt 异常保留 RuntimeError 的 `code`、`params`、`message`；用 `vm.waiting()` 补 `fiber/label/node` 和节点的真实 `src`。普通 halted 结果使用 VM 自己的完整诊断。等待跨越时钟预算时只推进到上限之后一刻，再按循环顺序报告结果。`roundTrip` 对每次检查使用同一组计数包装器覆盖保存前和读档后；VM 在停靠点读档只 mount，不调用 run。
+
+`Answer` 的四种形状为 `{ option }`、`{ input }`、`{ emit: { name, args } }`、`{ wait }`。emit 使用当前停靠实例调用 `vm.emit`，transcript 的 `input` 取其返回值，不再次排入输入。`applyAnswer` 将 emit 返回 undefined 或抛出的所有 `RuntimeError` 转为 `stopped / invalid-answer`（包括 HS6024 过期实例、HS6035 未声明事件、HS6036 参数个数，以及 HS6023 JSON 和 HS6034 重入错误）；其他异常继续抛出。回答列表中的非法 name/args 使用 HS6044 的 `/N/emit/name`、`/N/emit/args` 指针。
+
+结构哈希使用 script 导出的唯一 `fnv1a64`：标量哈希规范 JSON；数组哈希 `[` + 逗号分隔的子哈希 + `]`；对象按键排序，哈希 `{` + 逗号分隔的 `JSON.stringify(key):子哈希` + `}`。模块级 WeakMap 缓存数组和对象身份，依赖 C6 的已提交状态不可变；每条捕获的根对象和 effects 数组都是新对象，结构共享子树可复用哈希。
+
+```ts
+const recorder = Recorder.start(options)
+const result = drive(recorder.vm, scripted([{ option: 0 }, { wait: 'next' }]))
+const file = JSON.parse(JSON.stringify(recorder.recording()))
+const verified = replay(file, content)
+```
+
+| 模块 | 职责 |
+|---|---|
+| `src/vm/prompt.ts` | prompt 描述校验 |
+| `src/headless/types.ts` | 录制、驱动及检查报告类型 |
+| `src/validate.ts` | VM 与无头工具共用的结构校验、JSON 指针；JSON 遍历复用 script 的 jsonErrorPath |
+| `src/headless/validation.ts` | 无头工具的 JSON 复制与类型转换 |
+| `src/headless/hash.ts` | 共享快照/动效捕获、带身份缓存的结构哈希 |
+| `src/headless/recording.ts` | 录制结构校验 |
+| `src/headless/recorder.ts` | 宿主回调组合、延迟哈希与推进合并 |
+| `src/headless/replay.ts` | 从录制创建 VM、逐条发散验证 |
+| `src/headless/answers.ts` | 回答列表校验与两种驱动 |
+| `src/headless/drive.ts` | 单次回答应用与驱动循环 |
+| `src/headless/round-trip.ts` | 询问点存档往返与 run 计数比较 |

@@ -42,8 +42,15 @@ export const DiagnosticCode = {
   OtherGame: 'HS6040',
   SliceOwnership: 'HS6041',
   ServiceUnavailable: 'HS6042',
+  InvalidRecording: 'HS6043',
+  InvalidAnswers: 'HS6044',
+  InvalidPrompt: 'HS6045',
 } as const
 export const DiagnosticMessages = {
+  HS6043: ({ path }: { path: string }): string => `Invalid recording at ${path}`,
+  HS6044: ({ path }: { path: string }): string => `Invalid answer list at ${path}`,
+  HS6045: ({ op, path }: { op: string; path: string }): string =>
+    `Invalid prompt from ${op} at ${path}`,
   HS6041: ({
     target,
     owner,
