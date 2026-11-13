@@ -28,14 +28,14 @@
   "devDependencies": {
     "@hoshigraph/plugin-sdk": "workspace:*",
     "@types/semver": "^7.8.0",
-    "@hoshigraph/fixture-plugin-vn": "workspace:*",
-    "@hoshigraph/fixture-plugin-stage": "workspace:*",
-    "@hoshigraph/fixture-plugin-audio": "workspace:*",
     "@hoshigraph/fixture-plugin-room": "workspace:*",
     "@hoshigraph/fixture-plugin-timer": "workspace:*",
     "@hoshigraph/fixture-plugin-debate": "workspace:*",
     "@hoshigraph/fixture-plugin-play": "workspace:*",
     "@hoshigraph/fixture-plugin-inventory": "workspace:*",
-    "@hoshigraph/fixture-plugin-effects": "workspace:*"
+    "@hoshigraph/fixture-plugin-effects": "workspace:*",
+    "@hoshigraph/plugin-std-vn": "workspace:*",
+    "@hoshigraph/plugin-std-stage": "workspace:*",
+    "@hoshigraph/plugin-std-audio": "workspace:*"
   }
 }

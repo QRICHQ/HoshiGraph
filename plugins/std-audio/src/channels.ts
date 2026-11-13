@@ -6,6 +6,10 @@ export type AudioState = {
 }
 export function channel(name: 'music' | 'ambient'): CommandDefinition {
   return defineCommand({
+    ai: {
+      description: `Play the ${name} channel with optional looping and fades.`,
+      pitfalls: ['Replaces only this channel; fades do not wait unless wait is specified.'],
+    },
     args: {
       asset: { type: 'asset', kind: 'audio', positional: 0, required: true },
       loop: { type: 'bool', flag: true },
@@ -28,6 +32,10 @@ export function channel(name: 'music' | 'ambient'): CommandDefinition {
   })
 }
 export const stop: CommandDefinition = defineCommand({
+  ai: {
+    description: 'Stop music, ambient, voice, or all channels, optionally fading out.',
+    pitfalls: ['Voice has no persistent slice; all clears both persistent channels.'],
+  },
   args: {
     channel: {
       type: 'enum',

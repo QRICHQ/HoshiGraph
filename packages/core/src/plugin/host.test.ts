@@ -31,6 +31,7 @@ it('只执行一次，空类别省略，字段递归投影且与定义隔离', (
     extra,
   }
   const command = {
+    ai: { description: 'Run a block', pitfalls: ['Requires a body'], extra },
     flow: 'body' as const,
     body: 'script' as const,
     modifiers: ['once'],
@@ -56,6 +57,7 @@ it('只执行一次，空类别省略，字段递归投影且与定义隔离', (
     version: '1.0.0',
     commands: {
       z: {
+        ai: { description: 'Run a block', pitfalls: ['Requires a body'] },
         flow: 'body',
         body: 'script',
         modifiers: ['once'],

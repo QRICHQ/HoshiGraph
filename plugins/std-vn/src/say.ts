@@ -7,6 +7,14 @@ const advance = { kind: 'action', name: 'advance' }
 
 export function say(stage: StageService | undefined): CommandDefinition {
   return defineCommand({
+    ai: {
+      description: 'Show dialogue and wait for advance input.',
+      pitfalls: [
+        'textSpeed is milliseconds per code point; only finite positive numbers delay text.',
+        'An early advance completes the segment; {w} starts another click segment.',
+        'Inline motions and commands do not execute in M1.',
+      ],
+    },
     foreground: true,
     args: {
       text: { type: 'text', positional: 0, required: true },

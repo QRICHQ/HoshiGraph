@@ -16,6 +16,7 @@ export interface PluginSchemas {
   functions?: Record<string, FunctionSchema>
 }
 export interface CommandSchema {
+  ai?: { description: string; pitfalls?: string[] }
   waits?: boolean
   foreground?: boolean
   yieldable?: boolean

@@ -115,7 +115,7 @@ describe('hoshi check', () => {
   })
   it('有错误时以 1 退出且不写锁；项目诊断排在编译诊断之前', async () => {
     const root = await project({
-      'hoshi.config.ts': "export default { plugins: ['@hoshigraph/fixture-plugin-vn'], extra: 1 }",
+      'hoshi.config.ts': "export default { plugins: ['@hoshigraph/plugin-std-vn'], extra: 1 }",
       'scripts/main.hoshi': '# start\n@bogus\n@end\n',
     })
     const result = await hoshi(root, ['check', '--json'])
@@ -276,7 +276,7 @@ describe('hoshi ids resolve', () => {
   it('项目错误照常报告并以 1 退出', async () => {
     const root = await project({
       'hoshi.config.ts':
-        "export default { plugins: ['@hoshigraph/fixture-plugin-vn'], entry: { label: 'missing' } }",
+        "export default { plugins: ['@hoshigraph/plugin-std-vn'], entry: { label: 'missing' } }",
       'scripts/main.hoshi': clean,
     })
     const result = await hoshi(root, ['ids', 'resolve', '--json'])

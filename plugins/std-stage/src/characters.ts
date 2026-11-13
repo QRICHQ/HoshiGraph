@@ -2,6 +2,10 @@ import { type CommandDefinition, defineCommand, type ReadonlyJson } from '@hoshi
 import { characterRef, type StageState, setAppearance, transition, update } from './state'
 
 export const scene: CommandDefinition = defineCommand({
+  ai: {
+    description: 'Set the background and clear shown characters, preserving appearance.',
+    pitfalls: ['Waits for the transition by default.'],
+  },
   waits: true,
   args: {
     background: { type: 'asset', kind: 'image', positional: 0, required: true },
@@ -18,6 +22,10 @@ export const scene: CommandDefinition = defineCommand({
   },
 })
 export const show: CommandDefinition = defineCommand({
+  ai: {
+    description:
+      'Show a character, merging attributes by group and updating position and layer in place.',
+  },
   waits: true,
   args: {
     character: { type: 'character', positional: 0, required: true },
@@ -48,6 +56,9 @@ export const show: CommandDefinition = defineCommand({
   },
 })
 export const hide: CommandDefinition = defineCommand({
+  ai: {
+    description: 'Remove a shown character while preserving appearance; waits for the transition.',
+  },
   waits: true,
   args: {
     character: { type: 'character', positional: 0, required: true },
@@ -63,6 +74,12 @@ export const hide: CommandDefinition = defineCommand({
   },
 })
 export const move: CommandDefinition = defineCommand({
+  ai: {
+    description: 'Move a shown character to a position and wait for the duration.',
+    pitfalls: [
+      'The character must already be shown; otherwise reports a diagnostic and ignores the move.',
+    ],
+  },
   waits: true,
   args: {
     character: { type: 'character', positional: 0, required: true },

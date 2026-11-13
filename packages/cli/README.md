@@ -2,7 +2,7 @@
 
 命令行工具 `hoshi`。只负责参数、交互与输出；项目加载、编译与文件写入在 [`project`](../project/README.md) 包（D86、D93）。
 
-本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。M1 的命令是 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`；`hoshi run --headless` 与 `hoshi docs` 随 VM 与插件逻辑到位后补上，届时沿用这里的输出约定。
+本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。M1 的命令是 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs`。
 
 ---
 
@@ -110,7 +110,62 @@ JSON（`--json`）：不带参数时只列出歧义、不询问：`{ ok, diagnos
 
 ---
 
-## 5. 目录
+## 5. `hoshi run --headless [--json] [--from 标签] [--choices 1,2,1] [--inputs 文件] [--seed n] [--record 文件] [--frozen]`
+
+`loadProject` → `compileProject` → 像 `check` 一样写入锁文件（`--frozen` 不写入，需要更新时报 HS5302）→ `runtimeOptions` → 运行（D150、D151）。编译有错误时不运行。
+
+- M1 只有无头模式，不带 `--headless` 是用法错误。
+- `--from 标签`：以它为入口；标签不存在或带参数是用法错误。
+- `--choices 1,2,1`：从 1 开始编号，等于回答列表 `[{option:0},{option:1},{option:0}]`。
+- `--inputs 文件`：JSON 数组是回答列表（`Answer[]`，由 `parseAnswers` 校验，HS6044），对象是录制。`--choices` 与 `--inputs` 不能同时使用。
+- 回答列表按 `scripted` 驱动：只在决策点（D134）取回答，其余停靠自动回答 `default`；回答用完时在当前决策点停下。不给任何回答时停在第一个决策点。
+- 录制按 D136 重放并逐条验证，不能与 `--from`、`--choices`、`--record` 同时使用。
+- `--seed n`：非负安全整数，缺省 0。`--record 文件`：把这次运行的录制写入文件（原子写入）。
+- 持久状态、已读记录与设置都从空开始（没有设置时文字立即显示，D144）。
+
+**结果与诊断**：`ended` 与回答用完的 `stopped` 成功。VM 出错停止时输出它的 HS6xxx 诊断，位置由源码映射给出；卡住、超出上限、回答不合法、重放不一致各自是一条错误诊断（HS60xx），消息说明停在哪里。所以退出码规则与其他命令相同。
+
+JSON：
+
+```json
+{
+  "ok": true,
+  "diagnostics": [],
+  "outcome": "ended",
+  "ending": "good",
+  "tick": 0,
+  "stop": null,
+  "transcript": [
+    { "tick": 0, "label": "start", "at": { "file": "scripts/main.hoshi", "line": 27 },
+      "op": "vn.say", "kind": "say", "show": { "speaker": null, "character": null, "text": "放学后的教室，只剩下夕阳和我。" },
+      "answer": { "input": { "kind": "action", "name": "advance" } } }
+  ],
+  "state": { "vars": { "affection": 3 }, "persistent": { "endings": { "good": true } }, "slices": {} }
+}
+```
+
+- `transcript` 是 core 的试玩记录条目加上源码位置 `at`；`show` 原样是插件的 prompt 描述，CLI 不解释它。
+- `stop`：停在决策点时为 `{ label, at, prompt }`，否则为 `null`。
+- 重放时另有 `replay: { applied, contentChanged, runtimeChanged, divergence? }`，`transcript` 为空数组；`outcome` 按重放停下时的 VM：已结束 `ended`、出错停止 `halted`、仍在运行 `stopped`（停在决策点时 `stop` 照常给出），出现不一致时为 `diverged`。读档阶段就不一致、没有 VM 时（D136），`state` 与 `stop` 为 `null`，不另造状态。
+
+人类可读的输出：每条记录一行 `scripts/main.hoshi:27  say  {"speaker":null,…}  → advance`，停下时列出决策点的选项（从 1 编号），最后一行汇总结局或停下的原因。
+
+---
+
+## 6. `hoshi docs [指令] [--json]`
+
+`loadProject`（执行插件的 `setup`），不编译剧本（D152）。
+
+- 不带参数：`{ ok, diagnostics, commands: { name, short, plugin, description }[], functions: { name, plugin, minArgs, maxArgs?, effect }[] }`，按全称排序；`description` 取 schema 的 `ai.description`，没有时省略。
+- 带参数（短名或全称）：`{ ok, diagnostics, command: { name, short, plugin, schema } }`，`schema` 是编译器读到的 schema 投影（参数、块体、列表项、事件、`flow`、`foreground`、`yieldable`、`waits`、`returns`、`ai`），不含生命周期回调。
+- 找不到或短名有歧义：用法错误，标准错误列出候选。
+- 内置指令（`@if`、`@call`……）不在这里列出（随 M2 的 `AGENTS.md`）。
+
+人类可读的输出：不带参数时每条指令一行 `@short  全称  说明`；带参数时列出参数表、块体与事件、陷阱。
+
+---
+
+## 7. 目录
 
 ```
 src/
@@ -118,6 +173,6 @@ src/
 ├─ main.ts         参数解析、命令分派、退出码、内部错误
 ├─ io.ts           IO 接口（cwd、标准流），测试注入
 ├─ report.ts       诊断的位置换算、JSON 与人类可读的渲染、汇总
-├─ commands/       fmt.ts、check.ts、ids.ts
+├─ commands/       fmt.ts、check.ts、ids.ts、run.ts、docs.ts
 └─ *.test.ts       以临时目录中的项目为夹具，直接调用 main
 ```

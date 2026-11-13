@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -6,14 +6,14 @@ import { fileURLToPath } from 'node:url'
 import { onTestFinished } from 'vitest'
 import { main } from './main'
 
-const vn = '@hoshigraph/fixture-plugin-vn'
-/** The stress-sample VN stub supplies say (narration and dialogue) and choice. */
-const plugins = fileURLToPath(new URL('../../project/src/__fixtures__/plugins/', import.meta.url))
+const vn = '@hoshigraph/plugin-std-vn'
+const plugin = fileURLToPath(new URL('../../../plugins/std-vn/', import.meta.url))
 
 export async function project(files: Record<string, string | Uint8Array>): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), 'hoshigraph-cli-'))
   onTestFinished(() => rm(root, { recursive: true, force: true }))
-  await cp(path.join(plugins, 'vn'), path.join(root, 'node_modules', vn), { recursive: true })
+  await mkdir(path.join(root, 'node_modules/@hoshigraph'), { recursive: true })
+  await symlink(plugin, path.join(root, 'node_modules', vn))
   const config = `export default { plugins: ['${vn}'] }\n`
   for (const [file, text] of Object.entries({ 'hoshi.config.ts': config, ...files }))
     await write(root, file, text)

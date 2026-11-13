@@ -23,8 +23,9 @@ export function segments(value: ReadonlyValue | undefined, textSpeed = 0): Segme
       current.duration += ([...run.text].length * ms) / speed
     } else if (run.tag === 'br') current.text += '\n'
     else if (run.tag === 'w') {
-      if (typeof run.arg === 'number') current.duration += Math.max(0, run.arg)
-      else {
+      if (typeof run.arg === 'number') {
+        if (ms > 0) current.duration += Math.max(0, run.arg)
+      } else {
         result.push(current)
         current = { text: '', duration: 0 }
       }

@@ -2,6 +2,7 @@ import { type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
 import { characterRef, update } from './state'
 
 export const camera: CommandDefinition = defineCommand({
+  ai: { description: 'Set camera zoom and optional character target, or reset; waits by default.' },
   waits: true,
   args: {
     action: { type: 'enum', values: ['zoom', 'reset'], positional: 0, required: true },
@@ -25,6 +26,7 @@ export const camera: CommandDefinition = defineCommand({
   },
 })
 export const shake: CommandDefinition = defineCommand({
+  ai: { description: 'Emit a zero-duration shake effect for a target.' },
   waits: false,
   args: {
     target: { type: 'string', positional: 0, required: true },
@@ -39,6 +41,7 @@ export const shake: CommandDefinition = defineCommand({
   },
 })
 export const flash: CommandDefinition = defineCommand({
+  ai: { description: 'Emit a color flash for the specified duration; does not wait by default.' },
   waits: false,
   args: {
     color: { type: 'any', positional: 0, required: true },
@@ -53,6 +56,7 @@ export const flash: CommandDefinition = defineCommand({
   },
 })
 export const tint: CommandDefinition = defineCommand({
+  ai: { description: 'Set a persistent tint, or clear it; does not wait by default.' },
   waits: false,
   args: {
     tint: { type: 'string', positional: 0, required: true },
@@ -68,6 +72,7 @@ export const tint: CommandDefinition = defineCommand({
   },
 })
 export const weather: CommandDefinition = defineCommand({
+  ai: { description: 'Set rain or snow, or clear weather; does not wait by default.' },
   waits: false,
   args: {
     weather: { type: 'enum', values: ['rain', 'snow', 'clear'], positional: 0, required: true },

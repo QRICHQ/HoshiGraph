@@ -1,9 +1,13 @@
 import { appendFile, cp, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createPluginHost } from '@hoshigraph/core'
+import audio from '@hoshigraph/plugin-std-audio'
+import stage from '@hoshigraph/plugin-std-stage'
+import vn from '@hoshigraph/plugin-std-vn'
 import { LineIndex } from '@hoshigraph/script'
 import { expect, it } from 'vitest'
-// Test-only relative import: independently checked runtime stubs must match script's reference schemas.
+// Remaining gameplay stubs still match the compiler reference schemas.
 import { sampleCharacters, samplePlugins } from '../../script/src/test-environment'
 import { compileProject, loadProject } from './index'
 import { tempProject } from './test-support'
@@ -11,6 +15,15 @@ import { tempProject } from './test-support'
 const fixtures = fileURLToPath(new URL('./__fixtures__/projects/', import.meta.url))
 const docs = fileURLToPath(new URL('../../../docs/syntax-stress-test/', import.meta.url))
 const snapshots = fileURLToPath(new URL('../../script/src/__snapshots__/', import.meta.url))
+const host = createPluginHost()
+const official = [
+  host.register(stage, { version: '0.0.0', provides: ['stage'] }),
+  host.register(vn, { version: '0.0.0', optionalDependsOn: ['stage'] }),
+  host.register(audio, { version: '0.0.0' }),
+].map((result) => {
+  if (!result.ok) throw new Error('Official plugin registration failed')
+  return result.schemas
+})
 const samples = ['01-galgame', '02-trial', '03-escape-room', '04-impostor']
 for (const sample of samples) {
   it(`${sample}：剧本与文档逐字节一致，角色和插件匹配，诊断符合预期且 IR 和锁不漂移`, async () => {
@@ -30,7 +43,9 @@ for (const sample of samples) {
     expect(loaded.project).toBeDefined()
     if (!loaded.project) throw new Error('fixture did not load')
     for (const plugin of loaded.project.plugins)
-      expect(plugin.schemas).toEqual(samplePlugins.find((schema) => schema.id === plugin.id))
+      expect(plugin.schemas).toEqual(
+        [...official, ...samplePlugins].find((schema) => schema.id === plugin.id),
+      )
     for (const [name, character] of Object.entries(loaded.project.characters))
       expect({
         groups: character.groups,
@@ -62,11 +77,13 @@ for (const sample of samples) {
     expected.files = expected.files.map(
       (file: string) => `scripts/${file.slice(sample.length + 1)}`,
     )
+    for (const schema of official)
+      if (Object.hasOwn(expected.plugins, schema.id)) expected.plugins[schema.id] = schema.version
     expect(result.compile.program).toEqual(expected)
     expect(result.compile.locks).toEqual([])
   })
 }
-it('九个插件桩均被真实工程加载覆盖', async () => {
+it('三个官方插件及六个玩法桩均被真实工程加载覆盖', async () => {
   const ids = new Set<string>()
   for (const sample of samples)
     for (const plugin of (await loadProject(path.join(fixtures, sample))).project?.plugins ?? [])

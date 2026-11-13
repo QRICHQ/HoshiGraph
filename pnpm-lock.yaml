@@ -75,9 +75,6 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
     devDependencies:
-      '@hoshigraph/fixture-plugin-audio':
-        specifier: workspace:*
-        version: link:src/__fixtures__/plugins/audio
       '@hoshigraph/fixture-plugin-debate':
         specifier: workspace:*
         version: link:src/__fixtures__/plugins/debate
@@ -93,23 +90,24 @@ importers:
       '@hoshigraph/fixture-plugin-room':
         specifier: workspace:*
         version: link:src/__fixtures__/plugins/room
-      '@hoshigraph/fixture-plugin-stage':
-        specifier: workspace:*
-        version: link:src/__fixtures__/plugins/stage
       '@hoshigraph/fixture-plugin-timer':
         specifier: workspace:*
         version: link:src/__fixtures__/plugins/timer
-      '@hoshigraph/fixture-plugin-vn':
-        specifier: workspace:*
-        version: link:src/__fixtures__/plugins/vn
       '@hoshigraph/plugin-sdk':
         specifier: workspace:*
         version: link:../plugin-sdk
+      '@hoshigraph/plugin-std-audio':
+        specifier: workspace:*
+        version: link:../../plugins/std-audio
+      '@hoshigraph/plugin-std-stage':
+        specifier: workspace:*
+        version: link:../../plugins/std-stage
+      '@hoshigraph/plugin-std-vn':
+        specifier: workspace:*
+        version: link:../../plugins/std-vn
       '@types/semver':
         specifier: ^7.8.0
         version: 7.8.0
-
-  packages/project/src/__fixtures__/plugins/audio: {}
 
   packages/project/src/__fixtures__/plugins/debate: {}
 
@@ -121,11 +119,7 @@ importers:
 
   packages/project/src/__fixtures__/plugins/room: {}
 
-  packages/project/src/__fixtures__/plugins/stage: {}
-
   packages/project/src/__fixtures__/plugins/timer: {}
-
-  packages/project/src/__fixtures__/plugins/vn: {}
 
   packages/script: {}
 

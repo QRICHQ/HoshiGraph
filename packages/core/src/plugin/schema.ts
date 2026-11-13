@@ -33,6 +33,7 @@ export function arg(value: ArgSchema): ArgSchema {
 export function command(value: CommandSchema): CommandSchema {
   return {
     ...pick(value, ['flow', 'modifiers', 'body', 'parent', 'waits', 'foreground', 'yieldable']),
+    ...(value.ai === undefined ? {} : { ai: pick(value.ai, ['description', 'pitfalls']) }),
     ...(value.args === undefined
       ? {}
       : {

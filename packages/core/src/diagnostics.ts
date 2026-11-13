@@ -45,8 +45,27 @@ export const DiagnosticCode = {
   InvalidRecording: 'HS6043',
   InvalidAnswers: 'HS6044',
   InvalidPrompt: 'HS6045',
+  HeadlessStuck: 'HS6046',
+  HeadlessLimit: 'HS6047',
+  InvalidAnswer: 'HS6048',
+  ReplayDivergence: 'HS6049',
 } as const
 export const DiagnosticMessages = {
+  HS6046: ({ where }: { where: string }): string => `Headless run is stuck at ${where}`,
+  HS6047: ({ where }: { where: string }): string => `Headless run exceeded its limit at ${where}`,
+  HS6048: ({ where }: { where: string }): string => `Invalid answer at ${where}`,
+  HS6049: ({
+    entry,
+    op,
+    tick,
+    reason,
+  }: {
+    entry: number
+    op: string
+    tick: number
+    reason: string
+  }): string => `Replay diverged at entry ${entry} (${op}), tick ${tick}: ${reason}`,
+
   HS6043: ({ path }: { path: string }): string => `Invalid recording at ${path}`,
   HS6044: ({ path }: { path: string }): string => `Invalid answer list at ${path}`,
   HS6045: ({ op, path }: { op: string; path: string }): string =>

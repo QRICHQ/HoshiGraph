@@ -11,7 +11,7 @@ const characters = {
 
 it.each([undefined, 0, 40])('instant text versus click to complete: %s', (textSpeed) => {
   const game = runHeadless({
-    script: '# start\nHello\n@end',
+    script: '# start\n下次，{w=0.3}下次也一起回家吧。\n@end',
     plugins: [vn],
     settings: textSpeed === undefined ? {} : { textSpeed },
   })
@@ -57,7 +57,7 @@ it('C3: changing real textSpeed changes the result, is recorded, and replays ide
 
 it('click segments keep cumulative plain text and one rollback interaction point', () => {
   const game = runHeadless({
-    script: '# start\nBefore\nA{w}B{br}{ruby=reading}字{/ruby}{w}C\n@end',
+    script: '# start\nBefore\nA{w=0.5}{w}B{br}{ruby=reading}字{/ruby}{w}C{w=0.3}\n@end',
     plugins: [vn],
   })
   game.input(advance)
@@ -183,25 +183,23 @@ it('save round trips preserve partially completed segments and representative vn
 })
 
 it.each([undefined, null, 0, -1, '40', 'x', true, [], {}].map((value) => ({ value })))(
-  'invalid textSpeed $value is instant but retains pauses in run and wake',
+  'invalid textSpeed $value ignores pauses in run and wake',
   ({ value }) => {
     for (const changeWhileParked of [false, true]) {
-      for (const elapsed of [499, 500]) {
-        const game = runHeadless({
-          script: '# start\nHi{w=0.5}\n@end',
-          plugins: [vn],
-          settings: changeWhileParked
-            ? { textSpeed: 40 }
-            : value === undefined
-              ? {}
-              : { textSpeed: value },
-        })
-        if (changeWhileParked)
-          game.input({ kind: 'setting', name: 'textSpeed', value: value ?? null })
-        game.wait(elapsed)
-        game.input(advance)
-        expect(game.status).toBe(elapsed === 500 ? 'ended' : 'running')
-      }
+      const game = runHeadless({
+        script: '# start\nHi{w=0.5}\n@end',
+        plugins: [vn],
+        settings: changeWhileParked
+          ? { textSpeed: 40 }
+          : value === undefined
+            ? {}
+            : { textSpeed: value },
+      })
+      if (changeWhileParked)
+        game.input({ kind: 'setting', name: 'textSpeed', value: value ?? null })
+      game.input(advance)
+      expect(game.status).toBe('ended')
+      expect(game.state.clock.tick).toBe(0)
     }
   },
 )

@@ -5,9 +5,9 @@ const config: GameConfig = defineGame({
   version: '0.1.0',
   entry: { label: 'trial_start' },
   plugins: [
-    '@hoshigraph/fixture-plugin-vn',
-    '@hoshigraph/fixture-plugin-stage',
-    '@hoshigraph/fixture-plugin-audio',
+    '@hoshigraph/plugin-std-vn',
+    '@hoshigraph/plugin-std-stage',
+    '@hoshigraph/plugin-std-audio',
     '@hoshigraph/fixture-plugin-debate',
   ],
 })

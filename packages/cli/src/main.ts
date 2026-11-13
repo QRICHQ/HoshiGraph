@@ -3,8 +3,11 @@ import { RUNTIME_VERSION } from '@hoshigraph/core'
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 import { cac } from 'cac'
 import { check } from './commands/check'
+import { docs } from './commands/docs'
 import { fmt } from './commands/fmt'
 import { ids } from './commands/ids'
+import { run } from './commands/run'
+import { literalRunOptions, type RunOptions } from './commands/run-options'
 import { type IO, UsageError } from './io'
 
 export async function main(argv: readonly string[], io: IO): Promise<number> {
@@ -31,6 +34,23 @@ export async function main(argv: readonly string[], io: IO): Promise<number> {
         choice: string | undefined,
         options: { json?: boolean },
       ) => ids(io, action, id, choice, options),
+    )
+  cli
+    .command('run', 'Run a project without a renderer')
+    .option('--headless', 'Run without a renderer')
+    .option('--json', 'Print one JSON object')
+    .option('--from <label>', 'Start at a parameterless label')
+    .option('--choices <choices>', 'Answer with 1-based option numbers')
+    .option('--inputs <file>', 'Read answers or a recording')
+    .option('--seed <seed>', 'Use a non-negative safe integer seed')
+    .option('--record <file>', 'Write a recording')
+    .option('--frozen', 'Fail instead of updating locks')
+    .action((options: RunOptions) => run(io, literalRunOptions(argv, options)))
+  cli
+    .command('docs [command]', 'Describe installed plugin commands')
+    .option('--json', 'Print one JSON object')
+    .action((command: string | undefined, options: { json?: boolean }) =>
+      docs(io, command, options),
     )
   cli.version(`${RUNTIME_VERSION} (.hoshi ${LANGUAGE_VERSION})`)
   cli.help()

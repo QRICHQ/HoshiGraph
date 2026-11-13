@@ -9,6 +9,10 @@ function variable(ctx: CommandContext): string {
 }
 
 export const input: CommandDefinition = defineCommand({
+  ai: {
+    description: 'Read text into an existing @state variable.',
+    pitfalls: ['An empty answer uses the default text.'],
+  },
   foreground: true,
   args: {
     variable: { type: 'string', positional: 0, required: true },

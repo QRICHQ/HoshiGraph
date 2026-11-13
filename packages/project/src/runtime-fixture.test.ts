@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url'
-import { type EffectRecord, Vm, type VmLogEntry } from '@hoshigraph/core'
+import { createPluginHost, type EffectRecord, Vm, type VmLogEntry } from '@hoshigraph/core'
+import audio from '@hoshigraph/plugin-std-audio'
+import stage from '@hoshigraph/plugin-std-stage'
+import vn from '@hoshigraph/plugin-std-vn'
 import type { IRNode, IRProgram } from '@hoshigraph/script'
 import { expect, it } from 'vitest'
-import { options, stubs } from '../../core/src/vm/test-support'
 import { enumerateRoutes } from './headless-test-support'
 import { compileProject, loadProject } from './project'
 import { runtimeOptions } from './run'
@@ -23,7 +25,7 @@ function parked(vm: Vm, index: Map<string, IRNode>) {
   return { frame, act, node: act ? index.get(act.node) : undefined }
 }
 
-it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主与手工桩每一步状态、动效、日志一致', async () => {
+it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主加载与手工注册官方插件每一步状态、动效、日志一致', async () => {
   const loaded = await loadProject(
     fileURLToPath(new URL('./__fixtures__/projects/01-galgame', import.meta.url)),
   )
@@ -50,7 +52,18 @@ it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主与手�
       log: (e: VmLogEntry) => logs[i]?.push(e),
     }))
     const vm = Vm.start({ ...assembled.options, seed: 42, dev: true, host: hosts[0] })
-    const baseline = Vm.start(options(program, stubs().commands, { host: hosts[1] }))
+    const manual = createPluginHost()
+    expect(manual.register(stage, { version: '0.0.0', provides: ['stage'] }).ok).toBe(true)
+    expect(manual.register(vn, { version: '0.0.0', optionalDependsOn: ['stage'] }).ok).toBe(true)
+    expect(manual.register(audio, { version: '0.0.0' }).ok).toBe(true)
+    const runtime = manual.runtime()
+    const baseline = Vm.start({
+      ...assembled.options,
+      ...runtime,
+      seed: 42,
+      dev: true,
+      host: hosts[1],
+    })
     function same(): void {
       expect(vm.diagnostic).toBeUndefined()
       expect(baseline.diagnostic).toBeUndefined()
@@ -78,13 +91,17 @@ it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主与手�
           baseline.advance(6000)
         } else {
           for (const current of [vm, baseline]) {
-            current.input({ kind: 'choice', index: selection ?? 0 })
+            const input = current.prompt()?.prompt?.options?.[selection ?? 0]?.input
+            if (!input) throw new Error('Missing choice input')
+            current.input(input)
             current.advance(0)
           }
         }
       } else {
         for (const current of [vm, baseline]) {
-          current.input({ kind: 'action', name: 'advance' })
+          const input = current.prompt()?.prompt?.default
+          if (!input) throw new Error('Missing default input')
+          current.input(input)
           current.advance(0)
         }
       }
