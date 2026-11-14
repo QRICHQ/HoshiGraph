@@ -3,8 +3,8 @@ import {
   type CommandDefinition,
   defineCommand,
   type Outcome,
+  plainText,
 } from '@hoshigraph/plugin-sdk'
-import { plainText } from './text'
 
 type Parked = { deadline: number | null; timedOut: boolean }
 function park(ctx: CommandContext, data: Parked): Outcome {

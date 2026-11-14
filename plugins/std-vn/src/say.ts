@@ -1,6 +1,13 @@
-import { type CommandDefinition, defineCommand, type ReadonlyValue } from '@hoshigraph/plugin-sdk'
+import {
+  type CallValue,
+  type CharacterValue,
+  type CommandDefinition,
+  defineCommand,
+  plainText,
+  type ReadonlyJson,
+} from '@hoshigraph/plugin-sdk'
 import type { StageService } from '@hoshigraph/plugin-std-stage'
-import { plainText, segments, textSpeed } from './text'
+import { segments, textSpeed } from './text'
 
 type Parked = { segment: number; since: number; complete: boolean }
 const advance = { kind: 'action', name: 'advance' }
@@ -24,14 +31,11 @@ export function say(stage: StageService | undefined): CommandDefinition {
       name: { type: 'text' },
     },
     run(ctx) {
-      const speaker = ctx.args.speaker as { name: string; attrs?: readonly string[] } | undefined
+      const speaker = ctx.args.speaker as ReadonlyJson<CharacterValue> | undefined
       if (speaker && stage) {
         const attrs = [...(speaker.attrs ?? []), ...((ctx.args.attrs ?? []) as readonly string[])]
         if (attrs.length) stage.setAppearance(ctx, speaker.name, attrs)
-        for (const motion of (ctx.args.motions ?? []) as readonly {
-          call: string
-          args: readonly ReadonlyValue[]
-        }[])
+        for (const motion of (ctx.args.motions ?? []) as ReadonlyJson<CallValue[]>)
           stage.motion(ctx, speaker.name, motion.call, motion.args)
       }
       const parts = segments(ctx.args.text, textSpeed(ctx.settings.textSpeed))
@@ -54,7 +58,7 @@ export function say(stage: StageService | undefined): CommandDefinition {
     },
     prompt(ctx, data) {
       const { segment } = data as Parked
-      const character = (ctx.args.speaker as { name: string } | undefined)?.name ?? null
+      const character = (ctx.args.speaker as ReadonlyJson<CharacterValue> | undefined)?.name ?? null
       const speaker =
         ctx.args.name !== undefined
           ? plainText(ctx.args.name)

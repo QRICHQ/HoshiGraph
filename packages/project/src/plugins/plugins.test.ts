@@ -403,17 +403,19 @@ it.each([null, 's', {}, ['s', 's'], ['bad-name'], [1]])(
     expect(result.diagnostics).toMatchObject([{ code: 'HS5202' }])
   },
 )
-it('注册不合法的原因进入 HS5204 英文消息', async () => {
+it.each([
+  ['run:3', 'run must be a function'],
+  ["prompt(){return {kind:'test'}}", 'prompt requires foreground to be true'],
+])('注册不合法的原因进入 HS5204 英文消息：%s', async (definition, reason) => {
   const { root } = await tempProject()
   await plugin(root, 'p', {
-    runtime: `export default {id:'p',setup(api){api.command('c',{run:3})}}`,
+    runtime: `export default {id:'p',setup(api){api.command('c',{${definition}})}}`,
   })
   const result = await loadPlugins(root, ['p'])
   expect(result.diagnostics).toMatchObject([
     {
       code: 'HS5204',
-      message:
-        'Plugin p has an invalid definition: invalid command registration c: run must be a function',
+      message: `Plugin p has an invalid definition: invalid command registration c: ${reason}`,
     },
   ])
 })

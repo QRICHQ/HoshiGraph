@@ -1,4 +1,4 @@
-import type { ReadonlyValue } from '@hoshigraph/plugin-sdk'
+import { plainText, type ReadonlyValue } from '@hoshigraph/plugin-sdk'
 
 export function textSpeed(value: ReadonlyValue | undefined): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
@@ -18,11 +18,10 @@ export function segments(value: ReadonlyValue | undefined, textSpeed = 0): Segme
   if (!Array.isArray(value)) return [current]
   for (const run of value) {
     if (!run || typeof run !== 'object' || Array.isArray(run)) continue
+    current.text += plainText([run])
     if (typeof run.text === 'string') {
-      current.text += run.text
       current.duration += ([...run.text].length * ms) / speed
-    } else if (run.tag === 'br') current.text += '\n'
-    else if (run.tag === 'w') {
+    } else if (run.tag === 'w') {
       if (typeof run.arg === 'number') {
         if (ms > 0) current.duration += Math.max(0, run.arg)
       } else {
@@ -33,10 +32,4 @@ export function segments(value: ReadonlyValue | undefined, textSpeed = 0): Segme
   }
   result.push(current)
   return result
-}
-
-export function plainText(value: ReadonlyValue | undefined): string {
-  return segments(value)
-    .map((segment) => segment.text)
-    .join('')
 }

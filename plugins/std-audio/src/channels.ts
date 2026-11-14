@@ -1,9 +1,10 @@
-import { type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
+import { type CommandDefinition, defineCommand, sliceOf } from '@hoshigraph/plugin-sdk'
 
 export type AudioState = {
   music: { asset: string; loop: boolean } | null
   ambient: { asset: string; loop: boolean } | null
 }
+const audio = sliceOf<AudioState>('audio')
 export function channel(name: 'music' | 'ambient'): CommandDefinition {
   return defineCommand({
     ai: {
@@ -18,8 +19,8 @@ export function channel(name: 'music' | 'ambient'): CommandDefinition {
     },
     run(ctx) {
       const value = { asset: String(ctx.args.asset), loop: ctx.args.loop === true }
-      ctx.update('audio', (draft) => {
-        ;(draft as AudioState)[name] = value
+      audio.update(ctx, (draft) => {
+        draft[name] = value
       })
       const fadeIn = Number(ctx.args.fade_in ?? 0)
       const fade = Number(ctx.args.fade ?? 0)
@@ -47,10 +48,9 @@ export const stop: CommandDefinition = defineCommand({
   },
   run(ctx) {
     const channel = String(ctx.args.channel)
-    ctx.update('audio', (draft) => {
-      const state = draft as AudioState
-      if (channel === 'music' || channel === 'all') state.music = null
-      if (channel === 'ambient' || channel === 'all') state.ambient = null
+    audio.update(ctx, (draft) => {
+      if (channel === 'music' || channel === 'all') draft.music = null
+      if (channel === 'ambient' || channel === 'all') draft.ambient = null
     })
     ctx.effect({ op: 'audio.stop', channel }, { duration: Number(ctx.args.fade ?? 0) })
     return ctx.done()

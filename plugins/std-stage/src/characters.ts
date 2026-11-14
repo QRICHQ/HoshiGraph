@@ -1,5 +1,5 @@
-import { type CommandDefinition, defineCommand, type ReadonlyJson } from '@hoshigraph/plugin-sdk'
-import { characterRef, type StageState, setAppearance, transition, update } from './state'
+import { type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
+import { characterRef, setAppearance, stage, transition } from './state'
 
 export const scene: CommandDefinition = defineCommand({
   ai: {
@@ -13,7 +13,7 @@ export const scene: CommandDefinition = defineCommand({
   },
   run(ctx) {
     const background = String(ctx.args.background)
-    update(ctx, (draft) => {
+    stage.update(ctx, (draft) => {
       draft.background = background
       draft.shown = []
     })
@@ -41,7 +41,7 @@ export const show: CommandDefinition = defineCommand({
   run(ctx) {
     const character = characterRef(ctx.args.character)
     setAppearance(ctx, character.name, character.attrs)
-    update(ctx, (draft) => {
+    stage.update(ctx, (draft) => {
       const next = {
         character: character.name,
         position: String(ctx.args.position),
@@ -66,7 +66,7 @@ export const hide: CommandDefinition = defineCommand({
   },
   run(ctx) {
     const character = characterRef(ctx.args.character)
-    update(ctx, (draft) => {
+    stage.update(ctx, (draft) => {
       draft.shown = draft.shown.filter((entry) => entry.character !== character.name)
     })
     transition(ctx, 'stage.hide', character.name)
@@ -94,12 +94,12 @@ export const move: CommandDefinition = defineCommand({
   run(ctx) {
     const character = characterRef(ctx.args.character)
     const position = String(ctx.args.position)
-    const state = ctx.slice('stage') as ReadonlyJson<StageState>
+    const state = stage.read(ctx)
     if (!state.shown.some((entry) => entry.character === character.name)) {
       ctx.diagnostic(`Cannot move character '${character.name}' because it is not shown`)
       return ctx.done()
     }
-    update(ctx, (draft) => {
+    stage.update(ctx, (draft) => {
       const entry = draft.shown.find((entry) => entry.character === character.name)
       if (entry) entry.position = position
     })

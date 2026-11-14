@@ -1,5 +1,4 @@
-import { type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
-import { plainText } from './text'
+import { type CommandDefinition, defineCommand, plainText } from '@hoshigraph/plugin-sdk'
 
 export const nvl: CommandDefinition = defineCommand({
   ai: { description: 'Execute a block of narrative script without extra state.' },

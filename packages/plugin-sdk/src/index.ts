@@ -1,9 +1,19 @@
-/** Identity helpers for plugin and game authors; validation belongs to the loader. */
-import type { CommandDefinition, GameConfig, PluginDefinition } from '@hoshigraph/core'
+/** Authoring helpers; definition validation belongs to the loader. */
+import type {
+  CommandDefinition,
+  FunctionContext,
+  GameConfig,
+  PluginDefinition,
+  ReadContext,
+  ReadonlyJson,
+  ReadonlyValue,
+} from '@hoshigraph/core'
 
 export type {
+  CallValue,
   CancelReason,
   CharacterTable,
+  CharacterValue,
   CommandContext,
   CommandDefinition,
   CommandLifecycle,
@@ -26,6 +36,7 @@ export type {
   Signal,
   SliceDefinition,
   TagDefinition,
+  TextRun,
   TransitionDefinition,
   Update,
 } from '@hoshigraph/core'
@@ -40,4 +51,31 @@ export function defineCommand<T extends CommandDefinition>(definition: T): T {
 }
 export function defineGame<T extends GameConfig>(config: T): T {
   return config
+}
+
+/** Extract evaluated text, retaining line breaks and only the base text of ruby. */
+export function plainText(text: ReadonlyValue | undefined): string {
+  if (!Array.isArray(text)) return ''
+  let result = ''
+  for (const run of text) {
+    if (!run || typeof run !== 'object' || Array.isArray(run)) continue
+    if (typeof run.text === 'string') result += run.text
+    else if (run.tag === 'br') result += '\n'
+  }
+  return result
+}
+
+/** Add slice types without changing context access or ownership checks. */
+export function sliceOf<T>(name: string): {
+  read(ctx: Pick<ReadContext, 'slice'>): ReadonlyJson<T>
+  update(ctx: Pick<FunctionContext, 'update'>, recipe: (draft: T) => void): void
+} {
+  return {
+    read: (ctx) => ctx.slice(name) as ReadonlyJson<T>,
+    update(ctx, recipe) {
+      ctx.update(name, (draft) => {
+        recipe(draft as T)
+      })
+    },
+  }
 }

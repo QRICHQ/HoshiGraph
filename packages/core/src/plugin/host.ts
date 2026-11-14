@@ -82,6 +82,10 @@ export function createPluginHost(): PluginHost {
       const api: PluginApi = {
         command: (name, def) =>
           register('command', name, () => {
+            if ('prompt' in def && def.foreground !== true) {
+              invalid('command', name, 'prompt requires foreground to be true')
+              return
+            }
             const projected = command(def)
             const entry: CommandDefinition = { ...projected }
             for (const key of ['run', 'wake', 'cancel', 'mount', 'unmount', 'prompt'] as const) {

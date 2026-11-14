@@ -1,5 +1,5 @@
 import { type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
-import { characterRef, update } from './state'
+import { characterRef, stage } from './state'
 
 export const camera: CommandDefinition = defineCommand({
   ai: { description: 'Set camera zoom and optional character target, or reset; waits by default.' },
@@ -18,7 +18,7 @@ export const camera: CommandDefinition = defineCommand({
             zoom: Number(ctx.args.zoom),
             target: ctx.args.target === undefined ? null : characterRef(ctx.args.target).name,
           }
-    update(ctx, (draft) => {
+    stage.update(ctx, (draft) => {
       draft.camera = next
     })
     ctx.effect({ op: 'stage.camera', ...next }, { duration: Number(ctx.args.duration) })
@@ -64,7 +64,7 @@ export const tint: CommandDefinition = defineCommand({
   },
   run(ctx) {
     const tint = ctx.args.tint === 'clear' ? null : String(ctx.args.tint)
-    update(ctx, (draft) => {
+    stage.update(ctx, (draft) => {
       draft.tint = tint
     })
     ctx.effect({ op: 'stage.tint', tint }, { duration: Number(ctx.args.duration) })
@@ -80,7 +80,7 @@ export const weather: CommandDefinition = defineCommand({
   },
   run(ctx) {
     const weather = ctx.args.weather === 'clear' ? null : String(ctx.args.weather)
-    update(ctx, (draft) => {
+    stage.update(ctx, (draft) => {
       draft.weather = weather
     })
     ctx.effect({ op: 'stage.weather', weather }, { duration: Number(ctx.args.fade_in ?? 0) })

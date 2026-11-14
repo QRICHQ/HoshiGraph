@@ -432,7 +432,7 @@ it('运行时生命周期和函数保留投影并以定义为 this，身份在�
   expect(observed).toEqual([def, 'p', fn, 'p'])
   expect(actingPlugin()).toBeUndefined()
 })
-it.each(['run', 'wake', 'cancel', 'mount', 'unmount'] as const)(
+it.each(['run', 'wake', 'cancel', 'mount', 'unmount', 'prompt'] as const)(
   '生命周期 %s 存在但非函数时拒绝',
   (key) => {
     for (const value of [undefined, null, 3]) {
@@ -441,7 +441,7 @@ it.each(['run', 'wake', 'cancel', 'mount', 'unmount'] as const)(
           {
             id: 'room',
             setup(api) {
-              api.command('c', { [key]: value } as never)
+              api.command('c', { foreground: true, [key]: value } as never)
             },
           },
           '1',
@@ -455,6 +455,39 @@ it.each(['run', 'wake', 'cancel', 'mount', 'unmount'] as const)(
           reason: `${key} must be a function`,
         },
       })
+    }
+  },
+)
+it.each([undefined, false, true, 'true', 1])(
+  '定义 prompt 时 foreground 必须严格为 true：%s',
+  (foreground) => {
+    const host = createPluginHost()
+    const result = host.register(
+      {
+        id: 'p',
+        setup(api) {
+          api.command('c', {
+            ...(foreground === undefined ? {} : { foreground: foreground as boolean }),
+            prompt: () => ({ kind: 'test' }),
+          })
+        },
+      },
+      { version: '1' },
+    )
+    if (foreground === true) {
+      expect(result).toMatchObject({ ok: true, schemas: { commands: { c: { foreground: true } } } })
+      expect(host.runtime().commands['p.c']?.prompt).toBeTypeOf('function')
+    } else {
+      expect(result).toEqual({
+        ok: false,
+        problem: {
+          kind: 'invalid',
+          registry: 'command',
+          name: 'c',
+          reason: 'prompt requires foreground to be true',
+        },
+      })
+      expect(host.runtime().commands).toEqual({})
     }
   },
 )

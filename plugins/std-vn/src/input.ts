@@ -1,5 +1,9 @@
-import { type CommandContext, type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
-import { plainText } from './text'
+import {
+  type CommandContext,
+  type CommandDefinition,
+  defineCommand,
+  plainText,
+} from '@hoshigraph/plugin-sdk'
 
 function variable(ctx: CommandContext): string {
   const name = String(ctx.args.variable)

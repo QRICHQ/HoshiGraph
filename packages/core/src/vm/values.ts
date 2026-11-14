@@ -11,15 +11,27 @@ import { type EvalEnv, evaluate } from '../expr/evaluate'
 import { toText, truthy } from '../expr/values'
 import type { Activation, GameState, JsonObject } from './state'
 
+export type CharacterValue = { name: string; attrs: string[] }
+export type CallValue = { call: string; args: JsonValue[] }
+export type TextRun =
+  | { text: string }
+  | { tag: string; arg?: JsonValue }
+  | { close: string }
+  | { motion: string; args?: JsonValue[] }
+  | { command: { op: string; args: JsonObject; wait?: boolean } }
+
 export function value(ir: IRValue, env: EvalEnv): JsonValue {
   if ('lit' in ir) return ir.lit
   if ('expr' in ir) return evaluate(ir.expr, ir.reactive ? { ...env, allow: 'read' } : env)
   if ('ref' in ir)
-    return ir.ref === 'character' ? { name: ir.name, attrs: ir.attrs ?? [] } : ir.name
+    return ir.ref === 'character'
+      ? ({ name: ir.name, attrs: ir.attrs ?? [] } satisfies CharacterValue)
+      : ir.name
   if ('list' in ir) return ir.list.map((v) => value(v, env))
-  if ('call' in ir) return { call: ir.call, args: ir.args.map((v) => value(v, env)) }
+  if ('call' in ir)
+    return { call: ir.call, args: ir.args.map((v) => value(v, env)) } satisfies CallValue
   if ('text' in ir)
-    return ir.text.map((run): JsonValue => {
+    return ir.text.map((run): TextRun => {
       const read = { ...env, allow: 'read' as const }
       if ('expr' in run) return { text: toText(evaluate(run.expr, read)) }
       if ('tag' in run) return { tag: run.tag, ...(run.arg ? { arg: value(run.arg, read) } : {}) }

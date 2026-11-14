@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { defineCommand, defineGame, definePlugin } from './index'
+import { defineCommand, defineGame, definePlugin, plainText, sliceOf, type TextRun } from './index'
+import { runHeadless } from './testing'
 
 it('定义辅助函数保留对象身份和推导字段', () => {
   const command = { body: 'none' as const }
@@ -8,4 +9,91 @@ it('定义辅助函数保留对象身份和推导字段', () => {
   expect(defineCommand(command)).toBe(command)
   expect(definePlugin(plugin)).toBe(plugin)
   expect(defineGame(game)).toBe(game)
+})
+
+it('纯文字保留文本、换行和 ruby 正文，忽略其余片段', () => {
+  const runs: TextRun[] = [
+    { text: 'A😀' },
+    { tag: 'br' },
+    { tag: 'ruby', arg: 'reading' },
+    { text: '字' },
+    { close: 'ruby' },
+    { tag: 'w', arg: 500 },
+    { tag: 'w' },
+    { tag: 'speed', arg: 2 },
+    { tag: 'b' },
+    { text: 'B' },
+    { close: 'b' },
+    { motion: 'nod', args: [1] },
+    { command: { op: 'p.inline', args: { text: 'ignored' }, wait: true } },
+  ]
+  expect(plainText(runs)).toBe('A😀\n字B')
+  expect(plainText([])).toBe('')
+  expect(plainText(undefined)).toBe('')
+})
+
+it('纯文字提取运行时求值后的插值', () => {
+  let text = ''
+  const game = runHeadless({
+    script:
+      '@state\n  count=2\n# start\n@p.text "Count: {$count}{br}{ruby=reading}字{/ruby}"\n@end',
+    plugins: [
+      definePlugin({
+        id: 'p',
+        setup(api) {
+          api.command('text', {
+            args: { text: { type: 'text', positional: 0, required: true } },
+            run(ctx) {
+              text = plainText(ctx.args.text)
+            },
+          })
+        },
+      }),
+    ],
+  })
+  expect(game.status).toBe('ended')
+  expect(text).toBe('Count: 2\n字')
+})
+
+it.each([false, true])('切片类型包装保留只读快照和所有权检查：跨插件=%s', (foreign) => {
+  const state = sliceOf<{ values: number[] }>('owner')
+  const game = runHeadless({
+    script: `# start\n@${foreign ? 'other' : 'owner'}.change\n@end`,
+    plugins: [
+      definePlugin({
+        id: 'owner',
+        setup(api) {
+          api.slice('owner', { initial: { values: [1] } })
+          api.command('change', {
+            run(ctx) {
+              const before = state.read(ctx)
+              expect(before).toBe(ctx.slice('owner'))
+              expect(Object.isFrozen(before.values)).toBe(true)
+              state.update(ctx, (draft) => {
+                draft.values.push(2)
+              })
+              expect(before.values).toEqual([1])
+              expect(state.read(ctx).values).toEqual([1, 2])
+            },
+          })
+        },
+      }),
+      definePlugin({
+        id: 'other',
+        setup(api) {
+          api.command('change', {
+            run(ctx) {
+              expect(state.read(ctx).values).toEqual([1])
+              state.update(ctx, (draft) => {
+                draft.values.push(3)
+              })
+            },
+          })
+        },
+      }),
+    ],
+  })
+  expect(game.state.slices.owner).toEqual({ values: foreign ? [1] : [1, 2] })
+  expect(game.status).toBe(foreign ? 'halted' : 'ended')
+  expect(game.vm.diagnostic?.code).toBe(foreign ? 'HS6041' : undefined)
 })
