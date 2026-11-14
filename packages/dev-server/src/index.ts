@@ -1,9 +1,11 @@
 import { createReadStream } from 'node:fs'
-import { realpath, stat } from 'node:fs/promises'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer, type Plugin, searchForWorkspaceRoot } from 'vite'
 import { diagnosticText, type GeneratedBundle, generateBundle, isInside } from './bundle'
+import { createDebugBridge } from './debug'
+import { developmentEntry } from './entry'
 
 export { scanAssets } from './assets'
 export { type BundleDiagnostic, type GeneratedBundle, generateBundle } from './bundle'
@@ -18,6 +20,20 @@ export interface DevServer {
 }
 const GAME = 'virtual:hoshi/game',
   ENTRY = 'virtual:hoshi/entry'
+/** Project theme files, loaded after the default theme in file-name order (D172). */
+async function themeFiles(root: string): Promise<string[]> {
+  try {
+    const entries = await readdir(path.join(root, 'theme'), { withFileTypes: true })
+    return entries
+      .filter(
+        (entry) => entry.isFile() && entry.name.endsWith('.css') && !entry.name.startsWith('.'),
+      )
+      .map((entry) => entry.name)
+      .sort()
+  } catch {
+    return []
+  }
+}
 const escaped = (text: string): string =>
   text
     .replaceAll('&', '&amp;')
@@ -35,9 +51,12 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
       console.warn(message)
     }
   }
+  const codeFiles = new Set<string>()
+  const changedFiles = new Set<string>()
+  let loadModule: ((file: string) => Promise<Record<string, unknown>>) | undefined
   async function compile(root: string, title = 'HoshiGraph'): Promise<GeneratedBundle> {
     try {
-      return await generateBundle(root, { workspace, warn, fresh: true })
+      return await generateBundle(root, { workspace, warn, fresh: true, loadModule })
     } catch (error) {
       return {
         root,
@@ -54,7 +73,9 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     }
   }
   let bundle = await compile(path.resolve(options.root))
+  let latest = bundle
   const root = bundle.root
+  const debug = await createDebugBridge(root)
   let closed = false,
     pending: Promise<void> = Promise.resolve(),
     timer: ReturnType<typeof setTimeout> | undefined
@@ -68,7 +89,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
       if (id === '@hoshigraph/runtime' || id === '@hoshigraph/ui-kit/default.css')
         return this.resolve(id, fileURLToPath(import.meta.url), { skipSelf: true })
     },
-    load(id) {
+    async load(id) {
       if (id === `\0${GAME}`) {
         if (!bundle.code)
           throw new Error(
@@ -76,15 +97,20 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
           )
         return bundle.code
       }
-      if (id === `\0${ENTRY}`)
-        return `import '@hoshigraph/ui-kit/default.css'; import { startGame } from '@hoshigraph/runtime'; import game from '${GAME}'; startGame({ element: document.getElementById('game'), game, dev: true }).catch(error => { const panel = document.createElement('pre'); panel.textContent = error.stack || String(error); document.getElementById('game').replaceChildren(panel); });`
+      if (id === `\0${ENTRY}`) {
+        // Plain CSS imports: Vite hot-swaps an edited theme file without reloading the game.
+        const themes = (await themeFiles(root))
+          .map((name) => `import ${JSON.stringify(`/theme/${name}`)};`)
+          .join(' ')
+        return developmentEntry(themes, debug)
+      }
     },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const pathname = req.url?.split('?')[0] ?? '/'
         if (pathname === '/' || pathname === '/index.html') {
           try {
-            const page = await server.transformIndexHtml(req.url ?? '/', html(bundle))
+            const page = await server.transformIndexHtml(req.url ?? '/', html(latest))
             res.setHeader('Content-Type', 'text/html; charset=utf-8')
             res.end(page)
           } catch (error) {
@@ -119,6 +145,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             'Content-Type',
             mime[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
           )
+          res.setHeader('Cache-Control', 'no-store')
           createReadStream(file).on('error', next).pipe(res)
         } catch {
           res.statusCode = 404
@@ -129,34 +156,96 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const relative = path.relative(root, file).split(path.sep).join('/')
         return (
           relative === 'hoshi.config.ts' ||
-          (/^(scripts|characters|data|assets)\//.test(relative) &&
+          codeFiles.has(file) ||
+          bundle.plugins.some((plugin) => isInside(plugin.dir, file)) ||
+          (/^(scripts|characters|data|assets|logic|plugins)\//.test(relative) &&
             !relative.endsWith('.lock') &&
             !path.basename(relative).startsWith('.'))
         )
       }
       server.watcher.add([
         path.join(root, 'hoshi.config.ts'),
-        ...['scripts', 'characters', 'data', 'assets'].map((dir) => path.join(root, dir)),
+        ...bundle.plugins.map((plugin) => plugin.dir),
+        ...['scripts', 'characters', 'data', 'assets', 'logic', 'plugins'].map((dir) =>
+          path.join(root, dir),
+        ),
       ])
       const changed = (_event: string, file: string): void => {
         if (!relevant(file) || closed) return
+        changedFiles.add(file)
         clearTimeout(timer)
         timer = setTimeout(() => {
-          pending = pending.then(async () => {
-            if (closed) return
-            bundle = await compile(root, bundle.title)
-            for (const environment of Object.values(server.environments))
-              environment.moduleGraph.invalidateAll()
-            server.ws.send({ type: 'full-reload' })
-          })
+          pending = pending
+            .then(async () => {
+              if (closed) return
+              server.environments.ssr?.moduleGraph.invalidateAll()
+              latest = await compile(root, bundle.title)
+              server.ws.send({
+                type: 'custom',
+                event: 'hoshi:diagnostics',
+                data: latest.diagnostics,
+              })
+              if (!latest.code) return
+              const initiallyBroken = !bundle.code
+              bundle = latest
+              server.watcher.add(bundle.plugins.map((plugin) => plugin.dir))
+              const graph = server.environments.client?.moduleGraph
+              const stamp = Date.now()
+              for (const file of changedFiles) {
+                for (const module of graph?.getModulesByFile(file) ?? [])
+                  graph?.invalidateModule(module, new Set(), stamp, true)
+              }
+              changedFiles.clear()
+              const game = graph?.getModuleById(`\0${GAME}`)
+              if (game) await server.environments.client?.reloadModule(game)
+              else if (initiallyBroken) server.ws.send({ type: 'full-reload' })
+            })
+            .catch((error: unknown) => {
+              server.ws.send({
+                type: 'custom',
+                event: 'hoshi:diagnostics',
+                data: [
+                  {
+                    code: 'HS5401',
+                    severity: 'error',
+                    message: `Development update failed: ${error instanceof Error ? error.message : String(error)}`,
+                  },
+                ],
+              })
+            })
         }, 50)
       }
+      server.watcher.add(path.join(root, 'theme'))
+      // Adding or removing a theme file changes the entry's import list; edits are plain CSS HMR.
+      const themeListChanged = (event: string, file: string): void => {
+        if (closed || (event !== 'add' && event !== 'unlink')) return
+        if (
+          path
+            .relative(root, file)
+            .split(path.sep)
+            .join('/')
+            .match(/^theme\/[^/]+\.css$/)
+        ) {
+          for (const environment of Object.values(server.environments))
+            environment.moduleGraph.invalidateAll()
+          server.ws.send({ type: 'full-reload' })
+        }
+      }
       server.watcher.on('all', changed)
-      server.httpServer?.once('close', () => server.watcher.off('all', changed))
+      server.watcher.on('all', themeListChanged)
+      server.httpServer?.once('close', () => {
+        server.watcher.off('all', changed)
+        server.watcher.off('all', themeListChanged)
+      })
     },
     hotUpdate(ctx) {
       const relative = path.relative(root, ctx.file).split(path.sep).join('/')
-      if (relative === 'hoshi.config.ts' || /^(scripts|characters|data|assets)\//.test(relative))
+      if (
+        relative === 'hoshi.config.ts' ||
+        codeFiles.has(ctx.file) ||
+        bundle.plugins.some((plugin) => isInside(plugin.dir, ctx.file)) ||
+        /^(scripts|characters|data|assets|logic|plugins)\//.test(relative)
+      )
         return []
     },
   }
@@ -166,21 +255,47 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     publicDir: false,
     plugins: [plugin],
     resolve: { conditions: ['@hoshigraph/source', 'module', 'browser', 'development'] },
+    ssr: { noExternal: true },
     server: {
       port: options.port ?? 5173,
       host: options.host ?? 'localhost',
       fs: { allow: [root, workspace] },
     },
+  }).catch(async (error: unknown) => {
+    await debug.close()
+    throw error
   })
+  loadModule = async (file) => {
+    const module = await realpath(file)
+    const result = await server.ssrLoadModule(module)
+    const graph = server.environments.ssr?.moduleGraph
+    const visited = new Set<string>()
+    const collect = (id: string): void => {
+      if (visited.has(id)) return
+      visited.add(id)
+      const node = graph?.getModuleById(id)
+      if (node?.file) codeFiles.add(node.file)
+      for (const child of node?.importedModules ?? []) if (child.id) collect(child.id)
+    }
+    codeFiles.add(file)
+    collect(module)
+    return result
+  }
   try {
+    // Populate the SSR dependency graph before the first edit, including config/logic imports.
+    const compiled = await compile(root, bundle.title)
+    latest = compiled
+    if (compiled.code) bundle = compiled
     await server.listen()
   } catch (error) {
     await server.close()
+    await debug.close()
     throw error
   }
   const url = server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0]
   if (!url) {
     await server.close()
+    await debug.close()
     throw new Error('Development server has no listening URL')
   }
   return {
@@ -190,6 +305,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
       clearTimeout(timer)
       await pending
       await server.close()
+      await debug.close()
     },
   }
 }

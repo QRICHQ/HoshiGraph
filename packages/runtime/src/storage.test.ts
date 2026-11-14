@@ -15,11 +15,15 @@ describe.each(['memory', 'indexeddb'])('%s storage', (kind) => {
     const storage =
       kind === 'memory' ? createMemoryStorage() : await createIndexedDBStorage('game', factory)
     const vm = Vm.start(options(program([]), {}))
-    const save: StoredSave = { save: vm.save(), summary: { text: 'First', time: 'now' } }
+    const save: StoredSave = {
+      save: vm.save(),
+      summary: { text: 'First', time: 'now', createdAt: 123 },
+    }
     const global: GlobalData = {
       persistent: { vars: { unlocked: true }, plays: {} },
       read: ['line'],
       preferences: { textSpeed: 0 },
+      unlocks: { cg: [], endings: [], music: [] },
     }
     expect(await storage.global.get()).toBeUndefined()
     expect(await storage.saves.get(0)).toBeUndefined()
@@ -50,3 +54,20 @@ describe.each(['memory', 'indexeddb'])('%s storage', (kind) => {
     vm.dispose()
   })
 })
+
+it.each(['memory', 'indexeddb'])(
+  'reads pre-D171 global records with empty unlocks: %s',
+  async (kind) => {
+    const storage =
+      kind === 'memory'
+        ? createMemoryStorage()
+        : await createIndexedDBStorage('legacy', new IDBFactory())
+    const old = { persistent: { vars: { flag: true }, plays: {} }, read: ['line'], preferences: {} }
+    await storage.global.put(old as unknown as GlobalData)
+    expect(await storage.global.get()).toEqual({
+      ...old,
+      unlocks: { cg: [], endings: [], music: [] },
+    })
+    storage.close?.()
+  },
+)

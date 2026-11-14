@@ -42,3 +42,14 @@ describe('input decisions', () => {
     { kind: 'key', key: ' ', blocked: false, repeat: true },
   ])('ignores non-game input: %o', (event) => expect(mapInput(event, state)).toBeNull())
 })
+it('maps Escape and right click to back or the system menu', () => {
+  const state = { prompt: null, system: false, back: 0, forward: 0 }
+  const events: GameInput[] = [
+    { kind: 'context', blocked: true },
+    { kind: 'key', key: 'Escape', blocked: true },
+  ]
+  for (const event of events) {
+    expect(mapInput(event, state)).toEqual({ kind: 'menu' })
+    expect(mapInput(event, { ...state, system: true })).toEqual({ kind: 'close' })
+  }
+})

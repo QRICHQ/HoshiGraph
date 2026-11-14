@@ -1,62 +1,59 @@
-import {
-  computeViewport,
-  createPluginHost,
-  createRenderHost,
-  isJsonValue,
-  type JsonObject,
-  type RenderFrame,
-  Vm,
-  type VmOptions,
-} from '@hoshigraph/core'
+/**
+ * Browser shell (D169): DOM, Pixi stage, React UI root, audio, input and the system screen flow
+ * `splash → title → game`, with menu / saveload / settings / gallery screens stacked over it.
+ * VM lifecycle lives in `session.ts`; this file only asks it for frames and forwards actions.
+ */
+import { computeViewport, type RenderFrame } from '@hoshigraph/core'
+import type { SaveSlotInfo, SettingsProps, SplashItem } from '@hoshigraph/plugin-sdk'
 import { Stage } from '@hoshigraph/stage'
-import {
-  createClock,
-  defaultSlots,
-  type SaveLoadProps,
-  type SaveSlotInfo,
-  type UiHost,
-  UiRoot,
-} from '@hoshigraph/ui-kit'
+import { createClock, defaultSlots, type UiHost, UiRoot } from '@hoshigraph/ui-kit'
 import { createElement } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { createAudioPlayer } from './audio'
 import { createHowlerBackend } from './howler'
 import { type GameInput, mapInput } from './input'
-import { logicSettings, materializePreferences, validatePreference } from './preferences'
-import { createIndexedDBStorage, type GlobalData } from './storage'
+import { createSession, message, type Session, type TitleSession } from './session'
+import { settingGroups } from './shell/settings'
+import { staticTitleFrame, withMusic } from './shell/title'
+import { type GalleryIndex, observeUnlocks } from './shell/unlocks'
+import { createIndexedDBStorage } from './storage'
 import type { GameHandle, StartGameOptions } from './types'
+
+type Phase = 'splash' | 'title' | 'game'
+type Screen = 'menu' | 'save' | 'load' | 'settings' | 'gallery'
+interface Confirmation {
+  message: string
+  confirm(): void
+}
+const SLOT_COUNT = 12
+const VIDEO = /\.(mp4|webm|ogv|mov)$/i
 
 export async function startGame(options: StartGameOptions): Promise<GameHandle> {
   const { game, element, dev = false } = options
-  const plugins = createPluginHost()
-  for (const { definition, meta } of game.plugins) {
-    const registered = plugins.register(definition, meta)
-    if (!registered.ok)
-      throw new Error(`Plugin ${definition.id}: ${JSON.stringify(registered.problem)}`)
-    if (dev)
-      for (const issue of registered.issues)
-        console.warn(`Plugin ${definition.id}: ${JSON.stringify(issue)}`)
-  }
-  const runtime = plugins.runtime()
   const storage =
     options.storage ?? (await createIndexedDBStorage(game.game?.id ?? game.content.ir))
-  let global: GlobalData | undefined
-  try {
-    global = await storage.global.get()
-  } catch (error) {
+  const closeStorage = (): void => {
     if (!options.storage) storage.close?.()
+  }
+  let errorText: string | null = null,
+    shellDirty = true,
+    destroyed = false
+  let session: Session
+  try {
+    session = await createSession({
+      game,
+      storage,
+      dev,
+      onError(text) {
+        errorText = text
+        shellDirty = true
+      },
+    })
+  } catch (error) {
+    closeStorage()
     throw error
   }
-  const preferences = materializePreferences(runtime.settings, global?.preferences)
-  const renderHost = createRenderHost({
-    runtime,
-    characters: game.definitions,
-    dev,
-    log: (entry) => {
-      if (dev) console.warn(entry.message)
-    },
-  })
   const root = document.createElement('div')
   root.className = 'hg-game'
   root.tabIndex = 0
@@ -68,14 +65,15 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     stage = await Stage.create({
       host: root,
       assets: (name) => game.assets[name],
-      motions: runtime.motions,
-      warn: (message) => {
-        if (dev) console.warn(message)
+      motions: session.runtime.motions,
+      warn: (text) => {
+        if (dev) console.warn(text)
       },
     })
   } catch (error) {
     root.remove()
-    if (!options.storage) storage.close?.()
+    await session.dispose()
+    closeStorage()
     throw error
   }
   const uiElement = document.createElement('div')
@@ -83,213 +81,366 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   root.append(uiElement)
   const react = createRoot(uiElement),
     clock = createClock()
-  const audio = createAudioPlayer(createHowlerBackend(), game.assets, (message) => {
-    if (dev) console.warn(message)
-  })
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0
-  function vmOptions(): VmOptions {
-    return {
-      ...game,
-      commands: runtime.commands,
-      functions: runtime.functions,
-      slices: runtime.slices,
-      seed,
-      dev,
-      settings: logicSettings(runtime.settings, preferences),
-      persistent: structuredClone(global?.persistent) as VmOptions['persistent'],
-      read: global?.read,
-      host: renderHost.hooks,
+  const audio = createAudioPlayer(
+    createHowlerBackend(),
+    (name) => game.assets[name],
+    (text) => {
+      if (dev) console.warn(text)
+    },
+  )
+  // Derived from the bundle and plugin registrations; recomputed after a hot reload.
+  let slotComponents = defaultSlots,
+    gallery: GalleryIndex = { cg: new Set(), endings: new Set(), music: new Set() },
+    hasGallery = false,
+    titleConfig = game.screens.title
+  function readContent(): void {
+    slotComponents = {
+      ...defaultSlots,
+      ...Object.fromEntries(
+        Object.entries(session.runtime.slots).map(([name, slot]) => [name, slot.component]),
+      ),
+      ...options.slots,
+    } as typeof defaultSlots
+    gallery = {
+      cg: new Set(game.gallery.cg ?? []),
+      endings: new Set(game.endings),
+      music: new Set((game.gallery.music ?? []).map((track) => track.asset)),
     }
+    hasGallery = gallery.cg.size + gallery.endings.size + gallery.music.size > 0
+    titleConfig = game.screens.title
   }
-  let vm: Vm
-  try {
-    vm = Vm.start(vmOptions())
-  } catch (error) {
-    react.unmount()
-    stage.destroy()
-    audio.destroy()
-    root.remove()
-    if (!options.storage) storage.close?.()
-    throw error
-  }
-  let destroyed = false,
-    usable = true,
-    restore = true,
-    shellDirty = true,
+  readContent()
+
+  let phase: Phase = 'game',
+    stack: Screen[] = [],
+    confirmation: Confirmation | null = null,
     busy = false
-  let mode: RenderFrame['mode'] = 'restore',
-    screen: 'save' | 'load' | null = null
-  let slots: SaveSlotInfo[] = Array.from({ length: 12 }, (_, index) => ({ index, summary: null }))
-  let errorText: string | null = null,
-    previousPanel = '',
+  let title: TitleSession | null = null,
+    phaseRestore = true,
+    musicRoom: string | null = null
+  let mode: RenderFrame['mode'] = 'restore'
+  let slots: SaveSlotInfo[] = emptySlots(),
+    latestSave: number | null = null
+  let previousPanel = '',
     previousRevision = -1,
     uiGeneration = 0
   let viewport = computeViewport({ screen: { w: 1, h: 1 } })
-  let fraction = 0
   let raf = 0,
-    lastTime: number | undefined,
-    persistenceTimer: ReturnType<typeof setTimeout> | undefined
-  let lastPersistent = vm.persistent,
-    lastRead = '',
-    persistence: Promise<void> = Promise.resolve()
-  function captureGlobal(): GlobalData {
-    if (usable)
-      global = {
-        persistent: vm.persistent,
-        read: vm.readIds(),
-        preferences: structuredClone(preferences),
-      }
-    else
-      global = {
-        persistent: global?.persistent ?? { vars: {}, plays: {} },
-        read: global?.read ?? [],
-        preferences: structuredClone(preferences),
-      }
-    return structuredClone(global)
-  }
-  function flushGlobal(): Promise<void> {
-    clearTimeout(persistenceTimer)
-    persistenceTimer = undefined
-    const value = captureGlobal()
-    persistence = persistence
-      .then(() => storage.global.put(value))
-      .catch((error: unknown) => {
-        if (!destroyed) {
-          errorText = `Storage error: ${message(error)}`
-          shellDirty = true
-        }
-      })
-    return persistence
-  }
-  function scheduleGlobal(): void {
-    // A bounded debounce also persists during continuous animation/commits.
-    if (persistenceTimer === undefined)
-      persistenceTimer = setTimeout(() => {
-        void flushGlobal()
-      }, 200)
-  }
-  function closeScreen(): void {
-    screen = null
-    errorText = null
+    lastTime: number | undefined
+
+  const dirty = (): void => {
     shellDirty = true
+  }
+  function fail(error: unknown): void {
+    if (destroyed) return
+    errorText = message(error)
+    dirty()
+  }
+  function enter(next: Phase): void {
+    if (phase === 'title' && next !== 'title') {
+      title?.dispose()
+      title = null
+      musicRoom = null
+    }
+    phase = next
+    stack = []
+    confirmation = null
+    // Only the first frame of a phase restores; restoring every frame would remount the UI
+    // (and restart the splash timer) on each frame.
+    phaseRestore = true
+    if (next === 'title') {
+      title = session.startTitle()
+      void refreshSlots()
+    }
+    dirty()
     root.focus()
   }
-  async function openScreen(next: 'save' | 'load'): Promise<void> {
-    if (busy || !usable) return
-    screen = next
-    shellDirty = true
+  /** Leaves the splash for the title screen, or straight into the game when it is disabled. */
+  function afterSplash(): void {
+    if (titleConfig === false) newGame()
+    else enter('title')
+  }
+  function newGame(): void {
+    try {
+      session.restart()
+      enter('game')
+    } catch (error) {
+      fail(error)
+    }
+  }
+  function open(screen: Screen): void {
+    if (busy) return
+    stack = [...stack, screen]
+    if (screen === 'save' || screen === 'load') void refreshSlots()
+    dirty()
+  }
+  function back(): void {
+    if (confirmation) confirmation = null
+    else if (stack.length > 0) stack = stack.slice(0, -1)
+    else return
+    if (musicRoom && !stack.includes('gallery')) musicRoom = null
+    errorText = null
+    dirty()
+    if (stack.length === 0) root.focus()
+  }
+  function ask(text: string, confirm: () => void): void {
+    confirmation = {
+      message: text,
+      confirm: () => {
+        confirmation = null
+        dirty()
+        confirm()
+      },
+    }
+    dirty()
+  }
+  async function refreshSlots(): Promise<void> {
     try {
       const stored = await storage.saves.list()
-      if (destroyed || screen !== next) return
-      slots = Array.from({ length: 12 }, (_, index) => ({
-        index,
-        summary: stored.find((s) => s.index === index)?.summary ?? null,
-      }))
-      shellDirty = true
+      if (destroyed) return
+      slots = emptySlots()
+      latestSave = null
+      let latest = -Infinity
+      for (const { index, summary } of stored) {
+        if (index < 0 || index >= SLOT_COUNT) continue
+        slots[index] = { index, summary }
+        if (summary.createdAt > latest) {
+          latest = summary.createdAt
+          latestSave = index
+        }
+      }
+      dirty()
     } catch (error) {
       errorText = `Storage error: ${message(error)}`
-      shellDirty = true
+      dirty()
     }
   }
-  async function pick(index: number): Promise<void> {
-    if (busy || screen === null || !usable) return
+  async function save(index: number): Promise<void> {
+    const vm = session.vm()
+    if (!vm) return
+    const createdAt = Date.now()
+    await storage.saves.put(index, {
+      save: vm.save(),
+      summary: { text: summaryText(vm), time: new Date(createdAt).toLocaleString(), createdAt },
+    })
+    await refreshSlots()
+  }
+  async function load(index: number): Promise<void> {
+    const stored = await storage.saves.get(index)
+    if (!stored || destroyed) return
+    session.load(stored.save)
+    enter('game')
+  }
+  async function run(action: () => Promise<void>): Promise<void> {
+    if (busy) return
     busy = true
-    const action = screen
     try {
-      if (action === 'save') {
-        const prompt = vm.prompt(),
-          show = prompt?.prompt?.show
-        const text =
-          prompt?.prompt?.kind === 'say' &&
-          show &&
-          typeof show === 'object' &&
-          !Array.isArray(show) &&
-          typeof show.text === 'string'
-            ? show.text
-            : (vm.waiting()?.label ?? game.entry)
-        await storage.saves.put(index, {
-          save: vm.save(),
-          summary: { text, time: new Date().toLocaleString() },
-        })
-      } else {
-        const stored = await storage.saves.get(index)
-        if (!stored || destroyed) return
-        captureGlobal()
-        vm.dispose()
-        usable = false
-        const loaded = Vm.load(vmOptions(), stored.save)
-        if (loaded.kind === 'resumed') vm = loaded.vm
-        else if (dev && loaded.restart) {
-          console.warn('Save content changed:', loaded.report)
-          vm = loaded.restart()
-        } else
-          throw new Error(`Save content changed; cannot resume. ${JSON.stringify(loaded.report)}`)
-        usable = true
-        restore = true
-      }
-      if (!destroyed) closeScreen()
+      await action()
     } catch (error) {
-      if (!destroyed) {
-        errorText = message(error)
-        shellDirty = true
-      }
+      fail(error)
     } finally {
       busy = false
+      dirty()
     }
+  }
+  function pick(mode: 'save' | 'load', index: number): void {
+    if (mode === 'load') void run(() => load(index))
+    else if (slots[index]?.summary)
+      ask(`覆盖存档 ${String(index + 1).padStart(2, '0')}？`, () => void run(() => save(index)))
+    else void run(() => save(index))
+  }
+  /** Picks the text a player would recognize the save by: the line, or the options offered. */
+  function summaryText(vm: NonNullable<ReturnType<Session['vm']>>): string {
+    const prompt = vm.prompt()?.prompt
+    const show = prompt?.show
+    if (show && typeof show === 'object' && !Array.isArray(show) && typeof show.text === 'string')
+      return show.text
+    if (prompt?.options && prompt.options.length > 0)
+      return prompt.options.map((option) => option.label).join(' / ')
+    return vm.waiting()?.label ?? game.entry
   }
   function rollback(): void {
-    if (usable && !screen && !busy && vm.rollback()) {
-      restore = true
+    if (stack.length === 0 && !busy && session.rollback()) {
       errorText = null
-      shellDirty = true
+      dirty()
     }
   }
+  function setPreference(name: string, value: Parameters<Session['setPreference']>[1]): void {
+    try {
+      session.setPreference(name, value)
+    } catch {
+      // Out-of-range values from a replaced settings component are ignored (SettingItem.set).
+    }
+    dirty()
+  }
+  function fullscreenGroup(): SettingsProps['groups'] {
+    if (!document.fullscreenEnabled) return []
+    return [
+      {
+        name: '画面',
+        items: [
+          {
+            type: 'bool',
+            name: 'fullscreen',
+            label: '全屏',
+            value: document.fullscreenElement !== null,
+            set: (value) => {
+              const request = value
+                ? element.requestFullscreen()
+                : document.fullscreenElement
+                  ? document.exitFullscreen()
+                  : Promise.resolve()
+              void request.catch(() => {})
+            },
+          },
+        ],
+      },
+    ]
+  }
+
   const host: UiHost = {
     clock,
     mode: () => mode,
-    inline(command) {
-      if (!usable || destroyed) return
-      if (!isJsonValue(command.args)) throw new TypeError('Inline arguments must be JSON')
-      renderHost.inline({ op: command.op, args: command.args as JsonObject }, vm.state.clock.tick)
+    inline: (command) => {
+      if (!destroyed && phase === 'game') session.inline(command)
     },
     actions: {
-      save: () => {
-        void openScreen('save')
-      },
-      load: () => {
-        void openScreen('load')
-      },
+      save: () => open('save'),
+      load: () => open('load'),
       rollback,
-      canRollback: () => usable && !screen && vm.history.back > 0,
+      canRollback: () => stack.length === 0 && (session.vm()?.history.back ?? 0) > 0,
     },
   }
+
+  /** Shell-owned slots in stacking order; the confirmation always comes last (topmost). */
+  function shellSlots(): { key: string; slot: string; props: unknown }[] {
+    const entries: { key: string; slot: string; props: unknown }[] = []
+    if (phase === 'splash') {
+      const items: SplashItem[] = (game.screens.splash || []).map((item) => ({
+        name: item.src,
+        url: game.assets[item.src] ?? null,
+        kind: VIDEO.test(game.assets[item.src] ?? '') ? 'video' : 'image',
+        duration: item.duration ?? 3000,
+        skippable: item.skippable ?? true,
+      }))
+      entries.push({ key: 'splash', slot: 'system.splash', props: { items, finish: afterSplash } })
+    } else if (phase === 'title' && stack.length === 0)
+      entries.push({
+        key: 'title',
+        slot: 'system.title',
+        props: {
+          title: game.title ?? null,
+          start: newGame,
+          continue: latestSave === null ? null : () => void run(() => load(latestSave ?? 0)),
+          load: () => open('load'),
+          settings: () => open('settings'),
+          gallery: hasGallery ? () => open('gallery') : null,
+        },
+      })
+    else if (phase === 'game') entries.push({ key: 'quickmenu', slot: 'hud.quickmenu', props: {} })
+    stack.forEach((screen, depth) => {
+      const key = `${screen}:${depth}`
+      if (depth < stack.length - 1) return
+      switch (screen) {
+        case 'menu':
+          entries.push({
+            key,
+            slot: 'system.menu',
+            props: {
+              save: () => open('save'),
+              load: () => open('load'),
+              settings: () => open('settings'),
+              title: () => ask('返回标题画面？未保存的进度将会丢失。', () => enter('title')),
+              close: back,
+            },
+          })
+          break
+        case 'save':
+        case 'load':
+          entries.push({
+            key,
+            slot: 'system.saveload',
+            props: {
+              mode: screen,
+              slots,
+              pick: (index: number) => pick(screen, index),
+              close: back,
+            },
+          })
+          break
+        case 'settings':
+          entries.push({
+            key,
+            slot: 'system.settings',
+            props: {
+              groups: settingGroups(
+                session.runtime.settings,
+                session.preferences,
+                setPreference,
+                fullscreenGroup(),
+              ),
+              close: back,
+            },
+          })
+          break
+        case 'gallery': {
+          const unlocked = session.unlocks()
+          entries.push({
+            key,
+            slot: 'system.gallery',
+            props: {
+              cg: [...gallery.cg].map((name) => ({
+                name,
+                url: game.assets[name] ?? null,
+                unlocked: unlocked.cg.includes(name),
+              })),
+              endings: game.endings.map((name) => ({
+                name,
+                unlocked: unlocked.endings.includes(name),
+              })),
+              music: (game.gallery.music ?? []).map((track) => ({
+                ...track,
+                unlocked: unlocked.music.includes(track.asset),
+              })),
+              playing: musicRoom,
+              play: (asset: string | null) => {
+                musicRoom = asset
+                dirty()
+              },
+              close: back,
+            },
+          })
+          break
+        }
+      }
+    })
+    if (confirmation)
+      entries.push({
+        key: 'confirm',
+        slot: 'system.confirm',
+        props: { message: confirmation.message, confirm: confirmation.confirm, cancel: back },
+      })
+    return entries
+  }
+
   const panel = document.createElement('div')
   panel.dataset.hgBlock = ''
   panel.style.cssText =
     'position:absolute;inset:0;z-index:10;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:#111e;color:white;padding:24px;white-space:pre-wrap;overflow:auto'
   root.append(panel)
-  function restart(): void {
-    if (busy || destroyed) return
-    captureGlobal()
-    if (usable) vm.dispose()
-    usable = false
-    try {
-      vm = Vm.start(vmOptions())
-      usable = true
-      restore = true
-      closeScreen()
-    } catch (error) {
-      errorText = message(error)
-      shellDirty = true
-    }
+  const leaveGame = (): void => {
+    errorText = null
+    if (titleConfig === false) newGame()
+    else enter('title')
   }
   function renderPanel(): void {
-    const diagnostic = usable ? vm.diagnostic : undefined
+    const vm = phase === 'game' ? session.vm() : null
+    const diagnostic = vm?.diagnostic
     const content =
       errorText ??
       (diagnostic
         ? `${diagnostic.code}: ${diagnostic.message}\n${game.program.files[diagnostic.src.f] ?? '<unknown>'}:offset ${diagnostic.src.s}`
-        : usable && vm.status === 'ended'
+        : vm?.status === 'ended'
           ? 'END'
           : '')
     if (content === previousPanel) return
@@ -302,14 +453,18 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     panel.append(text)
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = '从头开始'
-    button.onclick = restart
+    button.textContent = titleConfig === false ? '从头开始' : '返回标题'
+    button.onclick = leaveGame
     panel.append(button)
-    if (usable && errorText) {
+    if (session.vm() && errorText) {
       const close = document.createElement('button')
       close.type = 'button'
       close.textContent = '返回'
-      close.onclick = closeScreen
+      close.onclick = () => {
+        errorText = null
+        dirty()
+        root.focus()
+      }
       panel.append(close)
     }
   }
@@ -317,89 +472,85 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     const size = { w: Math.max(1, root.clientWidth), h: Math.max(1, root.clientHeight) }
     viewport = computeViewport({ screen: size, dpr: devicePixelRatio || 1 })
     stage.resize(viewport, size)
-    shellDirty = true
+    dirty()
   }
   const observer = new ResizeObserver(resize)
   observer.observe(root)
   resize()
+
+  /** The frame for the current phase; system screens and the splash pause the game clock. */
+  function nextFrame(dt: number): RenderFrame | null {
+    if (phase === 'game') {
+      const paused = stack.length > 0 || !!confirmation || !!errorText || busy
+      const next = session.frame(dt, paused)
+      const vm = session.vm()
+      if (next && vm && (next.revision !== previousRevision || next.mode === 'restore'))
+        observeUnlocks(next, vm, gallery, (kind, id) => session.unlock(kind, id))
+      return next
+    }
+    if (phase === 'title') {
+      const configured = titleConfig === false ? {} : titleConfig
+      const base = title
+        ? title.frame(dt)
+        : staticTitleFrame(configured, phaseRestore ? 'restore' : 'live')
+      phaseRestore = false
+      const music = musicRoom ?? (base.audio.channels.music ? null : configured.music)
+      return withMusic(base, music)
+    }
+    const splash = staticTitleFrame({}, phaseRestore ? 'restore' : 'live')
+    phaseRestore = false
+    return splash
+  }
   function frame(time: number): void {
     if (destroyed) return
     const dt = lastTime === undefined ? 0 : Math.min(100, Math.max(0, time - lastTime))
     lastTime = time
-    if (usable) {
-      // Render restored state before allowing timers or queued input to advance it.
-      if (!restore && !screen && !errorText && !busy) {
-        const elapsed = dt + fraction
-        const ticks = Math.floor(elapsed)
-        fraction = elapsed - ticks
-        vm.advance(ticks)
-      } else fraction = 0
-      mode = restore ? 'restore' : 'live'
-      if (restore) uiGeneration++
-      const frame = renderHost.frame(vm, mode)
+    const next = nextFrame(dt)
+    if (next) {
+      mode = next.mode
+      if (mode === 'restore') uiGeneration++
       // Commit React synchronously so mode() stays tied to this frame, including effects.
       flushSync(() => {
-        clock.set(frame.now)
-        stage.render(frame)
-        if (frame.revision !== previousRevision || shellDirty || restore) {
-          const shell: { key: string; slot: string; props: unknown }[] = [
-            { key: 'quickmenu', slot: 'hud.quickmenu', props: {} },
-          ]
-          if (screen) {
-            const props: SaveLoadProps = {
-              mode: screen,
-              slots,
-              pick: (index) => {
-                void pick(index)
-              },
-              close: closeScreen,
-            }
-            shell.push({ key: 'saveload', slot: 'system.saveload', props })
-          }
+        clock.set(next.now)
+        stage.render(next)
+        if (next.revision !== previousRevision || shellDirty || mode === 'restore')
           react.render(
             createElement(UiRoot, {
               key: uiGeneration,
               host,
               viewport,
-              mounted: frame.ui,
-              shell,
-              slots: { ...defaultSlots, ...options.slots },
+              mounted: phase === 'game' ? next.ui : [],
+              shell: shellSlots(),
+              slots: slotComponents,
             }),
           )
-        }
       })
-      audio.sync(frame, preferences)
-      previousRevision = frame.revision
+      audio.sync(next, session.preferences)
+      previousRevision = next.revision
       shellDirty = false
-      restore = false
-      const read = JSON.stringify(vm.readIds())
-      if (vm.persistent !== lastPersistent || read !== lastRead) {
-        lastPersistent = vm.persistent
-        lastRead = read
-        scheduleGlobal()
-      }
     }
     renderPanel()
     raf = requestAnimationFrame(frame)
   }
   function input(event: GameInput, original: Event): void {
     audio.unlock()
-    if (!usable || busy || errorText) {
-      if (event.kind === 'key' && event.key === 'Escape' && usable) closeScreen()
-      return
-    }
+    if (busy || errorText || phase === 'splash') return
+    const system = phase !== 'game' || stack.length > 0 || confirmation !== null
+    const vm = phase === 'game' ? session.vm() : null
     const decision = mapInput(event, {
-      prompt: vm.prompt()?.prompt ?? null,
-      system: screen !== null,
-      ...vm.history,
+      prompt: vm?.prompt()?.prompt ?? null,
+      system,
+      back: vm?.history.back ?? 0,
+      forward: vm?.history.forward ?? 0,
     })
     if (!decision) return
     original.preventDefault()
-    if (decision.kind === 'close') closeScreen()
-    else if (decision.kind === 'rollback') rollback()
-    else if (decision.kind === 'rollforward') {
-      if (vm.rollforward()) restore = true
-    } else if (decision.kind === 'input') vm.input(decision.input)
+    if (decision.kind === 'close') back()
+    else if (decision.kind === 'menu') {
+      if (vm) open('menu')
+    } else if (decision.kind === 'rollback') rollback()
+    else if (decision.kind === 'rollforward') session.rollforward()
+    else if (decision.kind === 'input') vm?.input(decision.input)
   }
   const blocked = (event: Event): boolean =>
     event.target instanceof Element &&
@@ -408,6 +559,8 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     if (!blocked(event)) root.focus()
     input({ kind: 'click', button: event.button, blocked: blocked(event) }, event)
   }
+  const contextmenu = (event: MouseEvent): void =>
+    input({ kind: 'context', blocked: blocked(event) }, event)
   const key = (event: KeyboardEvent): void => {
     // Focus falls back to <body> when a focused control unmounts (e.g. the name input).
     const target = event.target
@@ -427,47 +580,73 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     input({ kind: 'wheel', deltaY: event.deltaY, blocked: blocked(event) }, event)
   const unlock = (): void => audio.unlock()
   const pagehide = (): void => {
-    void flushGlobal()
+    void session.flush()
   }
   root.addEventListener('pointerdown', unlock, true)
   document.addEventListener('keydown', key)
+  document.addEventListener('fullscreenchange', dirty)
   root.addEventListener('click', click)
+  root.addEventListener('contextmenu', contextmenu)
   root.addEventListener('wheel', wheel, { passive: false })
   window.addEventListener('pagehide', pagehide)
+  if (game.screens.splash && game.screens.splash.length > 0) enter('splash')
+  else afterSplash()
   root.focus()
-  scheduleGlobal()
   raf = requestAnimationFrame(frame)
   return {
-    vm: () => vm,
+    reload(bundle) {
+      const report = session.reload(bundle)
+      readContent()
+      stage.setMotions(session.runtime.motions)
+      stage.invalidate(report.assets)
+      // The title show is a function of content and persistent data: rerun it from the start.
+      if (phase === 'title') {
+        title?.dispose()
+        title = session.startTitle()
+        phaseRestore = true
+      }
+      errorText = null
+      dirty()
+      return report
+    },
+    diagnostics(list) {
+      errorText = session.diagnostics(list)
+      dirty()
+    },
+    debug: () => session.debug(),
+    vm: () => {
+      const vm = session.vm()
+      if (!vm) throw new Error('No running game')
+      return vm
+    },
     setPreference(name, value) {
       if (destroyed) throw new Error('Game has been destroyed')
-      validatePreference(runtime.settings, name, value)
-      preferences[name] = structuredClone(value)
-      if (runtime.settings[name]?.logic && usable) vm.input({ kind: 'setting', name, value })
-      shellDirty = true
-      scheduleGlobal()
+      session.setPreference(name, value)
+      dirty()
     },
     destroy() {
       if (destroyed) return
-      const saved = flushGlobal()
       destroyed = true
+      const saved = session.dispose()
+      title?.dispose()
       cancelAnimationFrame(raf)
       observer.disconnect()
       root.removeEventListener('pointerdown', unlock, true)
       document.removeEventListener('keydown', key)
+      document.removeEventListener('fullscreenchange', dirty)
       root.removeEventListener('click', click)
+      root.removeEventListener('contextmenu', contextmenu)
       root.removeEventListener('wheel', wheel)
       window.removeEventListener('pagehide', pagehide)
       react.unmount()
-      if (usable) vm.dispose()
       audio.destroy()
       stage.destroy()
       root.remove()
-      if (!options.storage) void saved.finally(() => storage.close?.())
+      void saved.finally(closeStorage)
     },
   }
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+function emptySlots(): SaveSlotInfo[] {
+  return Array.from({ length: SLOT_COUNT }, (_, index) => ({ index, summary: null }))
 }

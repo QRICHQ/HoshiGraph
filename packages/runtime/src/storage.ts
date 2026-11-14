@@ -2,9 +2,15 @@ import type { JsonObject, PersistentState, ReadonlyJson, SaveData } from '@hoshi
 
 export interface StoredSave {
   save: ReadonlyJson<SaveData>
-  summary: { text: string; time: string }
+  summary: { text: string; time: string; createdAt: number }
+}
+export interface Unlocks {
+  cg: string[]
+  endings: string[]
+  music: string[]
 }
 export interface GlobalData {
+  unlocks: Unlocks
   persistent: ReadonlyJson<PersistentState>
   read: readonly string[]
   preferences: JsonObject
@@ -47,7 +53,7 @@ export function createMemoryStorage(): GameStorage {
     },
     global: {
       async get() {
-        return structuredClone(global)
+        return normalizeGlobal(structuredClone(global))
       },
       async put(value) {
         global = structuredClone(value)
@@ -110,7 +116,8 @@ export function createIndexedDBStorage(
             }),
         },
         global: {
-          get: () => transaction('global', 'readonly', (s) => s.get('state')),
+          get: async () =>
+            normalizeGlobal(await transaction('global', 'readonly', (s) => s.get('state'))),
           async put(value) {
             await transaction('global', 'readwrite', (s) => s.put(value, 'state'))
           },
@@ -119,4 +126,11 @@ export function createIndexedDBStorage(
       })
     }
   })
+}
+
+/** Records written before D171 do not contain unlocks. */
+function normalizeGlobal(value: GlobalData | undefined): GlobalData | undefined {
+  return value
+    ? { ...value, unlocks: value.unlocks ?? { cg: [], endings: [], music: [] } }
+    : undefined
 }

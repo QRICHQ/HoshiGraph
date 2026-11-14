@@ -1,4 +1,10 @@
-import type { AudioChannelState, AudioScene, JsonObject, RenderFrame } from '@hoshigraph/core'
+import type {
+  AudioChannelState,
+  AudioScene,
+  JsonObject,
+  ReadonlyJson,
+  RenderFrame,
+} from '@hoshigraph/core'
 
 export type AudioChange =
   | {
@@ -58,7 +64,7 @@ export interface AudioBackend {
   unlock(): void
 }
 export interface AudioPlayer {
-  sync(frame: Pick<RenderFrame, 'audio' | 'mode'>, preferences: JsonObject): void
+  sync(frame: Pick<RenderFrame, 'audio' | 'mode'>, preferences: ReadonlyJson<JsonObject>): void
   unlock(): void
   destroy(): void
 }
@@ -71,7 +77,8 @@ interface Playing {
 
 export function createAudioPlayer(
   backend: AudioBackend,
-  assets: Record<string, string>,
+  /** Logical asset name → URL; a function so a hot reload's new manifest is seen (D165). */
+  assets: (name: string) => string | undefined,
   warn: (message: string) => void = console.warn,
 ): AudioPlayer {
   let previous: AudioScene = {}
@@ -79,7 +86,7 @@ export function createAudioPlayer(
     shots = new Set<Playing>(),
     fading = new Set<Playing>(),
     warned = new Set<string>()
-  const volume = (channel: string, preferences: JsonObject): number => {
+  const volume = (channel: string, preferences: ReadonlyJson<JsonObject>): number => {
     const value = preferences[`${channel}Volume`]
     return typeof value === 'number' ? Math.max(0, Math.min(1, value)) : 1
   }
@@ -100,9 +107,9 @@ export function createAudioPlayer(
     asset: string,
     loop: boolean,
     fade: number,
-    preferences: JsonObject,
+    preferences: ReadonlyJson<JsonObject>,
   ): Playing | undefined {
-    const url = Object.hasOwn(assets, asset) ? assets[asset] : undefined
+    const url = assets(asset)
     if (!url) {
       if (!warned.has(asset)) {
         warned.add(asset)

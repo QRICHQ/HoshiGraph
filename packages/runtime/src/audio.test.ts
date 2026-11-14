@@ -52,7 +52,10 @@ function backend(): { backend: AudioBackend; sounds: Sound[] } {
 }
 it('retains playback, updates volume, retires fading tracks on restore, and replaces voice', () => {
   const mock = backend(),
-    player = createAudioPlayer(mock.backend, { theme: '/theme', next: '/next', hello: '/hello' })
+    player = createAudioPlayer(
+      mock.backend,
+      (name) => ({ theme: '/theme', next: '/next', hello: '/hello' })[name],
+    )
   player.sync({ audio, mode: 'live' }, { musicVolume: 0.5 })
   expect(mock.sounds).toHaveLength(2)
   player.sync({ audio, mode: 'restore' }, { musicVolume: 0.2 })
@@ -85,7 +88,7 @@ it('retains playback, updates volume, retires fading tracks on restore, and repl
 it('warns once and remains silent for missing assets', () => {
   const mock = backend(),
     warn = vi.fn(),
-    player = createAudioPlayer(mock.backend, {}, warn)
+    player = createAudioPlayer(mock.backend, () => undefined, warn)
   player.sync({ audio, mode: 'live' }, {})
   player.sync({ audio, mode: 'live' }, {})
   expect(warn).toHaveBeenCalledTimes(2)

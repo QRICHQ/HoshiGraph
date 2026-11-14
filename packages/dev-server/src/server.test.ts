@@ -11,7 +11,7 @@ const workspace = fileURLToPath(new URL('../../../', import.meta.url))
 const fixture = path.join(workspace, 'packages/project/src/__fixtures__/projects/01-galgame')
 async function temp(): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), 'hoshi-dev-'))
-  onTestFinished(() => rm(root, { recursive: true, force: true }))
+  onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }))
   return root
 }
 async function project(): Promise<string> {
@@ -94,6 +94,10 @@ it('serves virtual HTML, browser modules, assets and recompiles script/config ch
   const root = await project()
   await mkdir(path.join(root, 'assets'))
   await writeFile(path.join(root, 'assets/test.png'), 'image')
+  await mkdir(path.join(root, 'theme'))
+  await writeFile(path.join(root, 'theme/b-choice.css'), '.hg-choice{}')
+  await writeFile(path.join(root, 'theme/a-base.css'), ':root{}')
+  await writeFile(path.join(root, 'theme/notes.txt'), '')
   const server = await createDevServer({ root, port: 0, host: '127.0.0.1' })
   onTestFinished(() => server.close())
   const html = await fetch(server.url).then((r) => r.text())
@@ -104,6 +108,12 @@ it('serves virtual HTML, browser modules, assets and recompiles script/config ch
   const code = await entry.text()
   expect(code).toContain('startGame')
   expect(code).toContain('default.css')
+  // Project themes load after the default theme, in file-name order (D172).
+  const order = ['default.css', '/theme/a-base.css', '/theme/b-choice.css'].map((n) =>
+    code.indexOf(n),
+  )
+  expect(order.every((at, i) => at >= 0 && (i === 0 || at > (order[i - 1] ?? 0)))).toBe(true)
+  expect(code).not.toContain('notes.txt')
   const gameUrl = `${server.url}@id/__x00__virtual:hoshi/game`
   const response = await fetch(gameUrl)
   expect(response.status).toBe(200)
@@ -140,4 +150,112 @@ it('serves initial project errors instead of a broken game', async () => {
   expect(html).toContain('scripts/main.hoshi:2:')
   expect(html).not.toContain('startGame')
   expect(html).not.toContain('id="game"')
+})
+
+it('bundles shell defaults and configured screens/gallery with source-ordered endings', async () => {
+  const root = await project()
+  await writeFile(
+    path.join(root, 'scripts/main.hoshi'),
+    '# start\n@if true\n  @end B\n@else\n  @end A\n# other\n@end B\n',
+  )
+  const defaults = await generateBundle(root, { workspace, fresh: true, write: false })
+  expect(defaults.diagnostics).toEqual([])
+  expect(defaults.data).toMatchObject({
+    screens: { splash: false, title: {} },
+    gallery: { cg: [], music: [] },
+    endings: ['B', 'A'],
+  })
+  await writeFile(
+    path.join(root, 'hoshi.config.ts'),
+    "export default { screens: { splash: [{src:'logo'}], title: false }, gallery: { cg: ['cg/one'], music: [{asset:'theme', title:'Theme'}] } }",
+  )
+  const configured = await generateBundle(root, { workspace, fresh: true, write: false })
+  expect(configured.diagnostics).toEqual([])
+  expect(configured.data).toMatchObject({
+    screens: { splash: [{ src: 'logo', duration: 3000, skippable: true }], title: false },
+    gallery: { cg: ['cg/one'], music: [{ asset: 'theme', title: 'Theme' }] },
+    endings: ['B', 'A'],
+  })
+})
+
+it('HMR keeps the old bundle on errors, delivers mapped diagnostics and reports asset hashes', async () => {
+  const root = await project()
+  await mkdir(path.join(root, 'assets'))
+  await writeFile(path.join(root, 'assets/bg.png'), 'old')
+  const server = await createDevServer({ root, port: 0, host: '127.0.0.1' })
+  onTestFinished(() => server.close())
+  const entry = await fetch(`${server.url}@id/virtual:hoshi/entry`).then((r) => r.text())
+  expect(entry).toContain('handle.reload(next.default)')
+  expect(entry).toContain('handle.diagnostics(list)')
+  expect(entry).toContain('report')
+  const gameUrl = `${server.url}@id/__x00__virtual:hoshi/game`
+  const before = await fetch(gameUrl).then((r) => r.text())
+  const client = await fetch(`${server.url}@vite/client`).then((r) => r.text())
+  const token = /const wsToken = "([^"]+)"/.exec(client)?.[1]
+  expect(token).toBeTruthy()
+  const socket = new WebSocket(`${server.url.replace(/^http/, 'ws')}?token=${token}`, 'vite-hmr')
+  const messages: Record<string, unknown>[] = []
+  socket.addEventListener('message', (event) => messages.push(JSON.parse(String(event.data))))
+  await new Promise<void>((resolve) =>
+    socket.addEventListener('open', () => resolve(), { once: true }),
+  )
+  onTestFinished(() => socket.close())
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@missing\n')
+  await vi.waitFor(() =>
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        type: 'custom',
+        event: 'hoshi:diagnostics',
+        data: expect.arrayContaining([expect.objectContaining({ code: 'HS2101', line: 2 })]),
+      }),
+    ),
+  )
+  expect(await fetch(gameUrl).then((r) => r.text())).toBe(before)
+  expect(messages.some((message) => message.type === 'full-reload')).toBe(false)
+  messages.length = 0
+  await writeFile(path.join(root, 'assets/bg.png'), 'changed')
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\nRecovered\n@end\n')
+  await vi.waitFor(
+    () => expect(messages).toContainEqual(expect.objectContaining({ type: 'update' })),
+    { timeout: 5000 },
+  )
+  expect(messages).toContainEqual({ type: 'custom', event: 'hoshi:diagnostics', data: [] })
+  expect(messages.some((message) => message.type === 'full-reload')).toBe(false)
+  const after = await fetch(gameUrl).then((r) => r.text())
+  expect(after).toContain('Recovered')
+  expect(after).toContain('assetHashes')
+  expect(after).not.toBe(before)
+})
+
+it('compiles logic exports and refreshes imported helpers through the Vite module loader', async () => {
+  const { createServer } = await import('vite')
+  const root = await project()
+  await mkdir(path.join(root, 'logic'))
+  await writeFile(path.join(root, 'helper.ts'), 'export const score = 2\n')
+  await writeFile(
+    path.join(root, 'logic/route.ts'),
+    "import { score } from '../helper'; export function route() { return score }\n",
+  )
+  await writeFile(
+    path.join(root, 'scripts/main.hoshi'),
+    '@state\n  score = 0\n# start\n$ score = route()\n@end\n',
+  )
+  const server = await createServer({
+    configFile: false,
+    root,
+    ssr: { noExternal: true },
+    resolve: { conditions: ['@hoshigraph/source', 'module', 'development'] },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  })
+  onTestFinished(() => server.close())
+  const loadModule = (file: string) => server.ssrLoadModule(file)
+  const first = await generateBundle(root, { workspace, loadModule })
+  expect(first.diagnostics).toEqual([])
+  expect(first.code).toContain('game.functions = functions')
+  expect((await loadModule(path.join(root, 'logic/route.ts'))).route()).toBe(2)
+  await writeFile(path.join(root, 'helper.ts'), 'export const score = 9\n')
+  server.environments.ssr?.moduleGraph.invalidateAll()
+  const next = await generateBundle(root, { workspace, loadModule })
+  expect(next.diagnostics).toEqual([])
+  expect((await loadModule(path.join(root, 'logic/route.ts'))).route()).toBe(9)
 })

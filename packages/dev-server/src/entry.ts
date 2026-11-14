@@ -1,0 +1,40 @@
+/** Development-only virtual entry: browser transport and HMR boundary never enter production. */
+export function developmentEntry(
+  themes: string,
+  connection: { url: string; token: string },
+): string {
+  return `import '@hoshigraph/ui-kit/default.css'; ${themes}
+import { startGame } from '@hoshigraph/runtime';
+import game from 'virtual:hoshi/game';
+const handle = await startGame({ element: document.getElementById('game'), game, dev: true });
+const debug = handle.debug();
+const socket = new WebSocket(${JSON.stringify(`${connection.url}?token=${connection.token}&role=page`)});
+let sequence = 0;
+const pending = new Map();
+const opened = new Promise((resolve, reject) => { socket.addEventListener('open', resolve, {once:true}); socket.addEventListener('error', () => reject(new Error('Debug connection failed')), {once:true}); });
+opened.catch(() => {});
+async function request(method, params = {}) {
+  await opened;
+  if (socket.readyState !== WebSocket.OPEN) throw new Error('Debug server disconnected');
+  return new Promise((resolve, reject) => { const id = 'page:' + ++sequence; pending.set(id, {resolve, reject}); socket.send(JSON.stringify({jsonrpc:'2.0', id, method, params})); });
+}
+debug.connect({list: () => request('presets.list'), read: name => request('presets.read', {name}), write: (name, preset) => request('presets.write', {name, preset})});
+const unsubscribe = debug.subscribe(event => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({jsonrpc:'2.0', ...event})); });
+socket.addEventListener('message', async event => {
+  const message = JSON.parse(event.data);
+  if (!message.method) {
+    const item = pending.get(message.id);
+    if (item) { pending.delete(message.id); message.error ? item.reject(new Error(message.error.message)) : item.resolve(message.result); }
+    return;
+  }
+  try { const result = await debug.handle(message.method, message.params); if ('id' in message) socket.send(JSON.stringify({jsonrpc:'2.0', id:message.id, result})); }
+  catch (error) { if ('id' in message) socket.send(JSON.stringify({jsonrpc:'2.0', id:message.id, error:{code:error.code ?? -32603, message:error.message}})); }
+});
+socket.addEventListener('close', () => { for (const item of pending.values()) item.reject(new Error('Debug server disconnected')); pending.clear(); });
+if (import.meta.hot) {
+  import.meta.hot.accept('virtual:hoshi/game', next => { if (next) { try { const report = handle.reload(next.default); window.dispatchEvent(new CustomEvent('hoshi:reloaded', {detail:report})); } catch (error) { handle.diagnostics([{code:'HS5401', severity:'error', message:error.message}]); } } });
+  import.meta.hot.on('hoshi:diagnostics', list => handle.diagnostics(list));
+  import.meta.hot.dispose(() => { unsubscribe(); socket.close(); handle.destroy(); });
+}
+`
+}

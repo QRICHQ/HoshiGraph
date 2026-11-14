@@ -44,6 +44,9 @@ const plugin: PluginDefinition = {
 }
 function bundle(): GameBundle {
   return {
+    screens: { splash: false, title: false },
+    gallery: { cg: [], music: [] },
+    endings: [],
     program: program([node('one', 'p.say'), node('two', 'p.say'), end]),
     entry: 'start',
     definitions: {},
@@ -135,6 +138,12 @@ it('pauses system screens, saves twelve slots, replaces the VM on load, and pres
   expect(handle.vm().state.clock.tick).toBe(tick)
   ;(root.querySelector('.hg-slot') as HTMLButtonElement).click()
   await vi.waitFor(async () => expect((await storage.saves.get(0))?.summary.text).toBe('one'))
+  // Saving keeps the screen open on the updated slot; Escape returns to the game.
+  await vi.waitFor(() => {
+    step(510)
+    expect(root.querySelector('.hg-slot-text')?.textContent).toBe('one')
+  })
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   step(516)
   root.click()
   step(532)
@@ -185,7 +194,10 @@ it.each([false, true])('handles changed saves without silently resuming: dev=%s'
     const activation = changed.state.fibers[0]?.frames[0]?.path[0]
     if (!activation) throw new Error('Missing saved activation')
     activation.sig = 'changed'
-    await storage.saves.put(0, { save: changed, summary: { text: 'Old script', time: 'now' } })
+    await storage.saves.put(0, {
+      save: changed,
+      summary: { text: 'Old script', time: 'now', createdAt: 0 },
+    })
     const old = handle.vm()
     button('读档').click()
     await Promise.resolve()
@@ -238,4 +250,64 @@ it('shows halted diagnostics with the source file and keeps rollback available',
   root.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }))
   step(32)
   expect(handle.vm().status).toBe('running')
+})
+
+it('runs splash-free title flow: no VM before start, menu back to title, overwrite and continue', async () => {
+  const game = bundle()
+  game.screens = { splash: false, title: {} }
+  game.title = '雨'
+  const { root, step, button } = await setup(game)
+  step(0)
+  expect(root.querySelector('.hg-title-name')?.textContent).toBe('雨')
+  expect(() => handle?.vm()).toThrow('No running game')
+  expect(root.textContent).not.toContain('继续')
+  button('开始游戏').click()
+  step(16)
+  expect(handle?.vm().prompt()?.node.id).toBe('one')
+  root.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+  step(32)
+  button('存档').click()
+  step(48)
+  await vi.waitFor(() => expect(root.querySelectorAll('.hg-slot')).toHaveLength(12))
+  ;(root.querySelector('.hg-slot') as HTMLButtonElement).click()
+  await vi.waitFor(() => {
+    step(64)
+    expect(root.querySelector('.hg-slot-text')?.textContent).toBe('one')
+  })
+  // Saving over an occupied slot asks first.
+  ;(root.querySelector('.hg-slot') as HTMLButtonElement).click()
+  step(80)
+  expect(root.querySelector('.hg-confirm')?.textContent).toContain('覆盖存档 01')
+  button('取消').click()
+  step(96)
+  expect(root.querySelector('.hg-confirm')).toBeNull()
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  step(112)
+  button('返回标题').click()
+  step(128)
+  button('确定').click()
+  step(144)
+  await vi.waitFor(() => {
+    step(160)
+    expect(root.textContent).toContain('继续')
+  })
+  button('继续').click()
+  await vi.waitFor(() => {
+    step(176)
+    expect(root.querySelector('.hg-title')).toBeNull()
+  })
+  expect(handle?.vm().prompt()?.node.id).toBe('one')
+})
+
+it('finishes the splash on its timer and moves to the title (UI is not remounted every frame)', async () => {
+  const game = bundle()
+  game.screens = { splash: [{ src: 'logo', duration: 50, skippable: true }], title: {} }
+  const { root, step } = await setup(game)
+  for (let t = 0; t <= 48; t += 16) step(t)
+  expect(root.querySelector('.hg-splash')?.textContent).toBe('logo')
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  step(160)
+  step(176)
+  expect(root.querySelector('.hg-splash')).toBeNull()
+  expect(root.querySelector('.hg-title')).not.toBeNull()
 })

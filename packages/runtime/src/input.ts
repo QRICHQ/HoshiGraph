@@ -4,9 +4,11 @@ export type GameInput =
   | { kind: 'click'; button: number; blocked: boolean }
   | { kind: 'key'; key: string; blocked: boolean; modified?: boolean; repeat?: boolean }
   | { kind: 'wheel'; deltaY: number; blocked: boolean }
+  /** Right click. */
+  | { kind: 'context'; blocked: boolean }
 export type InputDecision =
   | { kind: 'input'; input: Input }
-  | { kind: 'rollback' | 'rollforward' | 'close' }
+  | { kind: 'rollback' | 'rollforward' | 'close' | 'menu' }
   | null
 
 /** DOM-independent decisions; a wait with no prompt never synthesizes an advance. */
@@ -14,7 +16,9 @@ export function mapInput(
   event: GameInput,
   state: { prompt: Prompt | null; system: boolean; back: number; forward: number },
 ): InputDecision {
-  if (event.kind === 'key' && event.key === 'Escape' && state.system) return { kind: 'close' }
+  // Escape and right click go one level back, or open the system menu during play.
+  if (event.kind === 'context' || (event.kind === 'key' && event.key === 'Escape'))
+    return { kind: state.system ? 'close' : 'menu' }
   if (state.system || event.blocked || (event.kind === 'key' && (event.modified || event.repeat)))
     return null
   if (

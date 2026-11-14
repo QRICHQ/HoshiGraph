@@ -22,7 +22,9 @@
     "@hoshigraph/project": "workspace:*",
     "@hoshigraph/runtime": "workspace:*",
     "@hoshigraph/ui-kit": "workspace:*",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "@hoshigraph/core": "workspace:*",
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/node": "^24.19.2"

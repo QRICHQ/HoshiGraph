@@ -56,6 +56,9 @@ importers:
 
   packages/dev-server:
     dependencies:
+      '@hoshigraph/core':
+        specifier: workspace:*
+        version: link:../core
       '@hoshigraph/project':
         specifier: workspace:*
         version: link:../project
@@ -68,6 +71,9 @@ importers:
       vite:
         specifier: ^8.3.5
         version: 8.3.5(@types/node@24.19.2)(yaml@2.9.1)
+      ws:
+        specifier: ^8.23.0
+        version: 8.23.0
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -81,6 +87,13 @@ importers:
       '@hoshigraph/script':
         specifier: workspace:*
         version: link:../script
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
 
   packages/project:
     dependencies:
@@ -148,6 +161,9 @@ importers:
       '@hoshigraph/core':
         specifier: workspace:*
         version: link:../core
+      '@hoshigraph/plugin-sdk':
+        specifier: workspace:*
+        version: link:../plugin-sdk
       '@hoshigraph/stage':
         specifier: workspace:*
         version: link:../stage

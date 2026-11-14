@@ -24,7 +24,8 @@
     "@hoshigraph/ui-kit": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "howler": "^2.2.4"
+    "howler": "^2.2.4",
+    "@hoshigraph/plugin-sdk": "workspace:*"
   },
   "devDependencies": {
     "@types/howler": "^2.2.12",

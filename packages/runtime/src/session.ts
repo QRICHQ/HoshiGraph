@@ -1,0 +1,446 @@
+/**
+ * VM lifecycle for the browser shell (D169): plugins, the render host, start / load / restart,
+ * history, the logical clock and global persistence. No DOM, Pixi or React here; the shell
+ * drives it once per animation frame and owns everything the player sees.
+ */
+import {
+  createPluginHost,
+  createRenderHost,
+  isJsonValue,
+  type JsonObject,
+  type JsonValue,
+  type PluginRuntime,
+  type ReadonlyJson,
+  type RenderFrame,
+  type SaveData,
+  Vm,
+  type VmOptions,
+} from '@hoshigraph/core'
+import type { DebugSession, DevelopmentVm } from './debug'
+import { logicSettings, materializePreferences, validatePreference } from './preferences'
+import type { GameStorage, GlobalData, Unlocks } from './storage'
+import type { BundleDiagnostic, GameBundle, ReloadReport } from './types'
+
+declare global {
+  interface ImportMeta {
+    readonly env: { readonly DEV: boolean }
+  }
+}
+
+export interface SessionOptions {
+  game: GameBundle
+  storage: GameStorage
+  dev: boolean
+  /** Asynchronous failures (storage) the shell should show. */
+  onError(message: string): void
+}
+
+export interface TitleSession {
+  frame(dt: number): RenderFrame
+  dispose(): void
+}
+
+export interface Session {
+  reload(bundle: GameBundle): ReloadReport
+  diagnostics(list: BundleDiagnostic[]): string | null
+  debug(): DebugSession
+  recording(): import('@hoshigraph/core').Recording | null
+  startTitle(): TitleSession | null
+  unlock(kind: keyof Unlocks, id: string): void
+  unlocks(): ReadonlyJson<Unlocks>
+  readonly runtime: PluginRuntime
+  readonly preferences: ReadonlyJson<JsonObject>
+  /**
+   * The game VM; `null` until the player starts or loads a game (the title screen runs without
+   * one, so opening statements never run twice), and after a failed load or restart.
+   */
+  vm(): Vm | null
+  /** Discards the current VM and starts from the entry label. */
+  restart(): void
+  /** Throws when the save cannot be resumed (in dev mode a restartable save is restarted). */
+  load(save: ReadonlyJson<SaveData>): void
+  rollback(): boolean
+  rollforward(): boolean
+  /**
+   * Advances logical time by `dt` real milliseconds (unless paused or right after a restore) and
+   * returns the frame to render. The first frame after start, load or history moves is `restore`
+   * and never advances, so restored state is drawn before timers or queued input move it.
+   */
+  frame(dt: number, paused: boolean): RenderFrame | null
+  /** Runs an inline presentational command against the VM of the latest frame (D163). */
+  inline(command: { op: string; args: Record<string, unknown> }): void
+  setPreference(name: string, value: JsonValue): void
+  /** Persists global data now. */
+  flush(): Promise<void>
+  dispose(): Promise<void>
+}
+
+export async function createSession(options: SessionOptions): Promise<Session> {
+  const { game, storage, dev } = options
+  function register(bundle: GameBundle): PluginRuntime {
+    const plugins = createPluginHost()
+    for (const { definition, meta } of bundle.plugins) {
+      const registered = plugins.register(definition, meta)
+      if (!registered.ok)
+        throw new Error(`Plugin ${definition.id}: ${JSON.stringify(registered.problem)}`)
+      if (dev)
+        for (const issue of registered.issues)
+          console.warn(`Plugin ${definition.id}: ${JSON.stringify(issue)}`)
+    }
+    return plugins.runtime()
+  }
+  let runtime = register(game)
+  let global: GlobalData | undefined = await storage.global.get()
+  const unlocks: Unlocks = structuredClone(global?.unlocks ?? { cg: [], endings: [], music: [] })
+  const titles = new Set<TitleSession>()
+  const preferences = materializePreferences(runtime.settings, global?.preferences)
+  let renderHost = createRenderHost({
+    runtime,
+    characters: game.definitions,
+    dev,
+    log: (entry) => {
+      if (dev) console.warn(entry.message)
+    },
+  })
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0
+  function vmOptions(): VmOptions {
+    return {
+      ...game,
+      commands: runtime.commands,
+      functions: { ...runtime.functions, ...game.functions },
+      slices: runtime.slices,
+      seed,
+      dev,
+      settings: logicSettings(runtime.settings, preferences),
+      persistent: structuredClone(
+        current?.persistent ?? global?.persistent,
+      ) as VmOptions['persistent'],
+      read: current?.readIds() ?? global?.read,
+      host: renderHost.hooks,
+    }
+  }
+  let current: Vm | null = null
+  let restore = true,
+    fraction = 0,
+    disposed = false
+  let lastPersistent: Vm['persistent'] | undefined,
+    lastRead = 0,
+    timer: ReturnType<typeof setTimeout> | undefined,
+    persistence: Promise<void> = Promise.resolve()
+
+  function capture(): GlobalData {
+    global = current
+      ? {
+          persistent: current.persistent,
+          read: current.readIds(),
+          preferences: structuredClone(preferences),
+          unlocks: structuredClone(unlocks),
+        }
+      : {
+          persistent: global?.persistent ?? { vars: {}, plays: {} },
+          read: global?.read ?? [],
+          preferences: structuredClone(preferences),
+          unlocks: structuredClone(unlocks),
+        }
+    return structuredClone(global)
+  }
+  function flush(): Promise<void> {
+    clearTimeout(timer)
+    timer = undefined
+    const value = capture()
+    persistence = persistence
+      .then(() => storage.global.put(value))
+      .catch((error: unknown) => {
+        if (!disposed) options.onError(`Storage error: ${message(error)}`)
+      })
+    return persistence
+  }
+  function schedule(): void {
+    // A bounded debounce also persists during continuous animation and commits.
+    if (timer === undefined)
+      timer = setTimeout(() => {
+        void flush()
+      }, 200)
+  }
+  /** Retires the current VM before building its replacement from the latest global data. */
+  function retire(): void {
+    capture()
+    current?.dispose()
+    current = null
+  }
+  function replaced(vm: Vm): void {
+    current = vm
+    restore = true
+    fraction = 0
+    lastDiagnostic = undefined
+    lastPersistent = vm.persistent
+    lastRead = vm.readIds().length
+    schedule()
+  }
+  let lastDiagnostic: Vm['diagnostic']
+  let diagnostics: BundleDiagnostic[] = []
+  let debug: DebugSession | undefined
+  let development: DevelopmentVm | undefined
+  if (import.meta.env.DEV && dev) {
+    const { DebugSession, createDevelopmentVm } = await import('./debug')
+    development = createDevelopmentVm()
+    debug = new DebugSession({
+      vm: () => current,
+      options: vmOptions,
+      lines: () => game.sourceLines ?? {},
+      restore(save, persistent) {
+        const host = createRenderHost({ runtime, characters: game.definitions, dev })
+        const loaded = (development ?? Vm).load(
+          { ...vmOptions(), persistent, keepDeletedVars: true, host: host.hooks },
+          save,
+        )
+        if (loaded.kind !== 'resumed')
+          throw new Error(`Debug restore failed: ${JSON.stringify(loaded.report)}`)
+        retire()
+        renderHost = host
+        replaced(loaded.vm)
+        schedule()
+      },
+    })
+  }
+  schedule()
+
+  return {
+    recording: () => (current ? (development?.recording() ?? null) : null),
+    get runtime() {
+      return runtime
+    },
+    debug() {
+      if (!debug) throw new Error('Debugging is only available in development')
+      return debug
+    },
+    diagnostics(list) {
+      diagnostics = structuredClone(list)
+      debug?.notify('diagnostic', diagnostics)
+      return diagnostics.length
+        ? diagnostics
+            .map(
+              (item) =>
+                `${item.file ?? ''}${item.line === undefined ? '' : `:${item.line}:${item.col ?? 1}`}: ${item.severity} ${item.code}: ${item.message}`,
+            )
+            .join('\n')
+        : null
+    },
+    reload(bundle) {
+      if (!development) throw new Error('Reload is only available in development')
+      if (disposed) throw new Error('Session is disposed')
+      const nextRuntime = register(bundle)
+      const oldProgram = game.program
+      const save = current?.save()
+      const assets = [...new Set([...Object.keys(game.assets), ...Object.keys(bundle.assets)])]
+        .filter(
+          (name) =>
+            game.assets[name] !== bundle.assets[name] ||
+            game.assetHashes?.[name] !== bundle.assetHashes?.[name],
+        )
+        .sort()
+      const nextPreferences = materializePreferences(nextRuntime.settings, preferences)
+      const nextHost = createRenderHost({
+        runtime: nextRuntime,
+        characters: bundle.definitions,
+        dev,
+        log: (entry) => {
+          if (dev) console.warn(entry.message)
+        },
+      })
+      const result = save
+        ? development.reload(
+            oldProgram,
+            {
+              ...vmOptions(),
+              ...bundle,
+              game: bundle.game,
+              migrate: bundle.migrate,
+              commands: nextRuntime.commands,
+              functions: { ...nextRuntime.functions, ...bundle.functions },
+              slices: nextRuntime.slices,
+              settings: logicSettings(nextRuntime.settings, nextPreferences),
+              host: nextHost.hooks,
+            },
+            save,
+          )
+        : null
+      retire()
+      // The shell holds this bundle object; retain its identity while replacing optional fields too.
+      for (const key of [
+        'title',
+        'game',
+        'migrate',
+        'functions',
+        'assetHashes',
+        'sourceLines',
+      ] as const)
+        if (!Object.hasOwn(bundle, key)) delete game[key]
+      Object.assign(game, bundle)
+      runtime = nextRuntime
+      Object.assign(preferences, nextPreferences)
+      renderHost = nextHost
+      if (result) replaced(result.vm)
+      const report: ReloadReport = result
+        ? { ...result.report, assets }
+        : {
+            how: 'exact',
+            reason: 'Content replaced; no game VM is running',
+            at: null,
+            load: null,
+            assets,
+          }
+      debug?.notify('reloaded', report)
+      console.info('Game reloaded:', report)
+      return report
+    },
+    preferences,
+    unlock(kind, id) {
+      if (!unlocks[kind].includes(id)) {
+        unlocks[kind].push(id)
+        schedule()
+      }
+    },
+    unlocks: () => structuredClone(unlocks),
+    startTitle() {
+      if (!Object.hasOwn(game.program.labels, '_title')) return null
+      const host = createRenderHost({
+        runtime,
+        characters: game.definitions,
+        dev,
+        log: (entry) => {
+          if (dev) console.warn(entry.message)
+        },
+      })
+      const vm = Vm.start({
+        ...vmOptions(),
+        entry: '_title',
+        rollback: 0,
+        seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? 0,
+        persistent: structuredClone(
+          current?.persistent ?? global?.persistent,
+        ) as VmOptions['persistent'],
+        read: [],
+        host: host.hooks,
+      })
+      let first = true,
+        remainder = 0,
+        warned = false,
+        closed = false
+      const title: TitleSession = {
+        frame(dt) {
+          if (closed) throw new Error('Title session is disposed')
+          if (!first) {
+            const elapsed = dt + remainder
+            const ticks = Math.floor(elapsed)
+            remainder = elapsed - ticks
+            vm.advance(ticks)
+          }
+          if (dev && !warned && vm.prompt() !== null) {
+            warned = true
+            console.warn(
+              'Title VM is parked on a foreground prompt and cannot receive player input',
+            )
+          }
+          const frame = host.frame(vm, first ? 'restore' : 'live')
+          first = false
+          return frame
+        },
+        dispose() {
+          if (closed) return
+          closed = true
+          vm.dispose()
+          titles.delete(title)
+        },
+      }
+      titles.add(title)
+      return title
+    },
+    vm: () => current,
+    restart() {
+      retire()
+      replaced((development ?? Vm).start(vmOptions()))
+    },
+    load(save) {
+      retire()
+      const loaded = (development ?? Vm).load(vmOptions(), save as SaveData)
+      if (loaded.kind === 'resumed') replaced(loaded.vm)
+      else if (dev && loaded.restart) {
+        console.warn('Save content changed:', loaded.report)
+        replaced(loaded.restart())
+      } else
+        throw new Error(`Save content changed; cannot resume. ${JSON.stringify(loaded.report)}`)
+    },
+    rollback() {
+      if (!current?.rollback()) return false
+      restore = true
+      return true
+    },
+    rollforward() {
+      if (!current?.rollforward()) return false
+      restore = true
+      return true
+    },
+    frame(dt, paused) {
+      const vm = current
+      if (!vm) return null
+      if (!restore && !paused) {
+        const elapsed = dt + fraction
+        const ticks = Math.floor(elapsed)
+        fraction = elapsed - ticks
+        vm.advance(ticks)
+      } else fraction = 0
+      const frame = renderHost.frame(vm, restore ? 'restore' : 'live')
+      if (vm.diagnostic && vm.diagnostic !== lastDiagnostic) {
+        const diagnostic = vm.diagnostic
+        const file = game.program.files[diagnostic.src.f] ?? '<unknown>'
+        debug?.notify('diagnostic', [
+          {
+            ...diagnostic,
+            severity: 'error',
+            file,
+            line:
+              game.sourceLines?.[file]?.filter((start) => start <= diagnostic.src.s).length ?? 1,
+          },
+        ])
+        lastDiagnostic = diagnostic
+      }
+      restore = false
+      const read = vm.readIds().length
+      if (vm.persistent !== lastPersistent || read !== lastRead) {
+        lastPersistent = vm.persistent
+        lastRead = read
+        schedule()
+      }
+      return frame
+    },
+    inline(command) {
+      if (!current) return
+      if (!isJsonValue(command.args)) throw new TypeError('Inline arguments must be JSON')
+      renderHost.inline(
+        { op: command.op, args: command.args as JsonObject },
+        current.state.clock.tick,
+      )
+    },
+    setPreference(name, value) {
+      validatePreference(runtime.settings, name, value)
+      preferences[name] = structuredClone(value)
+      if (runtime.settings[name]?.logic && current) current.input({ kind: 'setting', name, value })
+      schedule()
+    },
+    flush,
+    dispose() {
+      if (disposed) return persistence
+      const saved = flush()
+      disposed = true
+      for (const title of titles) title.dispose()
+      current?.dispose()
+      current = null
+      return saved
+    },
+  }
+}
+
+export function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
