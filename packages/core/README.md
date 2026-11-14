@@ -11,6 +11,10 @@
 
 `MountContext.node`（也在 `CommandContext` 上）提供当前 `{ id, op }`；`CommandContext.diagnostic(message)` 提交后产生 `VmLogEntry` 的 `plugin-diagnostic` 日志，消息字段为 `message?: string`。非字符串消息复用 HS6023；所有权由 `VmOptions.slices[name].owner?: string` 与宿主注册边界检查。
 
+`api.ui.slot(name, component)` 收集到 `runtime.slots[name] = { component, owner }`；名称为 `<layer>.<id>`，段内允许字母、数字、下划线和连字符，首字符为字母或下划线。同一插件或两个插件重复注册都返回 `duplicate`（`registry: 'slot'`）。core 将组件视为 `unknown`，无头环境不使用它；plugin-sdk 用 React 的 `ComponentType<Props>` 提供作者类型。`api.setting` 的枚举设置可带 `valueLabels`，键必须属于 `values`。
+
+`vm.revision` 只在非时钟状态、持久状态或设置变化时增加，读档与历史恢复也产生修订；仅推进时钟不触发渲染投影。`_title` 入口的主执行流在段落末尾结束并保留最终状态，其他入口仍禁止自然贯穿。
+
 ## 表达式 API
 
 从 `@hoshigraph/core` 导入；输入类型 `IRExpr`、`JsonValue` 来自 `@hoshigraph/script`。
@@ -268,3 +272,11 @@ const verified = replay(file, content)
 | `src/headless/answers.ts` | 回答列表校验与两种驱动 |
 | `src/headless/drive.ts` | 单次回答应用与驱动循环 |
 | `src/headless/round-trip.ts` | 询问点存档往返与 run 计数比较 |
+
+## 开发恢复与预设（D165 / D166）
+
+`reloadVm(oldProgram, newOptions, save)` 复用 `Vm.load`，返回 `{ vm, report }`；`report` 包含 `how`（`exact` / `successor` / `label-restart` / `full-restart`）、英文原因、主执行流位置 `at` 和首次读档的完整 `load` 报告。仅最内层节点在新 IR 中完全消失、所在容器精确匹配时，按旧 IR 同级顺序寻找后继；新插入的节点不参与查找，移动节点不会被当作删除。后继尚未执行；无后继则完成该子容器。挂载失败完全重启并报告原诊断。
+
+`VmOptions.keepDeletedVars` 保留已删除的 `@state`（普通读档默认丢弃）；`deferExecution` 让读档只恢复挂载，把可运行语句留到下一次 `advance`。两项均为可选录制选项，重放保留相同语义；旧录制不受影响。`sourceLines` 可提供各文件的 UTF-16 行起点，供开发报告定位。
+
+纯函数 `patchState`、`jumpState`、`applyPreset` 不修改输入：补丁按变量名或切片名替换值；预设从执行入口前的全新状态叠加，`persistent` 表示持久变量映射。未知 `@state` / `@persistent` 名称统一列出并拒绝。跳转仅接受无参数标签，保留变量、切片和玩法状态，重建主执行流并清空旧执行流、锁、计时器与队列。`executionWhere` 输出执行流、调用帧、活动链、前台锁及源码位置。

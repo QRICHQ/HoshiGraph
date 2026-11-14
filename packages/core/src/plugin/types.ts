@@ -93,6 +93,7 @@ export interface SliceDefinition {
   initial: JsonValue
 }
 export interface PluginApi {
+  readonly ui: { slot(name: string, component: unknown): void }
   view(def: ViewDefinition): void
   setting(name: string, def: SettingDefinition): void
   slice(name: string, def: SliceDefinition): void
@@ -117,6 +118,7 @@ export interface PluginMeta {
   provides?: readonly string[]
 }
 export type RegistryKind =
+  | 'slot'
   | 'view'
   | 'setting'
   | 'command'
@@ -142,6 +144,7 @@ export type Registration =
   | { ok: true; schemas: PluginSchemas; issues: ServiceIssue[] }
   | { ok: false; problem: DefinitionProblem }
 export interface PluginRuntime {
+  readonly slots: Readonly<Record<string, { component: unknown; owner: string }>>
   readonly views: Readonly<Record<string, ViewDefinition>>
   readonly settings: Readonly<Record<string, SettingDefinition & { owner: string }>>
   readonly motions: Readonly<Record<string, Motion & { owner: string }>>

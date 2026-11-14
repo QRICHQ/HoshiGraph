@@ -101,6 +101,7 @@ export interface EffectSurface {
   }
 }
 
+/** Stage/audio projections depend on state excluding the clock; they must not read `now`. */
 export interface ViewDefinition {
   stage?(view: ViewContext): StageNode[]
   audio?(view: ViewContext): AudioScene
@@ -122,7 +123,10 @@ export interface AudioSurface {
   stop(channel: string): void
 }
 
-/** Read-only context for props projectors: mount context data plus the current parked data. */
+/**
+ * Read-only props projection context. Projectors depend on state excluding the clock and must
+ * not read `now`; components animate from timestamps in props using the engine clock (D167).
+ */
 export interface MountView extends ReadContext {
   readonly node: { readonly id: string; readonly op: string }
   readonly args: ReadonlyJson<JsonObject>
@@ -156,6 +160,8 @@ export interface SettingDefinition {
   max?: number
   step?: number
   values?: string[]
+  /** Enum-only display labels; keys must be a subset of values (D170). */
+  valueLabels?: Record<string, string>
   label: string
   group?: string
   /** Logic settings enter `VmOptions.settings` and are recorded (D161). */
@@ -174,7 +180,7 @@ export interface RenderFrame {
   now: number
   /** `restore` applies targets directly and cuts running transitions (D158). */
   mode: 'live' | 'restore'
-  /** Bumped whenever state was committed since the previous frame. */
+  /** Bumped when VM identity or its non-clock revision changes (D167). */
   revision: number
   /** Node and intent keys are qualified as `<plugin>/<key>`. */
   stage: { nodes: readonly StageNode[]; intents: readonly StageIntent[] }

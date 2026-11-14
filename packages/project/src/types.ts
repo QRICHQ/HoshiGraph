@@ -14,6 +14,8 @@ export interface ProjectFiles {
   unreadable: string[]
 }
 export interface ProjectConfig {
+  screens?: import('@hoshigraph/core').GameConfig['screens']
+  gallery?: import('@hoshigraph/core').GameConfig['gallery']
   migrate?: import('@hoshigraph/core').GameConfig['migrate']
   id?: string
   title?: string
@@ -36,6 +38,7 @@ export type ProjectCharacters = Record<
   BindEnvironment['characters'][string] & { name?: string; definition: CharacterDefinition }
 >
 export interface Project {
+  logic?: string[]
   location: ProjectLocation
   files: ProjectFiles
   config: ProjectConfig
@@ -50,4 +53,9 @@ export interface ProjectDiagnostic {
   message: string
   file?: string
   range?: TextRange
+}
+
+export interface ProjectLoadOptions {
+  fresh?: boolean
+  loadModule?: (file: string, pluginDirectory?: string) => Promise<Record<string, unknown>>
 }

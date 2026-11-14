@@ -50,6 +50,7 @@ export function createPluginHost(): PluginHost {
       const functions: Record<string, FunctionDefinition> = {}
       const slices: Record<string, { initial: JsonValue; owner: string }> = {}
       const views: Record<string, ViewDefinition> = {}
+      const slots: Record<string, { component: unknown; owner: string }> = {}
       const settings: Record<string, SettingDefinition & { owner: string }> = {}
       const motions: Record<string, Motion & { owner: string }> = {}
       const provided = new Map<string, { provider: string; value: object }>()
@@ -85,6 +86,20 @@ export function createPluginHost(): PluginHost {
         return optional ? undefined : unavailable<T>(name)
       }
       const api: PluginApi = {
+        ui: Object.freeze({
+          slot: (name: string, component: unknown) =>
+            register('slot', name, () => {
+              if (typeof name !== 'string' || !/^[A-Za-z_][\w-]*\.[A-Za-z_][\w-]*$/.test(name)) {
+                invalid('slot', name, 'name must have the form <layer>.<id>')
+                return
+              }
+              if (registrations.some((r) => Object.hasOwn(r.slots, name))) {
+                problem ??= { kind: 'duplicate', registry: 'slot', name }
+                return
+              }
+              defineEntry(slots, name, Object.freeze({ component, owner: id }))
+            }),
+        }),
         view: (def) =>
           register('view', id, () => {
             if (!def || typeof def !== 'object' || Array.isArray(def)) {
@@ -276,6 +291,7 @@ export function createPluginHost(): PluginHost {
         if (!provided.has(name)) issues.push({ kind: 'not-provided', service: name })
       for (const [name, value] of provided) services.set(name, value)
       registrations.push({
+        slots,
         commands,
         functions,
         slices,
@@ -293,11 +309,14 @@ export function createPluginHost(): PluginHost {
       const slices: Record<string, { initial: JsonValue; owner: string }> = {}
       const plugins: Record<string, string> = {}
       const views: Record<string, ViewDefinition> = {}
+      const slots: Record<string, { component: unknown; owner: string }> = {}
       const settings: Record<string, SettingDefinition & { owner: string }> = {}
       const motions: Record<string, Motion & { owner: string }> = {}
       const names = new Map<string, FunctionDefinition[]>()
       const motionNames = new Map<string, (Motion & { owner: string })[]>()
       for (const registration of registrations) {
+        for (const [key, value] of Object.entries(registration.slots))
+          defineEntry(slots, key, value)
         for (const [key, value] of Object.entries(registration.views))
           defineEntry(views, key, value)
         for (const [key, value] of Object.entries(registration.settings))
@@ -322,6 +341,7 @@ export function createPluginHost(): PluginHost {
       for (const [name, entries] of motionNames)
         if (entries.length === 1 && entries[0]) defineEntry(motions, name, entries[0])
       runtime = Object.freeze({
+        slots: Object.freeze(slots),
         views: Object.freeze(views),
         settings: Object.freeze(settings),
         motions: Object.freeze(motions),

@@ -178,6 +178,8 @@ export const DiagnosticCode = {
   TagArgument: 'HS2306',
   /** An outside-call label can reach its end. */
   LabelFallthrough: 'HS2401',
+  /** Progress-changing code reachable from the title VM. */
+  TitleProgress: 'HS2402',
   /** A lock cannot be read safely. */
   LockUnreadable: 'HS3001',
   /** Conflict sides were merged before migration. */
@@ -353,6 +355,8 @@ export const DiagnosticMessages = {
     closing ? `Unexpected closing tag: ${name}` : `Unclosed tag: ${name}`,
   HS2306: ({ name, expected }: { name: string; expected?: string }): string =>
     `Invalid argument for tag ${name}${expected ? `; expected ${expected}` : ''}`,
+  HS2402: ({ operation }: { operation: string }): string =>
+    `Code reachable from _title cannot use ${operation}`,
   HS2401: ({ label }: { label: string }): string =>
     `Execution can reach the end of label ${label} outside a call; leave it with -> or @end`,
   HS3001: ({ reason }: { reason: 'json' | 'shape' | 'id' | 'version' }): string =>

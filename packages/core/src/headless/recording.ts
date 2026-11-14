@@ -29,12 +29,18 @@ export function validateRecording(value: unknown): asserts value is Recording {
       v.string(value, `/content/plugins/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`)
   }
   const o = v.record(r.options, '/options')
-  v.keys(o, ['seed', 'entry', 'rollback', 'stepLimit', 'dev'], '/options')
+  v.keys(
+    o,
+    ['seed', 'entry', 'rollback', 'stepLimit', 'dev', 'keepDeletedVars', 'deferExecution'],
+    '/options',
+  )
   v.integer(o.seed, '/options/seed')
   v.string(o.entry, '/options/entry')
   v.integer(o.rollback, '/options/rollback')
   v.integer(o.stepLimit, '/options/stepLimit', 1)
   v.boolean(o.dev, '/options/dev')
+  for (const key of ['keepDeletedVars', 'deferExecution'])
+    if (Object.hasOwn(o, key)) v.boolean(o[key], `/options/${key}`)
   const i = v.record(r.initial, '/initial')
   v.keys(i, ['persistent', 'read', 'settings', 'save', 'restart'], '/initial')
   v.record(i.persistent, '/initial/persistent')

@@ -9,11 +9,14 @@ import { findPackage } from './locate'
 import { validateManifest } from './manifest'
 import { orderPlugins } from './order'
 
+let revision = 0
+
 /** sourceFile is the project-relative file declaring these package names. */
 export async function loadPlugins(
   root: string,
   packages: string[],
   sourceFile = 'hoshi.config.ts',
+  options: import('../types').ProjectLoadOptions = {},
 ): Promise<{ plugins: LoadedPlugin[]; runtime: PluginRuntime; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
   const candidates: LoadedPlugin[] = []
@@ -70,7 +73,12 @@ export async function loadPlugins(
     if (manifest.runtime !== undefined) {
       let definition: unknown
       try {
-        definition = (await import(pathToFileURL(path.resolve(dir, manifest.runtime)).href)).default
+        const file = path.resolve(dir, manifest.runtime)
+        const url = pathToFileURL(file)
+        if (options.fresh) url.searchParams.set('hoshi', String(++revision))
+        definition = (
+          options.loadModule ? await options.loadModule(file, dir) : await import(url.href)
+        ).default
       } catch (error) {
         diagnostics.report('HS5203', { id, reason: errorReason(error, root) }, { file })
         continue

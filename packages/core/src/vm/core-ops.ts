@@ -214,7 +214,18 @@ export class Execution {
     else if (!frame.path.length) this.returnFrame()
   }
   returnFrame(): void {
-    if (this.fiber.frames.length === 1) throw new RuntimeError('HS6030', {})
+    if (this.fiber.frames.length === 1) {
+      if (this.services.options.entry !== '_title' || this.fiber.kind !== 'main')
+        throw new RuntimeError('HS6030', {})
+      this.cancelGlobal('end')
+      const state = this.tx.draft.state
+      state.ended = { ending: null }
+      state.fibers = []
+      state.foreground = []
+      state.timers = []
+      state.queue = []
+      return
+    }
     this.fiber.frames.pop()
     this.finish(this.site)
   }

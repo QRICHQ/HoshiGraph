@@ -97,3 +97,16 @@ it.each([false, true])('切片类型包装保留只读快照和所有权检查�
   expect(game.status).toBe(foreign ? 'halted' : 'ended')
   expect(game.vm.diagnostic?.code).toBe(foreign ? 'HS6041' : undefined)
 })
+
+it('types slot components with their declared props for plugin authors', () => {
+  const component = (_props: { title: string }) => null
+  const definition = definePlugin({
+    id: 'custom',
+    setup(api) {
+      api.ui.slot('system.title', component)
+      // @ts-expect-error Slot components must accept the declared props.
+      api.ui.slot<{ count: number }>('system.menu', component)
+    },
+  })
+  expect(definition.id).toBe('custom')
+})

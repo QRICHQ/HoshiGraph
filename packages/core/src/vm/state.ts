@@ -138,6 +138,8 @@ export interface VmLogEntry {
 }
 export type CharacterTable = Record<string, { name?: string; groups: Record<string, string[]> }>
 export interface VmOptions {
+  /** Optional UTF-16 line-start offsets supplied by development tooling. */
+  sourceLines?: Record<string, number[]>
   characters?: CharacterTable
   program: IRProgram
   commands: Record<string, CommandDefinition>
@@ -149,6 +151,10 @@ export interface VmOptions {
   seed: number
   game?: GameId
   content?: ContentId
+  /** Development restores retain removed @state variables until a fresh start. */
+  keepDeletedVars?: boolean
+  /** Load restores parked instances but leaves runnable commands for the next advance. */
+  deferExecution?: boolean
   migrate?: (save: SaveData, fromVersion: string) => SaveData
   read?: readonly string[]
   rollback?: number

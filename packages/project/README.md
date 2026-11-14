@@ -155,7 +155,7 @@ export default defineGame({
 - `defineGame` 是恒等函数，只提供类型；加载器按结构校验默认导出，不要求一定经过 `defineGame`。
 - 默认导出可以是 `Promise`：不支持。默认导出必须直接是对象（HS5003）。
 
-### 4.2 字段（M1）
+### 4.2 字段
 
 | 字段 | 类型 | 默认值 | 用途 |
 |---|---|---|---|
@@ -166,9 +166,12 @@ export default defineGame({
 | `plugins` | 包名数组，不重复 | `[]` | 运行时插件（§6）；不能是相对或绝对路径 |
 | `aliases` | `{ 短名: 全称 }` | `{}` | 解决短名冲突（[04 §3](../../docs/04-plugin-api.md)），合法性由注册表检查（HS2144） |
 | `lint` | `{ HS41xx: 'off' \| 'info' \| 'warning' \| 'error' }` | `{}` | 改写 lint 级别（D83）；键必须是 lint 代码 |
+| `screens` | `{ splash?: [{ src, duration?, skippable? }] \| false, title?: { background?, music? } \| false }` | 游戏包中为 `{ splash: false, title: {} }` | 开屏与标题（D169）；`title: false` 直接进入游戏 |
+| `gallery` | `{ cg?: string[], music?: [{ asset, title }] }` | 游戏包中为 `{ cg: [], music: [] }` | CG 与曲目列表；结局由 IR 收集，无需配置 |
 
+- `screens` 与 `gallery` 中的素材使用 D162 逻辑名：相对 `assets/` 的路径、不写扩展名，拒绝绝对路径、URL 和 `..` 路径段；背景也可用保留颜色名。开屏 `duration` 是非负有限毫秒数，默认 3000；`skippable` 默认 `true`。
 - 已知字段类型不对：HS5004，配置整体视为加载失败（§1）。错误一次全部报出，而不是遇到第一个就停。
-- 未知的顶层字段：警告 HS5005，其余照常加载。以后的里程碑加入字段（`ai`、`migrate`、开屏与标题……）时扩充本表。
+- 未知的顶层字段：警告 HS5005，其余照常加载。以后的里程碑加入字段（`ai` 等）时扩充本表。
 - 入口标签不存在：HS5006，由 `compileProject` 在编译成功后报告（§7）。编译器本身没有默认入口（D82）；默认值 `start` 只在这里。
 
 ---
@@ -401,3 +404,9 @@ src/
    ├─ plugins/     压测样例用到的插件桩（工作区包）
    └─ projects/    由四份压测样例搭成的真实项目
 ```
+
+## 开发模块与预设
+
+`loadProject` 的可选 `loadModule(file)` 供开发服务器注入 Vite 的依赖缓存与重新加载能力，配置、插件入口和 `logic/*.ts` 共用；未注入时仍使用 Node 导入，`fresh` 为入口追加修订号。`logic/*.ts` 的导出函数按名字注册为只读函数，调用时仅传入 JSON 参数，不传插件上下文；名称冲突交由既有 schema 诊断处理。浏览器 bundle 保留函数模块导入，不序列化函数。
+
+`parsePreset(text)` / `serializePreset(preset)` 读写文档 11 §4 的 YAML：`from?`、`vars?`、`slices?`、`persistent?`，其中 `persistent` 是持久变量映射。拒绝重复 YAML 键、非 JSON 值和未知顶层字段；变量声明校验由 core 的 `validatePresetVars` / `applyPreset` 执行，可供后续 CLI 复用。路径与文件读写由 dev-server 管理，本包解析器不接触文件系统。

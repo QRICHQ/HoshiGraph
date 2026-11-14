@@ -569,6 +569,7 @@ it('失败撤回所有注册和服务，之后的插件可以提供同名服务'
     functions: {},
     slices: {},
     plugins: { next: '2' },
+    slots: {},
     views: {},
     settings: {},
     motions: {},

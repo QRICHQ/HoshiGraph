@@ -5,13 +5,14 @@ import { ProjectDiagnostics } from './diagnostics'
 import { discoverFiles } from './discover'
 import { relativePath } from './internal'
 import { findProject } from './locate'
+import { loadLogic } from './logic'
 import { loadPlugins } from './plugins'
 import { readSource } from './source'
 import type { Project, ProjectDiagnostic, ProjectLocation } from './types'
 
 export async function loadProject(
   from: string,
-  options: { fresh?: boolean } = {},
+  options: import('./types').ProjectLoadOptions = {},
 ): Promise<{ location?: ProjectLocation; project?: Project; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
   const { location, diagnostics: located } = await findProject(from)
@@ -29,12 +30,14 @@ export async function loadProject(
     location.root,
     config.plugins,
     relativePath(location.root, location.configPath),
+    options,
   )
   diagnostics.items.push(...characters.diagnostics, ...plugins.diagnostics)
+  const logic = await loadLogic(location.root, options)
   const env = {
     characters: characters.characters,
     registry: createRegistry(
-      plugins.plugins.map((plugin) => plugin.schemas),
+      [...plugins.plugins.map((plugin) => plugin.schemas), ...logic.schemas],
       config.aliases,
     ),
   }
@@ -46,7 +49,11 @@ export async function loadProject(
       config,
       characters: characters.characters,
       plugins: plugins.plugins,
-      runtime: plugins.runtime,
+      runtime: {
+        ...plugins.runtime,
+        functions: { ...plugins.runtime.functions, ...logic.functions },
+      },
+      logic: logic.files,
       env,
     },
     diagnostics: diagnostics.items,

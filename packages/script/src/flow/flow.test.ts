@@ -100,7 +100,11 @@ it('仅被调用的标签允许贯穿，同时被跳转和调用的标签报错'
 it('MC 跳转闭包不经过 reset，动态 call 和 jump 不产生边，标题是 MC 根', () => {
   const text =
     '# start\n@call $("dynamic")\n-> $("dynamic")\n# _title\n-> helper\n# helper\n-> outside [reset]\n# outside\n@end'
-  expect(analyze(text)).toEqual({ outside: ['outside'], inside: ['_title', 'helper'], errors: [] })
+  expect(analyze(text)).toEqual({
+    outside: ['outside'],
+    inside: ['_title', 'helper'],
+    errors: ['', ''],
+  })
 })
 it('块体、分支、列表项及处理器里的跳转都形成段落边，死代码也保留', () => {
   const text =

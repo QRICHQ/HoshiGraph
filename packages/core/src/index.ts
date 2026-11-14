@@ -2,6 +2,7 @@
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 
 export type { JsonValue } from '@hoshigraph/script'
+export { collectEndings } from '@hoshigraph/script'
 
 export { RUNTIME_VERSION } from './version'
 
@@ -37,7 +38,18 @@ export { createRenderHost } from './render/host'
 export type * from './render/types'
 export type { Rect, ScaleMode, Size, Viewport, ViewportOptions } from './render/viewport'
 export { computeViewport, DESIGN, toDesign } from './render/viewport'
+export {
+  applyPreset,
+  executionWhere,
+  jumpState,
+  patchState,
+  type StatePatch,
+  type StatePreset,
+  validatePreset,
+  validatePresetVars,
+} from './vm/debug'
 export type { Departure } from './vm/history'
+export { type ReloadReport, reloadVm } from './vm/reload'
 export type * from './vm/save'
 export type * from './vm/state'
 export type { CallValue, CharacterValue, CommandHandler, CommandItem, TextRun } from './vm/values'

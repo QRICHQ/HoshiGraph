@@ -40,6 +40,10 @@ export class Recorder {
         rollback: options.rollback ?? 200,
         stepLimit: options.stepLimit ?? 100_000,
         dev: options.dev ?? false,
+        ...(options.keepDeletedVars === undefined
+          ? {}
+          : { keepDeletedVars: options.keepDeletedVars }),
+        ...(options.deferExecution === undefined ? {} : { deferExecution: options.deferExecution }),
       },
       initial: {
         persistent: options.persistent ?? {},

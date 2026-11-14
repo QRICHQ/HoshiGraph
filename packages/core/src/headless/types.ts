@@ -19,7 +19,15 @@ export interface Recording {
   runtime: string
   game: GameId | null
   content: ContentId | null
-  options: { seed: number; entry: string; rollback: number; stepLimit: number; dev: boolean }
+  options: {
+    seed: number
+    entry: string
+    rollback: number
+    stepLimit: number
+    dev: boolean
+    keepDeletedVars?: boolean
+    deferExecution?: boolean
+  }
   initial: {
     persistent: NonNullable<VmOptions['persistent']>
     read: string[]

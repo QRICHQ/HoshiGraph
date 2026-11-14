@@ -1,6 +1,6 @@
 import type { IRNode, IRProgram } from '@hoshigraph/script'
 import { RuntimeError } from '../diagnostics'
-import type { Activation, Frame, JsonObject, Slot } from './state'
+import type { Activation, Frame, JsonObject, ReadonlyJson, Slot } from './state'
 
 export function activation(node: IRNode): Activation {
   return { node: node.id, sig: node.sig }
@@ -45,7 +45,7 @@ export function container(node: IRNode, slot: Slot): IRNode[] {
 }
 export function locate(
   program: IRProgram,
-  frame: Frame,
+  frame: ReadonlyJson<Frame>,
   depth: number = frame.path.length - 1,
 ): { node: IRNode; list: IRNode[] } {
   let list = program.labels[frame.label]?.body

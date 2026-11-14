@@ -49,6 +49,12 @@ import { Transaction } from './transaction'
 export class Vm {
   private readonly immer: Immer
   private committed: VmSnapshot
+  private version = 0
+  /** Monotonic per VM; excludes commits that only change clock.tick (D167). */
+  get revision(): number {
+    this.assertAlive()
+    return this.version
+  }
   private stopped = false
   private failure: RuntimeDiagnostic | undefined
   private countTick = -1
@@ -134,7 +140,7 @@ export class Vm {
       }
       validateSave(data, 'migrate')
     }
-    const reconciled = reconcileState(options, data.state)
+    const reconciled = reconcileState(options, data.state, options.keepDeletedVars)
     const resolved = resolveState(options.program, reconciled.state)
     const persistent = reconcilePersistent(options)
     const report = {
@@ -156,8 +162,9 @@ export class Vm {
         { ...options },
         { state: resolved.state, persistent: copy(persistent.value) },
       )
+      vm.version++
       vm.mount()
-      vm.settleHandoffs()
+      if (!options.deferExecution) vm.settleHandoffs()
       vm.recordInteraction()
       return vm
     }
@@ -246,6 +253,7 @@ export class Vm {
     this.countTick = -1
     this.steps = 0
     this.committed = { state, persistent: this.committed.persistent }
+    this.version++
     this.indexHolder()
     this.recordInteraction()
     this.generation++
@@ -372,6 +380,11 @@ export class Vm {
           Object.keys(input).some((k) => !['kind', 'name', 'value'].includes(k))
         )
           throw new RuntimeError('HS6023', { name: 'Setting input shape' })
+        if (
+          !Object.hasOwn(this.preferences, input.name) ||
+          !equal(this.preferences[input.name] as JsonValue, input.value as JsonValue)
+        )
+          this.version++
         this.preferences = { ...this.preferences, [input.name]: copy(input.value as JsonValue) }
         if (this.options.dev) deepFreeze(this.preferences)
       } catch (error) {
@@ -597,7 +610,15 @@ export class Vm {
     try {
       tx = new Transaction(this.immer, this.committed, this.options.dev ?? false)
       fn(tx)
+      const previous = this.committed
       this.committed = tx.commit()
+      if (
+        previous.persistent !== this.committed.persistent ||
+        (Object.keys(this.committed.state) as (keyof GameState)[]).some(
+          (key) => key !== 'clock' && previous.state[key] !== this.committed.state[key],
+        )
+      )
+        this.version++
       this.indexHolder()
       after?.()
       this.recordInteraction()

@@ -94,6 +94,7 @@ const sourceCases: [string, string, BindEnvironment?][] = [
   ['HS2305', '# start\ntext{b}'],
   ['HS2306', '# start\ntext{b=1}x{/b}'],
   ['HS2401', '# start\n-> helper [reset]\n# helper\ntext'],
+  ['HS2402', '# _title\n@end'],
 ]
 it.each(sourceCases)('源诊断 %s 有独立用例和非空文件区间', (code, text, env) => {
   const result = compile({ files: [{ path: 'test.hoshi', text }], env: env ?? testEnvironment() })

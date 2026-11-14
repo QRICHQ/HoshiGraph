@@ -134,3 +134,49 @@ it.each([
     false,
   )
 })
+
+it('validates screens/gallery and materializes splash defaults', async () => {
+  const { result } = await config(
+    `export default { screens: { splash: [{ src: 'logo' }, { src: 'intro', duration: 0, skippable: false }], title: { background: '#112233', music: 'music/title' } }, gallery: { cg: ['cg/one'], music: [{ asset: 'music/theme', title: 'Theme' }] } }`,
+  )
+  expect(result.diagnostics).toEqual([])
+  expect(result.config?.screens).toEqual({
+    splash: [
+      { src: 'logo', duration: 3000, skippable: true },
+      { src: 'intro', duration: 0, skippable: false },
+    ],
+    title: { background: '#112233', music: 'music/title' },
+  })
+  expect(result.config?.gallery).toEqual({
+    cg: ['cg/one'],
+    music: [{ asset: 'music/theme', title: 'Theme' }],
+  })
+  expect(
+    (await config('export default { screens: { splash: false, title: false } }')).result.config
+      ?.screens,
+  ).toEqual({ splash: false, title: false })
+})
+it.each([
+  ['screens', 'false'],
+  ['screens', '{ splash: true }'],
+  ['screens', '{ splash: [null] }'],
+  ['screens', "{ splash: [{src: 'logo.png'}] }"],
+  ['screens', "{ splash: [{src: 'logo', duration: -1}] }"],
+  ['screens', "{ splash: [{src: 'logo', duration: Infinity}] }"],
+  ['screens', "{ splash: [{src: 'logo', skippable: 1}] }"],
+  ['screens', '{ title: [] }'],
+  ['screens', "{ title: { background: '/absolute' } }"],
+  ['screens', "{ title: { music: '../escape' } }"],
+  ['gallery', '[]'],
+  ['gallery', '{ cg: false }'],
+  ['gallery', '{ cg: [3] }'],
+  ['gallery', "{ cg: ['https://example.org/picture'] }"],
+  ['gallery', '{ music: {} }'],
+  ['gallery', '{ music: [false] }'],
+  ['gallery', "{ music: [{asset:'theme', title: ''}] }"],
+  ['gallery', "{ music: [{asset:'theme.ogg', title: 'Theme'}] }"],
+])('rejects invalid M2 configuration %s=%s with HS5004', async (field, value) => {
+  const { result } = await config(`export default { ${field}: ${value} }`)
+  expect(result.config).toBeUndefined()
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'HS5004' }))
+})

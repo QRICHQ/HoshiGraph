@@ -1,13 +1,22 @@
 /** Authoring helpers; definition validation belongs to the loader. */
 import type {
   CommandDefinition,
+  PluginApi as CorePluginApi,
+  PluginDefinition as CorePluginDefinition,
   FunctionContext,
   GameConfig,
-  PluginDefinition,
   ReadContext,
   ReadonlyJson,
   ReadonlyValue,
 } from '@hoshigraph/core'
+import type { ComponentType } from 'react'
+
+export interface PluginApi extends Omit<CorePluginApi, 'ui'> {
+  readonly ui: { slot<Props>(name: string, component: ComponentType<Props>): void }
+}
+export interface PluginDefinition extends Omit<CorePluginDefinition, 'setup'> {
+  setup(api: PluginApi): void
+}
 
 export type {
   CallValue,
@@ -26,8 +35,6 @@ export type {
   MotionDefinition,
   MountContext,
   Outcome,
-  PluginApi,
-  PluginDefinition,
   PluginMeta,
   Prompt,
   ReadContext,
@@ -40,7 +47,6 @@ export type {
   TransitionDefinition,
   Update,
 } from '@hoshigraph/core'
-
 export type { JsonValue } from '@hoshigraph/script'
 
 export function definePlugin<T extends PluginDefinition>(definition: T): T {
@@ -104,3 +110,4 @@ export type {
   ViewDefinition,
 } from '@hoshigraph/core'
 export type * from './slots'
+export type * from './system-slots'

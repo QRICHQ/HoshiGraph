@@ -397,3 +397,50 @@ it('keeps intent delivery order and routes inline specs through the command owne
     { kind: 'motion', key: 'p/char', name: 'effect', args: [], at: 1 },
   ])
 })
+
+it('keeps projections and frame revision stable across time while delivering intents', () => {
+  const stage = vi.fn(() => []),
+    audio = vi.fn(() => ({})),
+    props = vi.fn(() => ({}))
+  let mounted: MountContext | undefined
+  const runtime = setup([
+    {
+      id: 'p',
+      setup(api) {
+        api.view({ stage, audio })
+        api.command('wait', {
+          run: (ctx) => ctx.park(null),
+          mount(ctx) {
+            mounted = ctx
+            ctx.ui.mount('dialog.textbox', props)
+          },
+        })
+      },
+    },
+  ])
+  const host = createRenderHost({ runtime, characters: {} })
+  const vm = Vm.start(
+    options(program([node('wait', 'p.wait')]), runtime.commands, { host: host.hooks }),
+  )
+  const first = host.frame(vm, 'restore')
+  vm.advance(100)
+  mounted?.audio.play('sfx', 'ping')
+  const frame = host.frame(vm, 'live')
+  expect(frame.now).toBe(100)
+  expect(frame.revision).toBe(first.revision)
+  expect(frame.ui).toBe(first.ui)
+  expect(frame.stage.nodes).toBe(first.stage.nodes)
+  for (const fn of [stage, audio, props]) expect(fn).toHaveBeenCalledTimes(1)
+  expect(frame.audio.intents).toEqual([{ kind: 'play', channel: 'sfx', asset: 'ping', at: 100 }])
+  vm.input({ kind: 'setting', name: 'speed', value: 2 })
+  expect(host.frame(vm, 'live').revision).toBeGreaterThan(first.revision)
+  for (const fn of [stage, audio, props]) expect(fn).toHaveBeenCalledTimes(2)
+  const loaded = Vm.load(
+    options(program([node('wait', 'p.wait')]), runtime.commands, { host: host.hooks }),
+    vm.save(),
+  )
+  if (loaded.kind !== 'resumed') throw new Error('Expected resumed VM')
+  expect(host.frame(loaded.vm, 'restore').revision).toBeGreaterThan(frame.revision)
+  loaded.vm.dispose()
+  vm.dispose()
+})

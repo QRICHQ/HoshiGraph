@@ -4,6 +4,11 @@ import type { SaveData } from './vm/save'
 
 /** Authoring shape; project validates these fields and supplies defaults. */
 export interface GameConfig {
+  screens?: {
+    splash?: { src: string; duration?: number; skippable?: boolean }[] | false
+    title?: { background?: string; music?: string } | false
+  }
+  gallery?: { cg?: string[]; music?: { asset: string; title: string }[] }
   migrate?: (save: SaveData, fromVersion: string) => SaveData
   id?: string
   title?: string

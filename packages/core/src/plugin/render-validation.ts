@@ -16,6 +16,13 @@ export function settingProblem(def: SettingDefinition): string | undefined {
   if (typeof def.label !== 'string') return 'label must be a string'
   if (def.group !== undefined && typeof def.group !== 'string') return 'group must be a string'
   if (def.logic !== undefined && typeof def.logic !== 'boolean') return 'logic must be a boolean'
+  if (def.valueLabels !== undefined) {
+    if (def.type !== 'enum') return 'valueLabels is only valid for enum settings'
+    if (!record(def.valueLabels)) return 'valueLabels must be a mapping of strings'
+    for (const [key, label] of Object.entries(def.valueLabels))
+      if (typeof label !== 'string' || !Array.isArray(def.values) || !def.values.includes(key))
+        return 'valueLabels keys must be enum values and labels must be strings'
+  }
   if (def.type === 'enum') {
     if (!Array.isArray(def.values) || !def.values.every((v) => typeof v === 'string'))
       return 'enum values must be strings'

@@ -162,3 +162,65 @@ it('keeps qualified motions but omits ambiguous short names', () => {
     ).toBe(true)
   expect(Object.keys(host.runtime().motions)).toEqual(['a.jump', 'b.jump'])
 })
+
+it('collects opaque slots with owners and rejects cross-plugin duplicates atomically', () => {
+  const component = () => null
+  const { host, result } = register((api) => api.ui.slot('system.title', component))
+  expect(result.ok).toBe(true)
+  expect(
+    host.register(
+      {
+        id: 'q',
+        setup(api) {
+          api.ui.slot('system.menu', component)
+          api.ui.slot('system.title', component)
+        },
+      },
+      { version: '1' },
+    ),
+  ).toMatchObject({
+    ok: false,
+    problem: { kind: 'duplicate', registry: 'slot', name: 'system.title' },
+  })
+  expect(host.runtime().slots).toEqual({ 'system.title': { component, owner: 'p' } })
+  expect(
+    register((api) => {
+      api.ui.slot('system.title', component)
+      api.ui.slot('system.title', component)
+    }).result,
+  ).toMatchObject({ ok: false, problem: { kind: 'duplicate', registry: 'slot' } })
+})
+it.each(['', 'title', '.title', 'system.', 'system.title.more', 'system. title'])(
+  'rejects invalid slot names: %s',
+  (name) => {
+    expect(register((api) => api.ui.slot(name, null)).result).toMatchObject({
+      ok: false,
+      problem: { kind: 'invalid', registry: 'slot' },
+    })
+  },
+)
+it('accepts partial enum value labels and freezes their collected copy', () => {
+  const labels = { high: 'High quality' }
+  const { host, result } = register((api) =>
+    api.setting('quality', {
+      type: 'enum',
+      label: 'Quality',
+      default: 'high',
+      values: ['low', 'high'],
+      valueLabels: labels,
+    }),
+  )
+  expect(result.ok).toBe(true)
+  labels.high = 'Changed'
+  expect(host.runtime().settings.quality?.valueLabels).toEqual({ high: 'High quality' })
+})
+it.each([
+  { type: 'bool', default: true, valueLabels: {} },
+  { type: 'enum', default: 'a', values: ['a'], valueLabels: { b: 'B' } },
+  { type: 'enum', default: 'a', values: ['a'], valueLabels: { a: 1 } },
+  { type: 'enum', default: 'a', values: ['a'], valueLabels: [] },
+])('rejects invalid value labels: %j', (def) => {
+  expect(
+    register((api) => api.setting('bad', { ...def, label: 'Bad' } as never)).result,
+  ).toMatchObject({ ok: false, problem: { kind: 'invalid', registry: 'setting' } })
+})

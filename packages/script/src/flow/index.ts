@@ -2,7 +2,7 @@ import { coreCommands } from '../bind/builtins'
 import { isPluginOperation } from '../bind/context'
 import type { CommandSchema, SchemaRegistry } from '../bind/registry'
 import { CompileDiagnostics } from '../diagnostics'
-import type { IRNode, IRProgram } from '../ir/types'
+import type { IRExpr, IRNode, IRProgram } from '../ir/types'
 
 export interface FlowFacts {
   outsideCall: Set<string>
@@ -105,14 +105,18 @@ export function analyzeFlow(
   const outsideCall = new Set<string>()
   const inCall = new Set<string>()
   const edges = new Map<string, string[]>()
+  const titleEdges = new Map<string, string[]>()
   if (entry !== undefined && Object.hasOwn(program.labels, entry)) outsideCall.add(entry)
   if (Object.hasOwn(program.labels, '_title')) inCall.add('_title')
   for (const label of Object.values(program.labels)) {
     const targets: string[] = []
     edges.set(label.name, targets)
+    const titleTargets: string[] = []
+    titleEdges.set(label.name, titleTargets)
     for (const node of statements(label.body)) {
       const target = staticTarget(node)
       if (!target || !Object.hasOwn(program.labels, target)) continue
+      if (node.op === 'core.call' || node.op === 'core.jump') titleTargets.push(target)
       if (node.op === 'core.call') inCall.add(target)
       if (node.op === 'core.jump') {
         if (resetsCall(node)) outsideCall.add(target)
@@ -122,6 +126,28 @@ export function analyzeFlow(
   }
   for (const set of [outsideCall, inCall])
     for (const label of set) for (const target of edges.get(label) ?? []) set.add(target)
+  const title = new Set<string>(Object.hasOwn(program.labels, '_title') ? ['_title'] : [])
+  for (const label of title) for (const target of titleEdges.get(label) ?? []) title.add(target)
+  for (const name of title) {
+    for (const node of statements(program.labels[name]?.body ?? [])) {
+      const target = node.args.target
+      const forbidden =
+        node.op === 'core.end'
+          ? '@end'
+          : resetsCall(node)
+            ? '[reset]'
+            : node.op === 'core.set' && target && 'expr' in target && persistentTarget(target.expr)
+              ? 'persistent assignment'
+              : undefined
+      if (forbidden)
+        diagnostics.report(
+          program.files[node.src.f] ?? '',
+          { range: { start: node.src.s, end: node.src.e } },
+          'HS2402',
+          { operation: forbidden },
+        )
+    }
+  }
   for (const name of outsideCall) {
     const label = program.labels[name]
     if (!label || !sequenceCompletes(label.body, registry)) continue
@@ -134,4 +160,23 @@ export function analyzeFlow(
     )
   }
   return { outsideCall, inCall }
+}
+
+function persistentTarget(expr: IRExpr): boolean {
+  if ('member' in expr) return persistentTarget(expr.member)
+  if ('index' in expr) return persistentTarget(expr.index)
+  return 'var' in expr && expr.scope === 'persistent'
+}
+
+/** Named endings in source order, including nested executable containers. */
+export function collectEndings(program: IRProgram): string[] {
+  const nodes = Object.values(program.labels).flatMap((label) => [...statements(label.body)])
+  nodes.sort((a, b) => a.src.f - b.src.f || a.src.s - b.src.s)
+  const endings = new Set<string>()
+  for (const node of nodes) {
+    const value = node.args.ending
+    if (node.op === 'core.end' && value && 'lit' in value && typeof value.lit === 'string')
+      endings.add(value.lit)
+  }
+  return [...endings]
 }

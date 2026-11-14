@@ -13,13 +13,15 @@ const configFields = [
   'aliases',
   'lint',
   'migrate',
+  'screens',
+  'gallery',
 ] as const
 
 let configRevision = 0
 
 export async function loadConfig(
   location: ProjectLocation,
-  options: { fresh?: boolean } = {},
+  options: import('./types').ProjectLoadOptions = {},
 ): Promise<{ config?: ProjectConfig; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
   const file = 'hoshi.config.ts'
@@ -27,7 +29,9 @@ export async function loadConfig(
   try {
     const url = pathToFileURL(location.configPath)
     if (options.fresh) url.searchParams.set('hoshi', String(++configRevision))
-    value = (await import(url.href)).default
+    value = (
+      options.loadModule ? await options.loadModule(location.configPath) : await import(url.href)
+    ).default
   } catch (error) {
     diagnostics.report('HS5002', { reason: errorReason(error, location.root) }, { file })
     return { diagnostics: diagnostics.items }
@@ -42,6 +46,120 @@ export async function loadConfig(
   for (const field of configFields) {
     if (!Object.hasOwn(value, field)) continue
     switch (field) {
+      case 'screens': {
+        if (!expectField(value.screens, isRecord, 'screens', 'an object', report)) break
+        const screens: NonNullable<ProjectConfig['screens']> = {}
+        const splash: unknown = value.screens.splash
+        const title: unknown = value.screens.title
+        if (splash === false) screens.splash = false
+        else if (
+          splash !== undefined &&
+          expectField(splash, Array.isArray, 'screens.splash', 'an array or false', report)
+        ) {
+          screens.splash = []
+          for (const [i, item] of splash.entries()) {
+            const path = `screens.splash[${i}]`
+            if (!expectField(item, isRecord, path, 'an object', report)) continue
+            const src = expectField(
+              item.src,
+              assetName,
+              `${path}.src`,
+              'a logical asset name without extension',
+              report,
+            )
+            if (item.duration !== undefined)
+              expectField(
+                item.duration,
+                (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0,
+                `${path}.duration`,
+                'a finite non-negative duration in milliseconds',
+                report,
+              )
+            if (item.skippable !== undefined)
+              expectField(
+                item.skippable,
+                (v): v is boolean => typeof v === 'boolean',
+                `${path}.skippable`,
+                'a boolean',
+                report,
+              )
+            if (src)
+              screens.splash.push({
+                src: item.src as string,
+                duration: (item.duration ?? 3000) as number,
+                skippable: (item.skippable ?? true) as boolean,
+              })
+          }
+        }
+        if (title === false) screens.title = false
+        else if (
+          title !== undefined &&
+          expectField(title, isRecord, 'screens.title', 'an object or false', report)
+        ) {
+          screens.title = {}
+          for (const key of ['background', 'music'] as const)
+            if (
+              title[key] !== undefined &&
+              expectField(
+                title[key],
+                assetName,
+                `screens.title.${key}`,
+                'a logical asset name without extension',
+                report,
+              )
+            )
+              screens.title[key] = title[key]
+        }
+        config.screens = screens
+        break
+      }
+      case 'gallery': {
+        if (!expectField(value.gallery, isRecord, 'gallery', 'an object', report)) break
+        const gallery: NonNullable<ProjectConfig['gallery']> = {}
+        const { cg, music } = value.gallery
+        if (cg !== undefined && expectField(cg, Array.isArray, 'gallery.cg', 'an array', report)) {
+          gallery.cg = []
+          for (const [i, asset] of cg.entries())
+            if (
+              expectField(
+                asset,
+                assetName,
+                `gallery.cg[${i}]`,
+                'a logical asset name without extension',
+                report,
+              )
+            )
+              gallery.cg.push(asset)
+        }
+        if (
+          music !== undefined &&
+          expectField(music, Array.isArray, 'gallery.music', 'an array', report)
+        ) {
+          gallery.music = []
+          for (const [i, item] of music.entries()) {
+            const path = `gallery.music[${i}]`
+            if (!expectField(item, isRecord, path, 'an object', report)) continue
+            const asset = expectField(
+              item.asset,
+              assetName,
+              `${path}.asset`,
+              'a logical asset name without extension',
+              report,
+            )
+            const title = expectField(
+              item.title,
+              nonempty,
+              `${path}.title`,
+              'a nonempty string',
+              report,
+            )
+            if (asset && title)
+              gallery.music.push({ asset: item.asset as string, title: item.title as string })
+          }
+        }
+        config.gallery = gallery
+        break
+      }
       case 'migrate': {
         if (typeof value.migrate === 'function')
           config.migrate = value.migrate as NonNullable<ProjectConfig['migrate']>
@@ -139,4 +257,15 @@ export async function loadConfig(
     ...(diagnostics.items.some((d) => d.severity === 'error') ? {} : { config }),
     diagnostics: diagnostics.items,
   }
+}
+
+/** D162 names are relative paths, never URLs or filenames with extensions. */
+function assetName(value: unknown): value is string {
+  return (
+    nonempty(value) &&
+    !value.includes('\\') &&
+    !value.includes(':') &&
+    value.split('/').every((part) => part.length > 0 && part !== '.' && part !== '..') &&
+    !value.split('/').at(-1)?.includes('.')
+  )
 }

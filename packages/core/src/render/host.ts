@@ -56,7 +56,7 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
     stageIntents: StageIntent[] = [],
     audioIntents: AudioIntent[] = []
   let current: Vm | undefined,
-    previous: object | undefined,
+    previousRevision: number | undefined,
     revision = 0
   let nodes: StageNode[] = [],
     channels: AudioScene = {},
@@ -185,9 +185,9 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
       },
     },
     frame(vm, mode) {
-      const snapshot = vm.snapshot(),
-        now = vm.state.clock.tick
-      const changed = current !== vm || previous !== snapshot
+      const vmRevision = vm.revision,
+        now = vm.read((ctx) => ctx.now)
+      const changed = current !== vm || previousRevision !== vmRevision
       current = vm
       if (mode === 'restore') {
         pendingIntents = []
@@ -203,7 +203,7 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
         }
       }
       if (changed) {
-        previous = snapshot
+        previousRevision = vmRevision
         revision++
         nodes = []
         channels = {}

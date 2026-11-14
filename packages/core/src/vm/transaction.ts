@@ -23,7 +23,9 @@ export class Transaction {
     return this.dev ? deepFreeze(plain) : plain
   }
   commit(): VmSnapshot {
-    this.draft.state.rng = this.random.state
+    const rng = this.random.state
+    if (this.draft.state.rng.seed !== rng.seed || this.draft.state.rng.counter !== rng.counter)
+      this.draft.state.rng = rng
     return this.immer.finishDraft(this.draft)
   }
   discard(): void {

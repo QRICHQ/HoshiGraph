@@ -51,6 +51,7 @@ it('找不到包报告 HS5201', async () => {
       functions: {},
       slices: {},
       plugins: {},
+      slots: {},
       views: {},
       settings: {},
       motions: {},
