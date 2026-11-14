@@ -1,0 +1,241 @@
+// @vitest-environment jsdom
+import type { PluginDefinition, RenderFrame, SaveData } from '@hoshigraph/core'
+import { afterEach, expect, it, vi } from 'vitest'
+import { end, node, program } from '../../core/src/vm/test-support'
+import { startGame } from './game'
+import { createMemoryStorage } from './storage'
+import type { GameBundle, GameHandle } from './types'
+
+const mocks = vi.hoisted(() => ({
+  render: vi.fn(),
+  resize: vi.fn(),
+  destroy: vi.fn(),
+  unlock: vi.fn(),
+}))
+vi.mock('@hoshigraph/stage', () => ({
+  Stage: {
+    create: async () => ({ render: mocks.render, resize: mocks.resize, destroy: mocks.destroy }),
+  },
+}))
+vi.mock('./howler', () => ({
+  createHowlerBackend: () => ({
+    unlock: mocks.unlock,
+    create: () => {
+      throw new Error('Unexpected audio')
+    },
+  }),
+}))
+const plugin: PluginDefinition = {
+  id: 'p',
+  setup(api) {
+    api.setting('textSpeed', { type: 'number', default: 30, logic: true, label: 'Text speed' })
+    api.setting('musicVolume', { type: 'number', default: 1, label: 'Music' })
+    api.command('say', {
+      foreground: true,
+      run: (ctx) => ctx.park(null),
+      wake: (ctx) => ctx.done(),
+      prompt: (ctx) => ({
+        kind: 'say',
+        show: { text: ctx.node.id },
+        default: { kind: 'action', name: 'advance' },
+      }),
+    })
+  },
+}
+function bundle(): GameBundle {
+  return {
+    program: program([node('one', 'p.say'), node('two', 'p.say'), end]),
+    entry: 'start',
+    definitions: {},
+    characters: {},
+    data: {},
+    content: { ir: 'test', plugins: { p: '1' } },
+    plugins: [{ definition: plugin, meta: { version: '1' } }],
+    assets: {},
+  }
+}
+let handle: GameHandle | undefined
+afterEach(() => {
+  handle?.destroy()
+  handle = undefined
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+  document.body.replaceChildren()
+})
+async function setup(game = bundle(), dev = false) {
+  let callback: FrameRequestCallback = () => {}
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => {
+    callback = fn
+    return 1
+  })
+  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  const element = document.createElement('div')
+  document.body.append(element)
+  const storage = createMemoryStorage()
+  handle = await startGame({ element, game, storage, dev })
+  const root = element.firstElementChild as HTMLElement
+  const step = (time: number): void => callback(time)
+  const button = (text: string): HTMLButtonElement => {
+    const found = [...root.querySelectorAll('button')].find((b) => b.textContent === text)
+    if (!found) throw new Error(`Missing button ${text}`)
+    return found
+  }
+  const mode = (): RenderFrame['mode'] =>
+    (mocks.render.mock.calls.at(-1)?.[0] as RenderFrame | undefined)?.mode ?? 'live'
+  return { root, storage, step, button, mode, handle }
+}
+it('queues input until the next frame, clamps time, restores history once, and cleans up', async () => {
+  const { root, step, mode, handle } = await setup()
+  step(0)
+  expect(mode()).toBe('restore')
+  root.click()
+  expect(handle.vm().prompt()?.node.id).toBe('one')
+  step(1000)
+  expect(mode()).toBe('live')
+  expect(handle.vm().state.clock.tick).toBe(100)
+  expect(handle.vm().prompt()?.node.id).toBe('two')
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }))
+  step(1016)
+  expect(mode()).toBe('restore')
+  expect(handle.vm().prompt()?.node.id).toBe('one')
+  step(1032)
+  expect(mode()).toBe('live')
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))
+  step(1048)
+  expect(mode()).toBe('restore')
+  expect(handle.vm().prompt()?.node.id).toBe('two')
+  expect(mocks.unlock).toHaveBeenCalled()
+  const vm = handle.vm()
+  handle.destroy()
+  handle.destroy()
+  expect(() => vm.status).toThrow()
+  expect(mocks.destroy).toHaveBeenCalledOnce()
+  expect(root.isConnected).toBe(false)
+})
+it('pauses system screens, saves twelve slots, replaces the VM on load, and preserves preferences', async () => {
+  const { root, storage, step, button, handle, mode } = await setup()
+  step(0)
+  expect(handle.vm().settings).toEqual({ textSpeed: 30 })
+  handle.setPreference('textSpeed', 0)
+  handle.setPreference('musicVolume', 0.2)
+  expect(handle.vm().settings).toEqual({ textSpeed: 0 })
+  button('存档').click()
+  await Promise.resolve()
+  step(16)
+  expect(root.querySelectorAll('.hg-slot')).toHaveLength(12)
+  const tick = handle.vm().state.clock.tick
+  step(500)
+  expect(handle.vm().state.clock.tick).toBe(tick)
+  ;(root.querySelector('.hg-slot') as HTMLButtonElement).click()
+  await vi.waitFor(async () => expect((await storage.saves.get(0))?.summary.text).toBe('one'))
+  step(516)
+  root.click()
+  step(532)
+  const old = handle.vm()
+  expect(old.prompt()?.node.id).toBe('two')
+  button('读档').click()
+  await Promise.resolve()
+  step(548)
+  ;(root.querySelector('.hg-slot') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(handle.vm()).not.toBe(old))
+  step(564)
+  expect(mode()).toBe('restore')
+  expect(() => old.status).toThrow()
+  expect(handle.vm().prompt()?.node.id).toBe('one')
+  expect(handle.vm().settings).toEqual({ textSpeed: 0 })
+  window.dispatchEvent(new Event('pagehide'))
+  await vi.waitFor(async () =>
+    expect((await storage.global.get())?.preferences).toEqual({ textSpeed: 0, musicVolume: 0.2 }),
+  )
+  button('存档').click()
+  step(580)
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  step(596)
+  expect(root.querySelector('.hg-saveload')).toBeNull()
+})
+it('shows END and restarts with a restore frame', async () => {
+  const { root, step, button, mode, handle } = await setup()
+  step(0)
+  root.click()
+  step(16)
+  root.click()
+  step(32)
+  expect(handle.vm().status).toBe('ended')
+  expect(root.textContent).toContain('END')
+  button('从头开始').click()
+  step(48)
+  expect(handle.vm().prompt()?.node.id).toBe('one')
+  expect(mode()).toBe('restore')
+  expect(root.textContent).not.toContain('END')
+})
+
+it.each([false, true])('handles changed saves without silently resuming: dev=%s', async (dev) => {
+  const { root, storage, step, button, mode, handle } = await setup(bundle(), dev)
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    step(0)
+    const changed = JSON.parse(JSON.stringify(handle.vm().save())) as SaveData
+    const activation = changed.state.fibers[0]?.frames[0]?.path[0]
+    if (!activation) throw new Error('Missing saved activation')
+    activation.sig = 'changed'
+    await storage.saves.put(0, { save: changed, summary: { text: 'Old script', time: 'now' } })
+    const old = handle.vm()
+    button('读档').click()
+    await Promise.resolve()
+    step(16)
+    ;(root.querySelector('.hg-slot') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(() => old.status).toThrow())
+    step(32)
+    if (dev) {
+      expect(handle.vm()).not.toBe(old)
+      expect(mode()).toBe('restore')
+      expect(warn).toHaveBeenCalledWith('Save content changed:', expect.any(Object))
+    } else {
+      expect(root.textContent).toContain('Save content changed; cannot resume')
+      button('从头开始').click()
+      step(48)
+      expect(handle.vm().prompt()?.node.id).toBe('one')
+    }
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+it('shows halted diagnostics with the source file and keeps rollback available', async () => {
+  const game = bundle()
+  game.plugins = [
+    {
+      definition: {
+        id: 'p',
+        setup(api) {
+          plugin.setup(api)
+          api.command('fail', {
+            run() {
+              throw new Error('Broken command')
+            },
+          })
+        },
+      },
+      meta: { version: '1' },
+    },
+  ]
+  game.program = program([node('one', 'p.say'), node('fail', 'p.fail')])
+  const { root, step, handle } = await setup(game)
+  step(0)
+  root.click()
+  step(16)
+  expect(handle.vm().status).toBe('halted')
+  expect(root.textContent).toContain('Broken command')
+  expect(root.textContent).toContain(handle.vm().diagnostic?.code)
+  expect(root.textContent).toContain('offset')
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }))
+  step(32)
+  expect(handle.vm().status).toBe('running')
+})

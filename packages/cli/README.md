@@ -2,7 +2,13 @@
 
 命令行工具 `hoshi`。只负责参数、交互与输出；项目加载、编译与文件写入在 [`project`](../project/README.md) 包（D86、D93）。
 
-本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。M1 的命令是 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs`。
+本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。命令包括 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs` 和 M2 的 `hoshi dev`。
+
+## `hoshi dev [--port n] [--host] [--open]`
+
+从当前目录向上定位项目，启动 Vite 开发服务器并打印 URL；Ctrl+C（或 SIGTERM）关闭服务器。默认只监听本机，`--host` 监听所有网络接口，`--open` 打开系统默认浏览器。端口范围为 0–65535，0 自动分配可用端口。
+
+无需项目内的 `index.html` 或 `vite.config`。编译成功后写入变化的锁文件；错误显示在页面中，不启动有错误的游戏。`scripts/`、`characters/`、`data/`、`assets/` 和 `hoshi.config.ts` 改动会重新编译并整页刷新；当前阶段不保留游玩现场，也不实现热更新。
 
 ---
 

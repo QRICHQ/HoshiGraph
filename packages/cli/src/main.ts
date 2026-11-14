@@ -3,6 +3,7 @@ import { RUNTIME_VERSION } from '@hoshigraph/core'
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 import { cac } from 'cac'
 import { check } from './commands/check'
+import { type DevOptions, dev } from './commands/dev'
 import { docs } from './commands/docs'
 import { fmt } from './commands/fmt'
 import { ids } from './commands/ids'
@@ -12,6 +13,24 @@ import { type IO, UsageError } from './io'
 
 export async function main(argv: readonly string[], io: IO): Promise<number> {
   const cli = cac('hoshi')
+  cli
+    .command('dev', 'Play the project in a browser')
+    .option('--port <port>', 'Use a port (0 selects an available port)')
+    .option('--host', 'Listen on all network interfaces')
+    .option('--open', 'Open the browser')
+    .action((options: DevOptions) => {
+      const port = argv.findIndex((arg) => arg === '--port' || arg.startsWith('--port='))
+      return dev(io, {
+        ...options,
+        ...(port < 0
+          ? {}
+          : {
+              port: argv[port]?.includes('=')
+                ? argv[port]?.slice('--port='.length)
+                : argv[port + 1],
+            }),
+      })
+    })
   cli
     .command('fmt [...paths]', 'Format scripts')
     .option('--check', 'Report files that need formatting without writing')

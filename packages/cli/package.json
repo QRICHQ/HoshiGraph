@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "命令行工具 hoshi",
+  "description": "\u547d\u4ee4\u884c\u5de5\u5177 hoshi",
   "license": "MIT",
   "files": [
     "dist"
@@ -16,7 +16,8 @@
     "@hoshigraph/core": "workspace:*",
     "@hoshigraph/project": "workspace:*",
     "@hoshigraph/script": "workspace:*",
-    "cac": "^7.1.0"
+    "cac": "^7.1.0",
+    "@hoshigraph/dev-server": "workspace:*"
   },
   "bin": {
     "hoshi": "./dist/index.mjs"

@@ -1,0 +1,143 @@
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, it, onTestFinished, vi } from 'vitest'
+import { scanAssets } from './assets'
+import { generateBundle } from './bundle'
+import { createDevServer } from './index'
+
+const workspace = fileURLToPath(new URL('../../../', import.meta.url))
+const fixture = path.join(workspace, 'packages/project/src/__fixtures__/projects/01-galgame')
+async function temp(): Promise<string> {
+  const root = await mkdtemp(path.join(tmpdir(), 'hoshi-dev-'))
+  onTestFinished(() => rm(root, { recursive: true, force: true }))
+  return root
+}
+async function project(): Promise<string> {
+  const root = await temp()
+  await cp(fixture, root, { recursive: true })
+  await symlink(
+    path.join(workspace, 'packages/project/node_modules'),
+    path.join(root, 'node_modules'),
+  )
+  return root
+}
+it('generates the galgame bundle with ordered browser plugins and render-only definitions', async () => {
+  const bundle = await generateBundle(fixture, { workspace, write: false })
+  expect(bundle.diagnostics).toEqual([])
+  expect(bundle.plugins.map((plugin) => plugin.id)).toEqual(['audio', 'stage', 'vn'])
+  expect(bundle.plugins.every((plugin) => plugin.module.endsWith('/src/index.ts'))).toBe(true)
+  expect(bundle.data?.definitions.hina?.sprite).toBeDefined()
+  expect(bundle.data?.characters.hina).not.toHaveProperty('sprite')
+  expect(bundle.data?.assets).toEqual({})
+  expect(bundle.code).toContain('export default game')
+})
+it('uses manifest runtime entries outside the workspace', async () => {
+  const bundle = await generateBundle(fixture, { write: false })
+  expect(bundle.diagnostics).toEqual([])
+  expect(bundle.plugins.every((plugin) => plugin.module.endsWith('/dist/runtime.js'))).toBe(true)
+})
+it('reloads config and assets, preserves migration imports, and rejects compile errors', async () => {
+  const root = await project()
+  expect((await generateBundle(root, { workspace, fresh: true })).title).toBe('放学后的雨')
+  await writeFile(
+    path.join(root, 'hoshi.config.ts'),
+    "export default { title: 'Changed', plugins: ['@hoshigraph/plugin-std-vn'], migrate: (save) => save }\n",
+  )
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\nChanged text\n@end\n')
+  await mkdir(path.join(root, 'assets'))
+  await writeFile(path.join(root, 'assets/sound.ogg'), '')
+  const changed = await generateBundle(root, { workspace, fresh: true })
+  expect(changed.diagnostics).toEqual([])
+  expect(changed.title).toBe('Changed')
+  expect(changed.data?.assets).toEqual({ sound: '/assets/sound.ogg' })
+  expect(changed.code).toContain('game.migrate = config.migrate')
+  const lock = await readFile(path.join(root, 'scripts/main.hoshi.lock'), 'utf8')
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@missing\n')
+  const broken = await generateBundle(root, { workspace, fresh: true })
+  expect(broken.code).toBeUndefined()
+  expect(broken.diagnostics).toContainEqual(
+    expect.objectContaining({ code: 'HS2101', file: 'scripts/main.hoshi', line: 2 }),
+  )
+  expect(await readFile(path.join(root, 'scripts/main.hoshi.lock'), 'utf8')).toBe(lock)
+})
+it('selects preferred image/audio formats, deterministic fallbacks and escaped URLs', async () => {
+  const root = await temp(),
+    assets = path.join(root, 'assets')
+  await mkdir(path.join(assets, 'bg'), { recursive: true })
+  for (const name of [
+    'bg/room.jpg',
+    'bg/room.png',
+    'bg/room.webp',
+    'bg/room.avif',
+    'theme.m4a',
+    'theme.mp3',
+    'theme.ogg',
+    'odd.b',
+    'odd.a',
+    'space #.png',
+    'black.png',
+  ])
+    await writeFile(path.join(assets, name), '')
+  const warn = vi.fn()
+  expect(await scanAssets(root, warn)).toEqual({
+    'bg/room': '/assets/bg/room.avif',
+    theme: '/assets/theme.ogg',
+    odd: '/assets/odd.a',
+    'space #': '/assets/space%20%23.png',
+  })
+  expect(warn).toHaveBeenCalledTimes(3)
+  expect(await scanAssets(await temp())).toEqual({})
+})
+it('serves virtual HTML, browser modules, assets and recompiles script/config changes on port 0', async () => {
+  const root = await project()
+  await mkdir(path.join(root, 'assets'))
+  await writeFile(path.join(root, 'assets/test.png'), 'image')
+  const server = await createDevServer({ root, port: 0, host: '127.0.0.1' })
+  onTestFinished(() => server.close())
+  const html = await fetch(server.url).then((r) => r.text())
+  expect(html).toContain('放学后的雨')
+  expect(html).toContain('/@id/virtual:hoshi/entry')
+  const entry = await fetch(`${server.url}@id/virtual:hoshi/entry`)
+  expect(entry.status).toBe(200)
+  const code = await entry.text()
+  expect(code).toContain('startGame')
+  expect(code).toContain('default.css')
+  const gameUrl = `${server.url}@id/__x00__virtual:hoshi/game`
+  const response = await fetch(gameUrl)
+  expect(response.status).toBe(200)
+  expect(await response.text()).toContain('definitions')
+  expect(await fetch(`${server.url}assets/test.png`).then((r) => r.text())).toBe('image')
+  const config = path.join(root, 'hoshi.config.ts')
+  await writeFile(config, (await readFile(config, 'utf8')).replace('放学后的雨', 'New title'))
+  await vi.waitFor(
+    async () => expect(await fetch(server.url).then((r) => r.text())).toContain('New title'),
+    { timeout: 5000 },
+  )
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@notInstalled\n')
+  await vi.waitFor(
+    async () => {
+      const text = await fetch(server.url).then((r) => r.text())
+      expect(text).toContain('scripts/main.hoshi:2:')
+      expect(text).not.toContain('id="game"')
+    },
+    { timeout: 5000 },
+  )
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\nRecovered\n@end\n')
+  await vi.waitFor(
+    async () => expect(await fetch(server.url).then((r) => r.text())).toContain('id="game"'),
+    { timeout: 5000 },
+  )
+  expect(await fetch(gameUrl).then((r) => r.text())).toContain('Recovered')
+})
+it('serves initial project errors instead of a broken game', async () => {
+  const root = await project()
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@missing\n')
+  const server = await createDevServer({ root, port: 0, host: '127.0.0.1' })
+  onTestFinished(() => server.close())
+  const html = await fetch(server.url).then((r) => r.text())
+  expect(html).toContain('scripts/main.hoshi:2:')
+  expect(html).not.toContain('startGame')
+  expect(html).not.toContain('id="game"')
+})

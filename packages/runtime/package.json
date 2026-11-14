@@ -1,0 +1,37 @@
+{
+  "name": "@hoshigraph/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/core": "workspace:*",
+    "@hoshigraph/stage": "workspace:*",
+    "@hoshigraph/ui-kit": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "howler": "^2.2.4"
+  },
+  "devDependencies": {
+    "@types/howler": "^2.2.12",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "fake-indexeddb": "^6.2.4",
+    "jsdom": "^27.0.0",
+    "@types/jsdom": "^27.0.0"
+  }
+}

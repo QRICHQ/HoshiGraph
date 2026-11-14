@@ -1,0 +1,30 @@
+{
+  "name": "@hoshigraph/dev-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/project": "workspace:*",
+    "@hoshigraph/runtime": "workspace:*",
+    "@hoshigraph/ui-kit": "workspace:*",
+    "vite": "^8.3.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2"
+  }
+}
