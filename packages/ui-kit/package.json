@@ -1,0 +1,34 @@
+{
+  "name": "@hoshigraph/ui-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "React DOM 层：插槽、默认对话框与选项、系统画面与默认主题",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./default.css": "./src/theme/default.css"
+  },
+  "files": [
+    "dist",
+    "src/theme"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/core": "workspace:*",
+    "@hoshigraph/plugin-sdk": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0"
+  }
+}

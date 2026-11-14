@@ -26,6 +26,7 @@ export const camera: CommandDefinition = defineCommand({
   },
 })
 export const shake: CommandDefinition = defineCommand({
+  inline: true,
   ai: { description: 'Emit a zero-duration shake effect for a target.' },
   waits: false,
   args: {
@@ -41,6 +42,7 @@ export const shake: CommandDefinition = defineCommand({
   },
 })
 export const flash: CommandDefinition = defineCommand({
+  inline: true,
   ai: { description: 'Emit a color flash for the specified duration; does not wait by default.' },
   waits: false,
   args: {

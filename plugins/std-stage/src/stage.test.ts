@@ -95,7 +95,7 @@ it('motion/transition effects carry operation, target, parameters; inline action
   })
   const game = runHeadless({
     script:
-      '# start\n@show hina with fade(0.2s)\nhina ~jump(2) ~wave: Hi{~nod}{@title "Ignored"}\n@end',
+      '# start\n@show hina with fade(0.2s)\nhina ~jump(2) ~wave: Hi{~nod}{@flash red 0.1s}\n@end',
     plugins: [
       { definition: observed, provides: ['stage'] },
       { definition: vn, optionalDependsOn: ['stage'] },

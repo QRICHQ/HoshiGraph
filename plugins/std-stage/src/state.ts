@@ -75,4 +75,6 @@ export function transition(ctx: CommandContext, op: string, target: string): voi
 export type StageService = {
   setAppearance: typeof setAppearance
   motion: typeof motion
+  /** Qualified stage node key of a character, for mount-time `ctx.stage.motion` (D159). */
+  key(character: string): string
 }

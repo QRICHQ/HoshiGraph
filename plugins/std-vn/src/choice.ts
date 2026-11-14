@@ -5,6 +5,7 @@ import {
   type Outcome,
   plainText,
 } from '@hoshigraph/plugin-sdk'
+import { mountChoice } from './render'
 
 type Parked = { deadline: number | null; timedOut: boolean }
 function park(ctx: CommandContext, data: Parked): Outcome {
@@ -54,6 +55,7 @@ export const choice: CommandDefinition = defineCommand({
     }
     return park(ctx, parked)
   },
+  mount: mountChoice,
   prompt(ctx) {
     const open = ctx.items.filter((item) => item.if && !item.spent)
     return {

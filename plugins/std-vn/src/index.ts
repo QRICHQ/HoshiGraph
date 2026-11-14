@@ -8,6 +8,16 @@ import { say } from './say'
 const vn: PluginDefinition = definePlugin({
   id: 'vn',
   setup(api) {
+    api.setting('textSpeed', {
+      type: 'number',
+      default: 30,
+      min: 0,
+      max: 100,
+      step: 1,
+      label: '文字速度',
+      group: 'text',
+      logic: true,
+    })
     api.command('say', say(api.useOptional<StageService>('stage')))
     api.command('choice', choice)
     api.command('input', input)

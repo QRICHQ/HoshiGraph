@@ -2,6 +2,7 @@ import {
   type CommandContext,
   type CommandDefinition,
   defineCommand,
+  type InputProps,
   plainText,
 } from '@hoshigraph/plugin-sdk'
 
@@ -40,6 +41,17 @@ export const input: CommandDefinition = defineCommand({
       vars[name] = value
     })
     return ctx.done()
+  },
+  mount(ctx) {
+    const dispatch = ctx.dispatch
+    ctx.ui.mount(
+      'dialog.input',
+      (v): InputProps => ({
+        prompt: plainText(v.args.prompt),
+        defaultValue: plainText(v.args.default),
+        submit: (value) => dispatch({ kind: 'text', value }),
+      }),
+    )
   },
   prompt(ctx) {
     const value = plainText(ctx.args.default)

@@ -1,0 +1,26 @@
+{
+  "name": "@hoshigraph/stage",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PixiJS 舞台：层栈中的 Canvas 层、调和器、转场、动作与占位图",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/core": "workspace:*",
+    "pixi.js": "8.23.0"
+  }
+}

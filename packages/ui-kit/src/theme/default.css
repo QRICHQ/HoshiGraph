@@ -1,0 +1,306 @@
+/*
+ * HoshiGraph default theme. Sizes are design pixels (1920×1080); the UI root is scaled by
+ * --hg-scale. Anchor to the visible edges; keep important content inside the safe-area vars.
+ * Runtime-safe subset: animate only transform and opacity, no backdrop-filter (01 §8).
+ */
+:root {
+  --hg-font:
+    "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --hg-text-color: #f6f3ee;
+  --hg-text-size: 38px;
+  --hg-line-height: 1.7;
+  --hg-accent: #f29bb8;
+  --hg-panel: rgba(18, 18, 28, 0.78);
+  --hg-panel-edge: rgba(255, 255, 255, 0.14);
+  --hg-radius: 18px;
+  --hg-textbox-height: 300px;
+  --hg-textbox-width: 1600px;
+  --hg-choice-width: 880px;
+  --hg-choice-bg: rgba(24, 24, 36, 0.86);
+  --hg-choice-hover: rgba(242, 155, 184, 0.92);
+}
+
+.hg-ui {
+  font-family: var(--hg-font);
+  color: var(--hg-text-color);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hg-layer {
+  position: absolute;
+  inset: 0;
+}
+.hg-layer button,
+.hg-textbox,
+.hg-screen {
+  pointer-events: auto;
+}
+
+/* Dialog: anchored to the bottom edge, centered on the safe area. */
+.hg-textbox {
+  /* Resolved here: --hg-speaker-color is set per textbox, not on :root. */
+  --hg-nameplate-bg: var(--hg-speaker-color, var(--hg-accent));
+  position: absolute;
+  left: calc(var(--hg-safe-left) + (var(--hg-safe-width) - var(--hg-textbox-width)) / 2);
+  bottom: 36px;
+  width: var(--hg-textbox-width);
+  min-height: var(--hg-textbox-height);
+  box-sizing: border-box;
+  padding: 64px 72px 40px;
+  background: var(--hg-panel);
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: var(--hg-radius);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.hg-nameplate {
+  position: absolute;
+  top: -30px;
+  left: 56px;
+  padding: 8px 36px;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #fff;
+  background: var(--hg-nameplate-bg);
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.hg-text {
+  font-size: var(--hg-text-size);
+  line-height: var(--hg-line-height);
+  letter-spacing: 0.04em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.hg-text rt {
+  font-size: 0.45em;
+  letter-spacing: 0;
+}
+.hg-next {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-left: 14px;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-top: 16px solid var(--hg-nameplate-bg);
+  vertical-align: middle;
+  animation: hg-bob 0.9s ease-in-out infinite;
+}
+@keyframes hg-bob {
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+/* Choice: centered column over the stage. */
+.hg-choice {
+  position: absolute;
+  left: calc(var(--hg-safe-left) + (var(--hg-safe-width) - var(--hg-choice-width)) / 2);
+  top: calc(var(--hg-safe-top) + 260px);
+  width: var(--hg-choice-width);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.hg-choice-option {
+  font: inherit;
+  font-size: 36px;
+  color: var(--hg-text-color);
+  padding: 22px 40px;
+  background: var(--hg-choice-bg);
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: var(--hg-radius);
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
+}
+.hg-choice-option:hover,
+.hg-choice-option:focus-visible {
+  background: var(--hg-choice-hover);
+  transform: scale(1.02);
+  outline: none;
+}
+.hg-choice-option[data-chosen] {
+  opacity: 0.72;
+}
+.hg-countdown {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.hg-countdown-bar {
+  height: 100%;
+  background: var(--hg-accent);
+  transform: scaleX(var(--hg-left, 1));
+  transform-origin: left;
+}
+
+/* Text input: centered panel with the prompt above the field. */
+.hg-input {
+  position: absolute;
+  left: calc(var(--hg-safe-left) + (var(--hg-safe-width) - var(--hg-choice-width)) / 2);
+  top: calc(var(--hg-safe-top) + 340px);
+  width: var(--hg-choice-width);
+  box-sizing: border-box;
+  padding: 40px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  background: var(--hg-panel);
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: var(--hg-radius);
+  pointer-events: auto;
+}
+.hg-input label {
+  font-size: 36px;
+  letter-spacing: 0.06em;
+}
+.hg-input-row {
+  display: flex;
+  gap: 16px;
+}
+.hg-input input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 34px;
+  color: var(--hg-text-color);
+  padding: 14px 22px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: 12px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.hg-input input:focus {
+  border-color: var(--hg-accent);
+}
+.hg-input input::placeholder {
+  color: rgba(246, 243, 238, 0.4);
+}
+.hg-input button {
+  font: inherit;
+  font-size: 32px;
+  color: #fff;
+  padding: 0 34px;
+  background: var(--hg-accent);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+/* HUD: quick menu on the top-right visible corner. */
+.hg-quickmenu {
+  position: absolute;
+  top: 24px;
+  right: 32px;
+  display: flex;
+  gap: 12px;
+}
+.hg-quickmenu button,
+.hg-close {
+  font: inherit;
+  font-size: 26px;
+  color: var(--hg-text-color);
+  padding: 8px 22px;
+  background: rgba(18, 18, 28, 0.55);
+  border: 1px solid var(--hg-panel-edge);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.hg-quickmenu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* System screens cover the whole visible area. */
+.hg-screen {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: calc(var(--hg-safe-top) + 72px) calc(var(--hg-safe-left) + 120px);
+  background: rgba(10, 10, 16, 0.94);
+}
+.hg-screen header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 40px;
+}
+.hg-screen h2 {
+  margin: 0;
+  font-size: 56px;
+  letter-spacing: 0.2em;
+}
+.hg-slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+}
+.hg-slot {
+  width: 100%;
+  min-height: 190px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 8px 20px;
+  align-items: start;
+  text-align: left;
+  font: inherit;
+  font-size: 26px;
+  color: var(--hg-text-color);
+  padding: 22px 26px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: var(--hg-radius);
+  cursor: pointer;
+}
+.hg-slot:hover:not(:disabled) {
+  border-color: var(--hg-accent);
+}
+.hg-slot:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.hg-slot img {
+  grid-row: span 2;
+  width: 192px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.hg-slot-number {
+  font-size: 22px;
+  opacity: 0.6;
+}
+.hg-slot-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hg-slot time {
+  grid-column: 2;
+  font-size: 20px;
+  opacity: 0.6;
+}
+.hg-slot-empty {
+  opacity: 0.5;
+}
+.hg-missing-slot {
+  position: absolute;
+  bottom: 40px;
+  left: 40px;
+  padding: 12px 20px;
+  font-size: 24px;
+  background: #b3261e;
+}

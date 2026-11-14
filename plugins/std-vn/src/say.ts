@@ -3,10 +3,10 @@ import {
   type CharacterValue,
   type CommandDefinition,
   defineCommand,
-  plainText,
   type ReadonlyJson,
 } from '@hoshigraph/plugin-sdk'
 import type { StageService } from '@hoshigraph/plugin-std-stage'
+import { mountTextbox, speakerOf } from './render'
 import { segments, textSpeed } from './text'
 
 type Parked = { segment: number; since: number; complete: boolean }
@@ -19,7 +19,7 @@ export function say(stage: StageService | undefined): CommandDefinition {
       pitfalls: [
         'textSpeed is milliseconds per code point; only finite positive numbers delay text.',
         'An early advance completes the segment; {w} starts another click segment.',
-        'Inline motions and commands do not execute in M1.',
+        'Inline {~motion} and {@command} only render (D163); they never change state.',
       ],
     },
     foreground: true,
@@ -56,17 +56,12 @@ export function say(stage: StageService | undefined): CommandDefinition {
       if (next >= parts.length) return ctx.done()
       return ctx.park({ segment: next, since: ctx.now, complete: parts[next]?.duration === 0 })
     },
+    mount(ctx) {
+      mountTextbox(ctx, stage?.key)
+    },
     prompt(ctx, data) {
       const { segment } = data as Parked
-      const character = (ctx.args.speaker as ReadonlyJson<CharacterValue> | undefined)?.name ?? null
-      const speaker =
-        ctx.args.name !== undefined
-          ? plainText(ctx.args.name)
-          : character === null
-            ? null
-            : ((Object.hasOwn(ctx.characters, character)
-                ? ctx.characters[character]?.name
-                : undefined) ?? character)
+      const { speaker, character } = speakerOf(ctx)
       return {
         kind: 'say',
         show: {
