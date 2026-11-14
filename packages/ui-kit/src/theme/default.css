@@ -18,6 +18,9 @@
   --hg-choice-width: 880px;
   --hg-choice-bg: rgba(24, 24, 36, 0.86);
   --hg-choice-hover: rgba(242, 155, 184, 0.92);
+  --hg-screen-bg: rgba(10, 10, 16, 0.94);
+  --hg-control-track: rgba(255, 255, 255, 0.16);
+  --hg-title-size: 112px;
 }
 
 .hg-ui {
@@ -31,9 +34,15 @@
   position: absolute;
   inset: 0;
 }
+/* Wraps each system screen only to mark covered ones inert; it takes no layout. */
+.hg-slot-host {
+  display: contents;
+}
 .hg-layer button,
 .hg-textbox,
-.hg-screen {
+.hg-screen,
+.hg-title,
+.hg-confirm-backdrop {
   pointer-events: auto;
 }
 
@@ -225,7 +234,14 @@
   inset: 0;
   box-sizing: border-box;
   padding: calc(var(--hg-safe-top) + 72px) calc(var(--hg-safe-left) + 120px);
-  background: rgba(10, 10, 16, 0.94);
+  background: var(--hg-screen-bg);
+  overflow: auto;
+  animation: hg-screen-in 0.18s ease-out;
+}
+@keyframes hg-screen-in {
+  from {
+    opacity: 0;
+  }
 }
 .hg-screen header {
   display: flex;
@@ -303,4 +319,422 @@
   padding: 12px 20px;
   font-size: 24px;
   background: #b3261e;
+}
+
+/* Shared buttons for system screens. */
+.hg-button {
+  font: inherit;
+  font-size: 30px;
+  color: var(--hg-text-color);
+  min-width: 180px;
+  padding: 14px 36px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.hg-button-primary {
+  color: #fff;
+  background: var(--hg-accent);
+  border-color: transparent;
+}
+.hg-button:hover,
+.hg-button:focus-visible {
+  border-color: var(--hg-accent);
+  outline: none;
+}
+
+/* Splash: one centered item at a time, fading in. */
+.hg-splash {
+  width: 100%;
+  border: none;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: #000;
+}
+.hg-splash:not(:disabled) {
+  cursor: pointer;
+}
+.hg-splash-media {
+  max-width: var(--hg-safe-width);
+  max-height: var(--hg-safe-height);
+  animation: hg-screen-in 0.6s ease-out;
+}
+.hg-splash-missing {
+  font-size: 40px;
+  letter-spacing: 0.2em;
+  opacity: 0.6;
+}
+
+/* Title: the stage shows through; name and entries sit in the lower-left safe area. */
+.hg-title {
+  position: absolute;
+  left: calc(var(--hg-safe-left) + 140px);
+  bottom: calc(var(--hg-safe-bottom) + 120px);
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  animation: hg-screen-in 0.6s ease-out;
+}
+.hg-title-name {
+  margin: 0;
+  font-size: var(--hg-title-size);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-shadow: 0 6px 32px rgba(0, 0, 0, 0.55);
+}
+.hg-title-menu,
+.hg-menu-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.hg-title-entry,
+.hg-menu-entry {
+  font: inherit;
+  font-size: 40px;
+  letter-spacing: 0.16em;
+  color: var(--hg-text-color);
+  padding: 8px 0;
+  background: none;
+  border: none;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
+}
+.hg-title-entry::before,
+.hg-menu-entry::before {
+  content: "";
+  display: inline-block;
+  width: 28px;
+  height: 4px;
+  margin-right: 18px;
+  vertical-align: middle;
+  background: var(--hg-accent);
+  border-radius: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.15s ease;
+}
+.hg-title-entry:hover,
+.hg-title-entry:focus-visible,
+.hg-menu-entry:hover,
+.hg-menu-entry:focus-visible {
+  transform: translateX(8px);
+  outline: none;
+}
+.hg-title-entry:hover::before,
+.hg-title-entry:focus-visible::before,
+.hg-menu-entry:hover::before,
+.hg-menu-entry:focus-visible::before {
+  transform: scaleX(1);
+}
+
+/* In-game menu: a translucent veil over the paused game. */
+.hg-menu {
+  display: flex;
+  align-items: center;
+  background: rgba(10, 10, 16, 0.72);
+}
+
+/* Settings: label / control rows in titled groups. */
+.hg-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  max-width: 1200px;
+}
+.hg-settings-group h3 {
+  margin: 0 0 12px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--hg-accent);
+}
+.hg-setting {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  align-items: center;
+  min-height: 84px;
+  border-bottom: 1px solid var(--hg-panel-edge);
+}
+.hg-setting-label {
+  font-size: 32px;
+  letter-spacing: 0.08em;
+}
+.hg-slider {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.hg-slider input {
+  flex: 1;
+  height: 40px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.hg-slider input::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    var(--hg-accent) calc(var(--hg-fill) * 100%),
+    var(--hg-control-track) calc(var(--hg-fill) * 100%)
+  );
+}
+.hg-slider input::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--hg-control-track);
+}
+.hg-slider input::-moz-range-progress {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--hg-accent);
+}
+.hg-slider input::-webkit-slider-thumb {
+  width: 32px;
+  height: 32px;
+  margin-top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+  -webkit-appearance: none;
+}
+.hg-slider input::-moz-range-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+}
+.hg-slider input:focus-visible {
+  outline: 2px solid var(--hg-accent);
+  outline-offset: 6px;
+}
+.hg-slider output {
+  min-width: 96px;
+  font-size: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.hg-switch {
+  position: relative;
+  width: 96px;
+  height: 52px;
+  padding: 0;
+  background: var(--hg-control-track);
+  border: none;
+  border-radius: 26px;
+  cursor: pointer;
+}
+.hg-switch[aria-checked="true"] {
+  background: var(--hg-accent);
+}
+.hg-switch-knob {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+.hg-switch[aria-checked="true"] .hg-switch-knob {
+  transform: translateX(44px);
+}
+.hg-segmented {
+  display: inline-flex;
+  margin: 0;
+  border: none;
+  min-inline-size: 0;
+  justify-self: start;
+  padding: 4px;
+  gap: 4px;
+  background: var(--hg-control-track);
+  border-radius: 999px;
+}
+.hg-segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.hg-segmented label {
+  font: inherit;
+  font-size: 26px;
+  color: var(--hg-text-color);
+  padding: 8px 28px;
+  background: none;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.hg-segmented label[data-checked] {
+  color: #fff;
+  background: var(--hg-accent);
+}
+.hg-switch:focus-visible,
+.hg-segmented label:has(input:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Gallery: tabs, CG grid with a full-view overlay, endings and music lists. */
+.hg-tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 36px;
+}
+.hg-tabs button {
+  font: inherit;
+  font-size: 30px;
+  letter-spacing: 0.1em;
+  color: var(--hg-text-color);
+  padding: 8px 32px;
+  background: none;
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.hg-tabs button[aria-selected="true"] {
+  background: var(--hg-accent);
+  border-color: transparent;
+}
+.hg-cg-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+}
+.hg-cg {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  font-size: 48px;
+  color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.hg-cg:disabled {
+  cursor: default;
+}
+.hg-cg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hg-cg:hover:not(:disabled),
+.hg-cg:focus-visible {
+  border-color: var(--hg-accent);
+  outline: none;
+}
+.hg-cg-viewer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: #000;
+  border: none;
+  cursor: zoom-out;
+  animation: hg-screen-in 0.18s ease-out;
+}
+.hg-cg-viewer img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hg-gallery-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 1000px;
+}
+.hg-gallery-list li {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  font-size: 32px;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid var(--hg-panel-edge);
+  opacity: 0.45;
+}
+.hg-gallery-list li[data-unlocked] {
+  opacity: 1;
+}
+.hg-track {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  padding: 12px 0;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.hg-track:disabled {
+  cursor: default;
+}
+.hg-track-icon {
+  width: 32px;
+  font-size: 24px;
+  color: var(--hg-accent);
+}
+.hg-track[aria-pressed="true"] {
+  color: var(--hg-accent);
+}
+
+/* Confirm: modal card above every other system screen. */
+.hg-confirm-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  animation: hg-screen-in 0.12s ease-out;
+}
+.hg-confirm {
+  min-width: 720px;
+  max-width: 1000px;
+  box-sizing: border-box;
+  padding: 56px 64px 48px;
+  /* Opaque enough that the screen underneath does not compete with the question. */
+  background: rgba(18, 18, 28, 0.96);
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: var(--hg-radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+.hg-confirm p {
+  margin: 0 0 48px;
+  font-size: 36px;
+  line-height: 1.6;
+  text-align: center;
+}
+.hg-confirm-actions {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
 }

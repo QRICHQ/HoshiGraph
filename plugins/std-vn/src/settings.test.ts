@@ -12,8 +12,8 @@ it('registers textSpeed as a logic setting while preserving instant headless tex
     min: 0,
     max: 100,
     step: 1,
-    label: '文字速度',
-    group: 'text',
+    label: '逐字间隔（毫秒）',
+    group: '文字',
     logic: true,
     owner: 'vn',
   })

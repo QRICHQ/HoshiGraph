@@ -1,6 +1,6 @@
 import type { Motion, StageIntent, StageNode } from '@hoshigraph/core'
 import { describe, expect, it } from 'vitest'
-import { Reconciler } from './present'
+import { dissolveWeights, Reconciler } from './present'
 
 const bg = (src: string): StageNode => ({ key: 'stage/bg', src, x: 960, y: 540, fit: 'cover' })
 const hina = (x = 960, src: string | string[] = ['h/base', 'h/face/smile']): StageNode => ({
@@ -58,10 +58,14 @@ describe('reconciler', () => {
       0,
     )
     const mid = r.sample(200).sprites
+    // The old picture stays opaque under the incoming one, so the midpoint does not dip (D174).
     expect(mid.map((s) => [s.id, s.alpha])).toEqual([
-      ['stage/char:hina#from', 0.5],
+      ['stage/char:hina#from', 1],
       ['stage/char:hina', 0.5],
     ])
+    const late = r.sample(340).sprites.map((s) => s.alpha)
+    expect(late[0]).toBeCloseTo(0.5)
+    expect(late[1]).toBeCloseTo(0.85)
     r.apply(live([hina(960, 'h/x')], [transition('stage/char:hina', 'fade', 400, 1000)]), 1000)
     expect(r.sample(1200).sprites.map((s) => s.alpha)).toEqual([0, 0])
   })
@@ -199,4 +203,12 @@ describe('reconciler', () => {
     r.apply(live([bg('b')], [transition('stage/*', 'dissolve', 1000, 100)]), 100)
     expect(r.sample(200).sprites.map((s) => s.id)).toEqual(['stage/bg'])
   })
+})
+
+it('keeps cross-dissolve coverage above 0.9 for overlapping pixels', () => {
+  for (let i = 0; i <= 100; i++) {
+    const [outgoing, incoming] = dissolveWeights(i / 100)
+    expect(incoming + outgoing * (1 - incoming)).toBeGreaterThan(0.9)
+  }
+  expect(dissolveWeights(1)).toEqual([0, 1])
 })

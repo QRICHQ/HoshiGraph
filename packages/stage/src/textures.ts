@@ -16,6 +16,11 @@ export class TextureCache {
   private readonly textures = new Map<string, Texture | null>()
   private readonly pending = new Map<string, Promise<void>>()
   private readonly missing = new Set<string>()
+  /** URLs handed to Pixi's asset cache, so they can be unloaded again. */
+  private readonly urls = new Map<string, string>()
+  /** Bumped per name on invalidation; part of the display signature and the URL query. */
+  private readonly versions = new Map<string, number>()
+  private disposed = false
   constructor(
     private readonly lookup: AssetLookup,
     private readonly onReady: () => void,
@@ -29,6 +34,38 @@ export class TextureCache {
     return this.textures.get(name)
   }
 
+  /** Changes whenever the texture of `name` is reloaded, so displays built from it rebuild. */
+  version(name: string): number {
+    return this.versions.get(name) ?? 0
+  }
+
+  /**
+   * Forgets the given names (hot reload: an asset was edited, added or removed). The next `get`
+   * loads them again, with a query that bypasses the browser's HTTP cache.
+   */
+  invalidate(names: Iterable<string>): void {
+    for (const name of names) {
+      this.release(name)
+      this.missing.delete(name)
+      this.versions.set(name, this.version(name) + 1)
+    }
+    this.onReady()
+  }
+
+  /** Releases every loaded texture; the cache is unusable afterwards. */
+  dispose(): void {
+    this.disposed = true
+    for (const name of [...this.textures.keys()]) this.release(name)
+  }
+
+  private release(name: string): void {
+    const url = this.urls.get(name)
+    this.textures.delete(name)
+    this.pending.delete(name)
+    this.urls.delete(name)
+    if (url !== undefined) void Assets.unload(url).catch(() => {})
+  }
+
   preload(names: Iterable<string>): Promise<void> {
     return Promise.all([...names].map((name) => this.load(name))).then(() => undefined)
   }
@@ -37,22 +74,32 @@ export class TextureCache {
     const existing = this.pending.get(name)
     if (existing) return existing
     if (this.textures.has(name)) return Promise.resolve()
-    const url = this.lookup(name)
-    if (url === undefined) {
+    const found = this.lookup(name)
+    if (found === undefined) {
       // Missing names are reported by the stage, which knows whether a layer is optional.
       this.textures.set(name, null)
       return Promise.resolve()
     }
+    const version = this.version(name)
+    const url = version === 0 ? found : `${found}${found.includes('?') ? '&' : '?'}v=${version}`
+    this.urls.set(name, url)
     const promise = Assets.load<Texture>(url).then(
       (texture) => {
+        // A load that finished after invalidation or disposal belongs to an older version.
+        if (this.disposed || this.urls.get(name) !== url) {
+          void Assets.unload(url).catch(() => {})
+          return
+        }
         this.textures.set(name, texture)
         this.onReady()
       },
-      (error: unknown) =>
-        this.fail(
-          name,
-          `Failed to load image '${name}': ${error instanceof Error ? error.message : String(error)}`,
-        ),
+      (error: unknown) => {
+        if (!this.disposed && this.urls.get(name) === url)
+          this.fail(
+            name,
+            `Failed to load image '${name}': ${error instanceof Error ? error.message : String(error)}`,
+          )
+      },
     )
     this.pending.set(name, promise)
     return promise

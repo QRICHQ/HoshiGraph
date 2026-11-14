@@ -4,7 +4,13 @@ import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { Choice } from './components/Choice'
 import { InputBox } from './components/InputBox'
 import { QuickMenu } from './components/QuickMenu'
-import { SaveLoad } from './components/SaveLoad'
+import { Confirm } from './components/system/Confirm'
+import { Gallery } from './components/system/Gallery'
+import { SaveLoad } from './components/system/SaveLoad'
+import { Settings } from './components/system/Settings'
+import { Splash } from './components/system/Splash'
+import { SystemMenu } from './components/system/SystemMenu'
+import { Title } from './components/system/Title'
 import { Textbox } from './components/Textbox'
 import { HostContext, type UiHost } from './host'
 import { viewportStyle } from './viewport'
@@ -19,7 +25,13 @@ export const defaultSlots: SlotComponents = {
   'dialog.choice': Choice,
   'dialog.input': InputBox,
   'hud.quickmenu': QuickMenu,
+  'system.splash': Splash,
+  'system.title': Title,
+  'system.menu': SystemMenu,
   'system.saveload': SaveLoad,
+  'system.settings': Settings,
+  'system.gallery': Gallery,
+  'system.confirm': Confirm,
 }
 
 const LAYERS = ['overlay', 'dialog', 'hud', 'system'] as const
@@ -55,23 +67,40 @@ export function UiRoot(props: UiRootProps): ReactNode {
     ),
     ...(props.shell ?? []),
   ]
+  // System screens are modal: everything beneath the topmost one is inert, so Tab and clicks
+  // cannot reach a covered choice or menu entry while the game is paused.
+  const system = entries.filter((entry) => layerOf(entry.slot) === 'system')
+  const top = system.at(-1)
   return (
     <HostContext value={props.host}>
       <div className="hg-ui" style={viewportStyle(props.viewport) as CSSProperties}>
         {LAYERS.map((layer) => (
-          <div key={layer} className={`hg-layer hg-layer-${layer}`}>
+          <div
+            key={layer}
+            className={`hg-layer hg-layer-${layer}`}
+            inert={top !== undefined && layer !== 'system'}
+          >
             {entries
               .filter((entry) => layerOf(entry.slot) === layer)
-              .map((entry) => {
-                const Component = slots[entry.slot]
-                if (!Component) return <MissingSlot key={entry.key} slot={entry.slot} />
-                return <Component key={entry.key} {...(entry.props as object)} />
-              })}
+              .map((entry) =>
+                layer === 'system' ? (
+                  <div key={entry.key} className="hg-slot-host" inert={entry !== top}>
+                    <Slot slots={slots} slot={entry.slot} props={entry.props} />
+                  </div>
+                ) : (
+                  <Slot key={entry.key} slots={slots} slot={entry.slot} props={entry.props} />
+                ),
+              )}
           </div>
         ))}
       </div>
     </HostContext>
   )
+}
+
+function Slot(props: { slots: SlotComponents; slot: string; props: unknown }): ReactNode {
+  const Component = props.slots[props.slot]
+  return Component ? <Component {...(props.props as object)} /> : <MissingSlot slot={props.slot} />
 }
 
 function MissingSlot({ slot }: { slot: string }): ReactNode {

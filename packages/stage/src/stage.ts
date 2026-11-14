@@ -125,8 +125,19 @@ export class Stage {
     return this.textures.preload(nodes.flatMap(sources).filter((name) => !solidColor(name)))
   }
 
+  /** Uses newly registered motions for later intents (hot reload, D165). */
+  setMotions(motions: Readonly<Record<string, Motion>>): void {
+    this.reconciler.setMotions(motions)
+  }
+
+  /** Reloads edited or changed assets on the next frame (hot reload, D165). */
+  invalidate(names: Iterable<string>): void {
+    this.textures.invalidate(names)
+  }
+
   destroy(): void {
     this.dropSnapshot()
+    this.textures.dispose()
     this.app.destroy({ removeView: true }, { children: true, context: true })
   }
 
@@ -198,7 +209,7 @@ export class Stage {
     return sources(node)
       .map(
         (name) =>
-          `${name}:${solidColor(name) ? 'c' : this.textures.get(name) === undefined ? 'l' : this.textures.get(name) ? 't' : 'm'}`,
+          `${name}@${this.textures.version(name)}:${solidColor(name) ? 'c' : this.textures.get(name) === undefined ? 'l' : this.textures.get(name) ? 't' : 'm'}`,
       )
       .join('|')
   }

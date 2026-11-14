@@ -64,7 +64,12 @@ export class Reconciler {
     duration: number
   }[] = []
   private warned = new Set<string>()
-  constructor(private readonly options: ReconcilerOptions = {}) {}
+  constructor(private options: ReconcilerOptions = {}) {}
+
+  /** Replaces the motion registry (hot reload); motions already playing keep their samplers. */
+  setMotions(motions: Readonly<Record<string, Motion>>): void {
+    this.options = { ...this.options, motions }
+  }
 
   apply(
     frame: {
@@ -246,7 +251,7 @@ export class Reconciler {
           const [outgoing, incoming] =
             entry.from.transition.name === 'fade'
               ? [Math.max(0, 1 - 2 * t), Math.max(0, 2 * t - 1)]
-              : [1 - t, t]
+              : dissolveWeights(t)
           sprites.push({
             ...base,
             id: `${entry.key}#from`,
@@ -345,4 +350,15 @@ function mulberry32(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
+
+/**
+ * Cross-dissolve weights for one node whose source changed (D174). The new picture is drawn over
+ * the old one, so a symmetric `1 - t` / `t` pair lets the background show through at the midpoint
+ * (combined coverage 0.75). The old picture stays opaque under the incoming one and only fades in
+ * the last 30%, where it hides pixels the new silhouette does not cover; coverage stays above 0.9.
+ */
+export function dissolveWeights(t: number): [outgoing: number, incoming: number] {
+  const tail = 0.3
+  return [t < 1 - tail ? 1 : Math.max(0, (1 - t) / tail), t]
 }

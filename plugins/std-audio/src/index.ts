@@ -21,7 +21,7 @@ const audio: PluginDefinition = definePlugin({
         max: 1,
         step: 0.05,
         label,
-        group: 'audio',
+        group: '声音',
       })
     api.slice('audio', { initial: { music: null, ambient: null } })
     api.view(view)

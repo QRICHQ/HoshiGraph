@@ -1,27 +1,12 @@
 /** Default `system.saveload`: a grid of save slots. Driven by the shell, not by the VM. */
+import type { SaveLoadProps } from '@hoshigraph/plugin-sdk'
 import type { ReactNode } from 'react'
-
-export interface SaveSlotInfo {
-  index: number
-  /** `null` for an empty slot. */
-  summary: { text: string; time: string; thumbnail?: string } | null
-}
-export interface SaveLoadProps {
-  mode: 'save' | 'load'
-  slots: SaveSlotInfo[]
-  pick(index: number): void
-  close(): void
-}
+import { ScreenHeader } from './ScreenHeader'
 
 export function SaveLoad(props: SaveLoadProps): ReactNode {
   return (
     <div className="hg-screen hg-saveload" data-hg-block="" data-mode={props.mode}>
-      <header>
-        <h2>{props.mode === 'save' ? '存档' : '读档'}</h2>
-        <button type="button" className="hg-close" onClick={() => props.close()}>
-          返回
-        </button>
-      </header>
+      <ScreenHeader title={props.mode === 'save' ? '存档' : '读档'} close={props.close} />
       <ol className="hg-slots">
         {props.slots.map((slot) => (
           <li key={slot.index}>

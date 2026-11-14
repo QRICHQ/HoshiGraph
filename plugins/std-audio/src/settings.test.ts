@@ -20,7 +20,7 @@ it('registers four render-only volume settings without applying defaults to the 
       max: 1,
       step: 0.05,
       label,
-      group: 'audio',
+      group: '声音',
       owner: 'audio',
     })
   expect(runtime.commands['audio.sfx']?.inline).toBe(true)
