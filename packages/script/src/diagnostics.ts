@@ -347,7 +347,8 @@ export const DiagnosticMessages = {
     `Unknown speaker ${name}; interpreted as narration`,
   HS2303: ({ name }: { name: string }): string =>
     `Speaker block requires a character or quoted name: ${name}`,
-  HS2304: 'Inline commands must have body none, no result, and cannot declare globals',
+  HS2304:
+    'Inline commands require inline: true, body none, no result, no wait, and cannot declare globals',
   HS2305: ({ name, closing }: { name: string; closing: boolean }): string =>
     closing ? `Unexpected closing tag: ${name}` : `Unclosed tag: ${name}`,
   HS2306: ({ name, expected }: { name: string; expected?: string }): string =>

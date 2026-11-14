@@ -1,7 +1,12 @@
 import { expect, it } from 'vitest'
 import { actingPlugin } from '../plugin/acting'
 import { createPluginHost } from '../plugin/host'
-import type { CommandContext, FunctionContext, MountContext, PluginApi } from '../plugin/types'
+import type {
+  CommandContext,
+  CommandReadContext,
+  FunctionContext,
+  PluginApi,
+} from '../plugin/types'
 import type { VmLogEntry } from './state'
 import { end, node, options, program } from './test-support'
 import { Vm } from './vm'
@@ -44,7 +49,11 @@ it.each([false, true])(
         },
       }),
     )
-    const vm = Vm.start({ ...options(program([node('c', 'p.c'), end])), ...host.runtime() })
+    const vm = Vm.start({
+      ...options(program([node('c', 'p.c'), end])),
+      ...host.runtime(),
+      settings: {},
+    })
     if (foreign) {
       expect(vm.diagnostic).toMatchObject({
         code: 'HS6041',
@@ -77,7 +86,7 @@ it.each([false, true])('write 函数同样按注册身份检查所有权：%s', 
     node('call', 'core.set', { value: { expr: { call: 'change', args: [] } } }),
     end,
   ])
-  const vm = Vm.start({ ...options(ir), ...host.runtime() })
+  const vm = Vm.start({ ...options(ir), ...host.runtime(), settings: {} })
   expect(vm.diagnostic?.code).toBe(foreign ? 'HS6041' : undefined)
   expect(vm.state.slices.p).toBe(foreign ? 0 : 1)
 })
@@ -154,7 +163,11 @@ it.each(['normal', 'after', 'throw', 'closure'] as const)(
   '嵌套服务恢复身份，普通闭包仍以提供方身份执行：%s',
   (mode) => {
     const host = serviceHost(mode)
-    const vm = Vm.start({ ...options(program([node('c', 'vn.c'), end])), ...host.runtime() })
+    const vm = Vm.start({
+      ...options(program([node('c', 'vn.c'), end])),
+      ...host.runtime(),
+      settings: {},
+    })
     if (mode === 'normal') {
       expect(vm.diagnostic).toBeUndefined()
       expect(vm.state.slices).toEqual({ inventory: 1, stage: 2, vn: 1 })
@@ -192,7 +205,7 @@ it('手工没有 owner 的切片不检查，存在 owner 而没有身份时拒�
   }
 })
 it.each([true, false])('run、wake、mount 读取当前节点且上下文会过期：dev=%s', (dev) => {
-  const contexts: MountContext[] = []
+  const contexts: CommandReadContext[] = []
   const seen: unknown[] = []
   const logs: VmLogEntry[] = []
   const host = hostWith((api) =>
@@ -217,6 +230,7 @@ it.each([true, false])('run、wake、mount 读取当前节点且上下文会过�
   const vm = Vm.start({
     ...options(program([node('c', 'p.c'), end])),
     ...host.runtime(),
+    settings: {},
     dev,
     host: { log: (e) => logs.push(e) },
   })
@@ -248,10 +262,10 @@ it.each(['commit', 'rollback', 'invalid', 'mount', 'unmount', 'wake', 'cancel'] 
               : ctx.park(null)
         },
         mount(ctx) {
-          if (mode === 'mount') (ctx as CommandContext).diagnostic('mount')
+          if (mode === 'mount') (ctx as unknown as CommandContext).diagnostic('mount')
         },
         unmount(ctx) {
-          if (mode === 'unmount') (ctx as CommandContext).diagnostic('unmount')
+          if (mode === 'unmount') (ctx as unknown as CommandContext).diagnostic('unmount')
         },
         wake(ctx) {
           ctx.diagnostic('wake')
@@ -265,6 +279,7 @@ it.each(['commit', 'rollback', 'invalid', 'mount', 'unmount', 'wake', 'cancel'] 
     const vm = Vm.start({
       ...options(program([node('c', 'p.c', {}, { body: [end] }), end])),
       ...host.runtime(),
+      settings: {},
       host: { log: (e) => logs.push(e) },
     })
     if (mode === 'wake' || mode === 'unmount') {

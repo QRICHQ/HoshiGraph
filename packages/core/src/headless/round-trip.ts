@@ -53,6 +53,7 @@ export function roundTrip(
   const result = drive(vm, scripted(answers)),
     exact = result.transcript.map((e) => e.answer)
   const expected = resultKey(vm, result, baseline.runs)
+  vm.dispose()
   const points = check?.at ?? exact.map((_, index) => index)
   const failures: RoundTripReport['failures'] = []
   for (const at of points) {
@@ -61,20 +62,20 @@ export function roundTrip(
     drive(saving, sequence(exact), { answers: at })
     const save = jsonCopy(saving.save())
     const before = canonicalJson(run.runs)
-    const loaded = Vm.load(
-      {
-        ...run.options,
-        persistent: jsonCopy(saving.persistent) as VmOptions['persistent'],
-        read: [...saving.readIds()],
-        settings: jsonCopy(saving.settings) as VmOptions['settings'],
-      },
-      save,
-    )
+    const loadOptions = {
+      ...run.options,
+      persistent: jsonCopy(saving.persistent) as VmOptions['persistent'],
+      read: [...saving.readIds()],
+      settings: jsonCopy(saving.settings) as VmOptions['settings'],
+    }
+    saving.dispose()
+    const loaded = Vm.load(loadOptions, save)
     if (loaded.kind !== 'resumed') {
       failures.push({ at, reason: 'not-resumed', detail: JSON.stringify(loaded.report) })
       continue
     }
     if (canonicalJson(run.runs) !== before) {
+      loaded.vm.dispose()
       failures.push({
         at,
         reason: 'run-on-load',
@@ -90,6 +91,7 @@ export function roundTrip(
         detail:
           'Outcome, ending, diagnostic, state, persistent state, or run counts differ from baseline',
       })
+    loaded.vm.dispose()
   }
   return { ok: failures.length === 0, points: points.length, failures }
 }

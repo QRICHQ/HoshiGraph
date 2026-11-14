@@ -11,13 +11,14 @@ import type { Project, ProjectDiagnostic, ProjectLocation } from './types'
 
 export async function loadProject(
   from: string,
+  options: { fresh?: boolean } = {},
 ): Promise<{ location?: ProjectLocation; project?: Project; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
   const { location, diagnostics: located } = await findProject(from)
   if (!location) return { diagnostics: located }
   const discovered = await discoverFiles(location.root)
   diagnostics.items.push(...discovered.diagnostics)
-  const configured = await loadConfig(location)
+  const configured = await loadConfig(location, options)
   diagnostics.items.push(...configured.diagnostics)
   // The location survives a broken config so callers can still show root-relative paths.
   if (!configured.config) return { location, diagnostics: diagnostics.items }

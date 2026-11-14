@@ -49,6 +49,50 @@ const plugin: PluginDefinition = {
 }
 const script =
   '#start\n@p.say\n@p.choice\n@p.say\n@p.choice\n@p.say\n@p.choice\n@p.event\n  @on click\n    @resolve\n@p.timer\n@p.timer\n@end good\n'
+it('render probe captures slots and stage output and disposes before loading a save', () => {
+  const trace: string[] = []
+  const game = runHeadless(
+    {
+      script: '# start\n@p.pause\n@end',
+      definitions: { hina: { sprite: { type: 'single', root: 'hina' } } },
+      plugins: [
+        {
+          id: 'p',
+          setup(api) {
+            api.view({
+              stage: (v) => [
+                { key: 'hina', src: v.definitions.characters.hina?.sprite?.root ?? '', x: 0, y: 0 },
+              ],
+            })
+            api.command('pause', {
+              run: (ctx) => ctx.park(null),
+              mount(ctx) {
+                trace.push('mount')
+                ctx.ui.mount('slot', () => 'hello')
+              },
+              unmount() {
+                trace.push('unmount')
+              },
+            })
+          },
+        },
+      ],
+    },
+    { render: true },
+  )
+  expect(game.frame().stage.nodes[0]?.key).toBe('p/hina')
+  expect(game.frame().ui.map((slot) => slot.props)).toEqual(['hello'])
+  const previous = game.vm,
+    save = game.vm.save()
+  game.load(save)
+  expect(trace).toEqual(['mount', 'unmount', 'mount'])
+  expect(() => previous.prompt()).toThrow(expect.objectContaining({ code: 'HS6051' }))
+  expect(game.frame().ui).toHaveLength(1)
+  game.dispose()
+  expect(trace.at(-1)).toBe('unmount')
+  const headless = runHeadless({ script: '# start\n@p.say\n@end', plugins: [plugin] })
+  expect(() => headless.frame()).toThrow('render: true')
+})
 
 it('内联剧本完整测试 API：advanceUntil 各形式、choose/answer/input/emit/wait/last/transcript/ending', () => {
   const game = runHeadless({ script, plugins: [plugin] })

@@ -3,9 +3,18 @@ import { Immer } from 'immer'
 import { RuntimeError } from '../diagnostics'
 import { SeededRandom } from '../expr/random'
 import { equal, isJsonValue } from '../expr/values'
-import type { MountContext } from '../plugin/types'
+import type { CommandReadContext, MountContext, ReadContext } from '../plugin/types'
+import { noopSurfaces } from '../render/noop'
 import { RUNTIME_VERSION } from '../version'
-import { type CallbackSite, commandContext, duration, json, own, readEnvironment } from './commands'
+import {
+  type CallbackSite,
+  commandContext,
+  duration,
+  invokeCallback,
+  json,
+  own,
+  readEnvironment,
+} from './commands'
 import { Execution, type ExecutionServices, parkedData, type UiCallback, waiting } from './core-ops'
 import { blockEvent, type DeliveryContext, deliver, delivery, resolveEvent } from './events'
 import { indexSites, instanceSite, siteAt } from './fibers'
@@ -14,6 +23,7 @@ import { handoff, holder } from './lock'
 import { frameAt, locate } from './path'
 import { validatePrompt } from './prompt'
 import { type DueEvent, due, nextTick } from './queue'
+import { readContext } from './read'
 import { reconcilePersistent, reconcileState } from './reconcile'
 import { resolveState } from './resolve'
 import { type LoadResult, type SaveData, validateSave } from './save'
@@ -50,6 +60,9 @@ export class Vm {
   private generation = 0
   private holderIndex = -1
   private preferences: JsonObject
+  private disposed = false
+  private readonly mounted = new Map<string, typeof noopSurfaces>()
+  private unmounting: string | undefined
   private constructor(
     private readonly options: VmOptions,
     snapshot?: VmSnapshot,
@@ -164,12 +177,15 @@ export class Vm {
     }
   }
   isRead(id: string): boolean {
+    this.assertAlive()
     return this.reads.has(id)
   }
   readIds(): readonly string[] {
+    this.assertAlive()
     return [...this.reads]
   }
   get history(): { back: number; forward: number } {
+    this.assertAlive()
     return this.timeline.counts(this.interaction())
   }
   rollback(): boolean {
@@ -222,6 +238,7 @@ export class Vm {
     const instance = this.interaction()
     if (!this.timeline.counts(instance)[direction]) return false
     this.ui(this.waitingUi('unmount'), true)
+    for (const instance of this.mounted.keys()) this.release(instance)
     const state = this.timeline.move(direction, instance)
     if (!state) return false
     this.stopped = false
@@ -238,26 +255,33 @@ export class Vm {
     return true
   }
   get status(): 'running' | 'ended' | 'halted' {
+    this.assertAlive()
     return this.stopped ? 'halted' : this.committed.state.ended ? 'ended' : 'running'
   }
   get diagnostic(): RuntimeDiagnostic | undefined {
+    this.assertAlive()
     return this.failure
   }
   get state(): ReadonlyJson<GameState> {
+    this.assertAlive()
     return this.committed.state
   }
   get persistent(): ReadonlyJson<PersistentState> {
+    this.assertAlive()
     return this.committed.persistent
   }
   /** Internal/test accessor; persistence uses save(). */
   snapshot(): VmSnapshot {
+    this.assertAlive()
     return this.committed
   }
   get settings(): ReadonlyJson<JsonObject> {
+    this.assertAlive()
     return this.preferences
   }
   /** Earliest future timer or queue tick, without creating a transaction. */
   nextTick(): number | null {
+    this.assertAlive()
     const tick = nextTick(this.committed.state, Infinity)
     return tick === Infinity ? null : tick
   }
@@ -292,7 +316,41 @@ export class Vm {
   }
   /** Emit from a currently waiting instance using the UI event resolution path. */
   emit(instance: string, name: string, ...args: JsonValue[]): Input | undefined {
+    this.assertAlive()
     return this.uiEmit(instance, this.state.epoch, this.generation, name, args)
+  }
+  view<T>(
+    instance: string,
+    fn: (view: CommandReadContext & { readonly parked: ReadonlyJson<JsonValue> }) => T,
+  ): T | undefined {
+    this.assertNotCallback()
+    const site = instanceSite(this.options, this.committed.state, instance)
+    if (!site || !waiting(site.act)) return undefined
+    return this.readCallback(site, 'view', (ctx, parked) => {
+      Object.defineProperty(ctx, 'parked', {
+        get: () => {
+          void ctx.now
+          return parked
+        },
+      })
+      return fn(ctx as CommandReadContext & { readonly parked: ReadonlyJson<JsonValue> })
+    })
+  }
+  read<T>(fn: (ctx: ReadContext) => T): T {
+    this.assertNotCallback()
+    const cap = readContext(
+      this.committed,
+      this.options.characters ?? {},
+      this.preferences,
+      (id) => this.isRead(id),
+      this.options.dev ?? false,
+      () => this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick }),
+    )
+    try {
+      return invokeCallback('read', () => this.callback(() => fn(cap.ctx)))
+    } finally {
+      cap.close()
+    }
   }
   input(input: Input): void {
     this.assertNotCallback()
@@ -368,7 +426,19 @@ export class Vm {
     }
   }
   private assertNotCallback(): void {
+    this.assertAlive()
     if (this.callbacks) throw new RuntimeError('HS6034', {})
+  }
+  private assertAlive(): void {
+    if (this.disposed) throw new RuntimeError('HS6051', {})
+  }
+  /** Release the old VM before loading a save or starting a replacement game. */
+  dispose(): void {
+    this.assertNotCallback()
+    this.ui(this.waitingUi('unmount'), true)
+    for (const instance of this.mounted.keys()) this.release(instance)
+    this.disposed = true
+    this.generation++
   }
   private callback<T>(fn: () => T): T {
     this.callbacks++
@@ -385,16 +455,8 @@ export class Vm {
     name: string,
     args: JsonValue[],
   ): Input | undefined {
-    this.assertNotCallback()
     try {
-      const site = instanceSite(this.options, this.committed.state, instance)
-      if (
-        !site ||
-        site.fiber.epoch !== this.committed.state.epoch ||
-        epoch !== this.committed.state.epoch ||
-        generation !== this.generation
-      )
-        throw new RuntimeError('HS6024', {})
+      const site = this.uiSite(instance, epoch, generation)
       json(args, 'Event arguments')
       const event = resolveEvent(this.options, site, name, args)
       if (this.status !== 'running') return undefined
@@ -405,6 +467,76 @@ export class Vm {
       if (this.options.dev) throw error
       this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick, id: instance })
     }
+  }
+  private uiSite(instance: string, epoch: number, generation: number): CallbackSite {
+    this.assertNotCallback()
+    const site = instanceSite(this.options, this.committed.state, instance)
+    if (
+      !site ||
+      !this.mounted.has(instance) ||
+      site.fiber.epoch !== this.committed.state.epoch ||
+      epoch !== this.committed.state.epoch ||
+      generation !== this.generation
+    )
+      throw new RuntimeError('HS6024', {})
+    return site
+  }
+  private uiDispatch(
+    instance: string,
+    epoch: number,
+    generation: number,
+    input: Input,
+    open: boolean,
+  ): void {
+    try {
+      if (open) throw new RuntimeError('HS6025', {})
+      this.uiSite(instance, epoch, generation)
+      this.input(input)
+    } catch (error) {
+      if (this.options.dev) throw error
+      this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick, id: instance })
+    }
+  }
+  private mountSurfaces(site: CallbackSite): void {
+    const instance = site.act.instance as string,
+      generation = this.generation,
+      epoch = this.committed.state.epoch
+    const raw =
+      this.callback(() =>
+        this.options.host?.surfaces?.(
+          {
+            instance,
+            node: { id: site.node.id, op: site.node.op },
+          },
+          () => this.committed.state.clock.tick,
+        ),
+      ) ?? noopSurfaces
+    const call = (fn: () => void): void => {
+      if (
+        !this.disposed &&
+        this.mounted.get(instance) === surfaces &&
+        ((generation === this.generation && epoch === this.committed.state.epoch) ||
+          this.unmounting === instance)
+      ) {
+        fn()
+        return
+      }
+      if (this.options.dev) throw new RuntimeError('HS6024', {})
+      this.log({ kind: 'stale-context', tick: this.committed.state.clock.tick, id: instance })
+    }
+    const surfaces: typeof noopSurfaces = Object.freeze({
+      ui: Object.freeze<(typeof noopSurfaces)['ui']>({
+        mount: (slot, projector) => call(() => raw.ui.mount(slot, projector)),
+      }),
+      stage: Object.freeze<(typeof noopSurfaces)['stage']>({
+        motion: (key, name, args) => call(() => raw.stage.motion(key, name, args)),
+      }),
+      audio: Object.freeze<(typeof noopSurfaces)['audio']>({
+        play: (channel, asset) => call(() => raw.audio.play(channel, asset)),
+        stop: (channel) => call(() => raw.audio.stop(channel)),
+      }),
+    })
+    this.mounted.set(instance, surfaces)
   }
   private log(entry: VmLogEntry): void {
     try {
@@ -669,29 +801,63 @@ export class Vm {
   private readCallback<T>(
     site: CallbackSite,
     kind: string,
-    fn: (ctx: MountContext, data: JsonValue) => T,
+    fn: (ctx: CommandReadContext, data: JsonValue) => T,
   ): T {
     const tx = new Transaction(this.immer, this.committed, this.options.dev ?? false)
     let ctx: ReturnType<typeof commandContext> | undefined
     try {
       const execution = new Execution(this.services(), tx, site.fiber)
       ctx = commandContext(execution.contextServices(site), false, true)
-      return execution.invoke(kind, () =>
-        fn(ctx?.ctx as MountContext, tx.view(parkedData(site.act))),
-      )
+      let open = true
+      if (kind === 'mount' || kind === 'unmount') {
+        const instance = site.act.instance as string,
+          epoch = this.committed.state.epoch,
+          generation = this.generation
+        Object.assign(ctx.ctx, this.mounted.get(instance) ?? noopSurfaces, {
+          dispatch: (input: Input) => this.uiDispatch(instance, epoch, generation, input, open),
+          emit: (name: string, ...args: JsonValue[]) => {
+            if (open) {
+              if (this.options.dev) throw new RuntimeError('HS6025', {})
+              this.log({
+                kind: 'stale-context',
+                tick: this.committed.state.clock.tick,
+                id: instance,
+              })
+              return
+            }
+            this.uiEmit(instance, epoch, generation, name, args)
+          },
+        })
+      }
+      try {
+        return execution.invoke(kind, () =>
+          fn(ctx?.ctx as CommandReadContext, tx.view(parkedData(site.act))),
+        )
+      } finally {
+        open = false
+      }
     } finally {
       ctx?.close()
       tx.discard()
     }
   }
   private ui(callbacks: UiCallback[], restoring = false): void {
+    let failed = false
     for (const entry of callbacks) {
       const fn = own(this.options.commands, entry.site.node.op)?.[entry.kind]
-      if (!fn) continue
+      const instance = entry.site.act.instance as string
       try {
-        this.count()
-        this.readCallback(entry.site, entry.kind, fn)
+        if (failed) continue
+        this.unmounting = entry.kind === 'unmount' ? instance : undefined
+        if (entry.kind === 'mount') {
+          this.mountSurfaces(entry.site)
+        }
+        if (fn) {
+          this.count()
+          this.readCallback(entry.site, entry.kind, (ctx, data) => fn(ctx as MountContext, data))
+        }
       } catch (error) {
+        failed = true
         if (restoring)
           this.log({
             kind: 'unmount-failed',
@@ -699,8 +865,21 @@ export class Vm {
             id: entry.site.act.instance,
           })
         else this.halt(error, entry.site, entry.kind)
-        return
+        if (!restoring) return
+      } finally {
+        this.unmounting = undefined
+        if (entry.kind === 'unmount') {
+          this.release(instance)
+        }
       }
+    }
+  }
+  private release(instance: string): void {
+    this.mounted.delete(instance)
+    try {
+      this.callback(() => this.options.host?.release?.(instance))
+    } catch {
+      this.log({ kind: 'unmount-failed', tick: this.committed.state.clock.tick, id: instance })
     }
   }
 }

@@ -1,5 +1,6 @@
 import {
   type Answer,
+  createRenderHost,
   type DriveLimits,
   type DriveResult,
   type Driver,
@@ -12,14 +13,18 @@ import {
   type ReadonlyJson,
   Recorder,
   type Recording,
+  type RenderFrame,
+  type RenderHost,
   type ReplayResult,
   type RoundTripReport,
   replay,
   roundTrip,
+  type SaveData,
   scripted,
   sequence,
   type TranscriptEntry,
   type Vm,
+  type VmOptions,
 } from '@hoshigraph/core'
 import type { JsonValue } from '@hoshigraph/script'
 import { type HeadlessSetup, prepare } from './setup'
@@ -53,14 +58,55 @@ export interface TestGame {
   drive(answers: readonly Answer[], limits?: DriveLimits): DriveResult
   recording(): Recording
   replay(): ReplayResult
+  frame(mode?: 'live' | 'restore'): RenderFrame
+  load(save: ReadonlyJson<SaveData>): void
+  dispose(): void
 }
 class Game implements TestGame {
-  readonly vm: Vm
-  private readonly recorder: Recorder
+  vm: Vm
+  private recorder: Recorder
+  private readonly renderHost: RenderHost | undefined
+  private readonly options: VmOptions
   private readonly entries: TranscriptEntry[] = []
-  constructor(private readonly setup: HeadlessSetup) {
-    this.recorder = Recorder.start(prepare(setup))
+  constructor(
+    private readonly setup: HeadlessSetup,
+    render: boolean,
+  ) {
+    let host: RenderHost | undefined
+    const options = prepare(setup, (runtime) => {
+      if (render)
+        host = createRenderHost({
+          runtime,
+          characters: setup.definitions ?? {},
+          dev: setup.dev ?? true,
+        })
+    })
+    this.renderHost = host
+    this.options = { ...options, ...(host ? { host: host.hooks } : {}) }
+    this.recorder = Recorder.start(this.options)
     this.vm = this.recorder.vm
+  }
+  frame(mode: 'live' | 'restore' = 'live'): RenderFrame {
+    if (!this.renderHost) throw new Error('Enable render: true to inspect render frames')
+    return this.renderHost.frame(this.vm, mode)
+  }
+  dispose(): void {
+    this.vm.dispose()
+  }
+  load(save: ReadonlyJson<SaveData>): void {
+    const options = {
+      ...this.options,
+      persistent: this.vm.persistent as VmOptions['persistent'],
+      read: [...this.vm.readIds()],
+    }
+    this.vm.dispose()
+    const loaded = Recorder.load(options, save)
+    if (loaded.kind !== 'resumed')
+      throw new Error(`Save cannot resume: ${JSON.stringify(loaded.report)}`)
+    this.recorder = loaded.recorder
+    this.vm = this.recorder.vm
+    this.entries.length = 0
+    this.renderHost?.frame(this.vm, 'restore')
   }
   get state(): ReadonlyJson<GameState> {
     return this.vm.state
@@ -143,8 +189,8 @@ class Game implements TestGame {
     return replay(this.recording(), prepare(this.setup))
   }
 }
-export function runHeadless(setup: HeadlessSetup): TestGame {
-  return new Game(setup)
+export function runHeadless(setup: HeadlessSetup, options: { render?: boolean } = {}): TestGame {
+  return new Game(setup, options.render ?? false)
 }
 export function checkReplay(game: TestGame): ReplayResult {
   return game.replay()

@@ -15,14 +15,19 @@ const configFields = [
   'migrate',
 ] as const
 
+let configRevision = 0
+
 export async function loadConfig(
   location: ProjectLocation,
+  options: { fresh?: boolean } = {},
 ): Promise<{ config?: ProjectConfig; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
   const file = 'hoshi.config.ts'
   let value: unknown
   try {
-    value = (await import(pathToFileURL(location.configPath).href)).default
+    const url = pathToFileURL(location.configPath)
+    if (options.fresh) url.searchParams.set('hoshi', String(++configRevision))
+    value = (await import(url.href)).default
   } catch (error) {
     diagnostics.report('HS5002', { reason: errorReason(error, location.root) }, { file })
     return { diagnostics: diagnostics.items }

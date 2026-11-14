@@ -11,23 +11,37 @@ async function character(text: string, name = 'hina') {
 it('有效角色保留显示名并投影组和动作名，忽略描述字段', async () => {
   expect(
     await character(
-      'name: 日菜\ncolor: 42\nsprite:\n  type: layered\n  groups:\n    face: [smile, shy]\n    empty: []\nmotions:\n  peek: { any: [value] }\nunknown: true\n',
+      'name: 日菜\ncolor: red\nsprite:\n  type: layered\n  groups:\n    face: [smile, shy]\n    empty: []\nmotions:\n  peek: preset:peek_from_side\nunknown: true\n',
     ),
   ).toEqual({
     characters: {
-      hina: { name: '日菜', groups: { face: ['smile', 'shy'], empty: [] }, motions: ['peek'] },
+      hina: {
+        name: '日菜',
+        groups: { face: ['smile', 'shy'], empty: [] },
+        motions: ['peek'],
+        definition: {
+          name: '日菜',
+          color: 'red',
+          sprite: { type: 'layered', groups: { face: ['smile', 'shy'], empty: [] } },
+          motions: { peek: 'preset:peek_from_side' },
+        },
+      },
     },
     diagnostics: [],
   })
 })
 it('未提供动作时省略 motions，YAML 1.2 将 yes 当字符串', async () => {
   expect(await character('name: yes\nsprite: {}')).toEqual({
-    characters: { hina: { name: 'yes', groups: {} } },
+    characters: {
+      hina: { name: 'yes', groups: {}, definition: { name: 'yes', sprite: { type: 'layered' } } },
+    },
     diagnostics: [],
   })
 })
 it('Unicode 标识符可以作为角色名', async () => {
-  expect((await character('{}', '日菜')).characters).toEqual({ 日菜: { groups: {} } })
+  expect((await character('{}', '日菜')).characters).toEqual({
+    日菜: { groups: {}, definition: {} },
+  })
 })
 it('非法文件名跳过角色', async () => {
   const result = await character('{}', 'not-valid')
@@ -51,6 +65,13 @@ it.each(['name: [', 'name: a\nname: b', '- item', 'null'])(
   },
 )
 it.each([
+  ['color: 42', '42'],
+  ['side_image: []', '[]'],
+  ['sprite: {type: false}', 'false'],
+  ['sprite: {root: 42}', '42'],
+  ['motions: {peek: []}', '[]'],
+  ['idle: false', 'false'],
+  ['idle: [42]', '42'],
   ['name: 123', '123'],
   ['name: ""', '""'],
   ['sprite: 12', '12'],
@@ -73,6 +94,22 @@ it.each([
     end: text.indexOf(offending) + offending.length,
   })
 })
+it('retains the full render definition independently of logic groups and motion names', async () => {
+  const result = await character(
+    'name: Hina\ncolor: "#ffccaa"\nside_image: hina/side\nsprite:\n  type: single\n  root: hina/main\n  groups: {face: [smile]}\nmotions: {peek: "preset:peek"}\nidle: [peek]\n',
+  )
+  expect(result.diagnostics).toEqual([])
+  expect(result.characters.hina?.definition).toEqual({
+    name: 'Hina',
+    color: '#ffccaa',
+    side_image: 'hina/side',
+    sprite: { type: 'single', root: 'hina/main', groups: { face: ['smile'] } },
+    motions: { peek: 'preset:peek' },
+    idle: ['peek'],
+  })
+  expect(result.characters.hina?.groups).toEqual({ face: ['smile'] })
+  expect(result.characters.hina?.motions).toEqual(['peek'])
+})
 it('跨组重复属性报告两个组及第二个属性区间', async () => {
   const text = 'sprite:\n  groups:\n    face: [smile]\n    extra: [smile]\n'
   const result = await character(text)
@@ -90,7 +127,7 @@ it('一个角色错误不影响另一个角色，同一文件多个字段错误�
   await write(root, 'characters/bad.yaml', 'name: 3\nmotions: false')
   await write(root, 'characters/good.yaml', '{}')
   const result = await loadCharacters(root, ['characters/bad.yaml', 'characters/good.yaml'])
-  expect(result.characters).toEqual({ good: { groups: {} } })
+  expect(result.characters).toEqual({ good: { groups: {}, definition: {} } })
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5105', 'HS5105'])
 })
 

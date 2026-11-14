@@ -297,7 +297,7 @@ it('mount 中 update 抛错，保持已提交停靠，恢复重挂载后继续',
       },
       mount(c) {
         mounts++
-        if (fail) (c as CommandContext).update('vars', () => {})
+        if (fail) (c as unknown as CommandContext).update('vars', () => {})
       },
       wake: (c) => c.done(),
     },

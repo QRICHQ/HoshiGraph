@@ -1,6 +1,7 @@
 import type { IRProgram, JsonValue, SrcRef } from '@hoshigraph/script'
 import type { RuntimeCode } from '../diagnostics'
 import type { CommandDefinition, FunctionDefinition } from '../plugin/types'
+import type { AudioSurface, StageSurface, UiSurface } from '../render/types'
 import { reconcilePersistent } from './reconcile'
 import type { ContentId, GameId, SaveData } from './save'
 
@@ -155,6 +156,12 @@ export interface VmOptions {
   dev?: boolean
   stepLimit?: number
   host?: {
+    /** The live tick reader also timestamps calls made before the first render frame. */
+    surfaces?(
+      site: { instance: string; node: { id: string; op: string } },
+      now: () => number,
+    ): { ui: UiSurface; stage: StageSurface; audio: AudioSurface }
+    release?(instance: string): void
     effect?(e: EffectRecord): void
     log?(e: VmLogEntry): void
     operation?(op: VmOperation): void

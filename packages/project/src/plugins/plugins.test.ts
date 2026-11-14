@@ -46,7 +46,15 @@ it('找不到包报告 HS5201', async () => {
   const { root } = await tempProject()
   expect(await loadPlugins(root, ['missing'])).toEqual({
     plugins: [],
-    runtime: { commands: {}, functions: {}, slices: {}, plugins: {} },
+    runtime: {
+      commands: {},
+      functions: {},
+      slices: {},
+      plugins: {},
+      views: {},
+      settings: {},
+      motions: {},
+    },
     diagnostics: [
       {
         code: 'HS5201',

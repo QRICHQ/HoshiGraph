@@ -93,7 +93,7 @@ it('动作和转场只保留名字并保留注册顺序', () => {
       {
         id: 'x',
         setup(api) {
-          api.motion('z', { call() {} })
+          api.motion('z', {})
           api.motion('a', {})
           api.transition('fade', {})
         },
@@ -569,6 +569,9 @@ it('失败撤回所有注册和服务，之后的插件可以提供同名服务'
     functions: {},
     slices: {},
     plugins: { next: '2' },
+    views: {},
+    settings: {},
+    motions: {},
   })
 })
 it('跨插件重名函数全部省略，单独函数和特殊名字保留', () => {

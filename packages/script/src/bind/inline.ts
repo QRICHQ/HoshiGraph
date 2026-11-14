@@ -17,6 +17,8 @@ export function bindInline(
       ? bindLabelCommand(command, schema, op, ctx)
       : bindArguments(command, command.args, schema, op, ctx)
   if (
+    schema.inline !== true ||
+    args.wait === true ||
     (schema.body ?? 'none') !== 'none' ||
     args.result !== undefined ||
     ['core.state', 'core.persistent', 'core.data'].includes(op)

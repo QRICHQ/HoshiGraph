@@ -47,6 +47,7 @@ export class Capture {
     operation?: NonNullable<VmOptions['host']>['operation'],
   ): NonNullable<VmOptions['host']> {
     return {
+      ...host,
       log: host?.log,
       effect: (e) => {
         this.effects.push(e)

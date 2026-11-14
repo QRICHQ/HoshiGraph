@@ -1,4 +1,4 @@
-import type { PluginRuntime } from '@hoshigraph/core'
+import type { CharacterDefinition, PluginRuntime } from '@hoshigraph/core'
 import type { BindEnvironment, LintOptions, PluginSchemas, TextRange } from '@hoshigraph/script'
 import type { PluginManifest } from './plugins/manifest'
 
@@ -33,7 +33,7 @@ export interface LoadedPlugin {
 }
 export type ProjectCharacters = Record<
   string,
-  BindEnvironment['characters'][string] & { name?: string }
+  BindEnvironment['characters'][string] & { name?: string; definition: CharacterDefinition }
 >
 export interface Project {
   location: ProjectLocation

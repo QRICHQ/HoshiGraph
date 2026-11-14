@@ -10,6 +10,24 @@ import { createRegistry, type PluginSchemas } from './registry'
 
 const diagnostics = (text: string): ReturnType<typeof compile>['diagnostics'] =>
   compile({ files: [{ path: 'a.hoshi', text }], env: testEnvironment() }).diagnostics
+it('validates inline as a boolean schema field', () => {
+  const registry = createRegistry([
+    { id: 'p', version: '1', commands: { c: { inline: 'yes' as never } } },
+  ])
+  expect(registry.problems).toEqual([expect.objectContaining({ code: 'HS2147' })])
+})
+it.each(['@end', '@wait 1s', '@call start', '@title "Title"', '@flash red 0.1s wait'])(
+  'D163 rejects non-presentational inline commands and wait: %s',
+  (command) => {
+    expect(diagnostics(`# start\nText{${command}}`).some((d) => d.code === 'HS2304')).toBe(true)
+  },
+)
+it.each(['@flash red 0.1s', '@flash red 0.1s nowait', '@shake screen', '@sfx ping'])(
+  'D163 accepts explicitly inline schemas without wait: %s',
+  (command) => {
+    expect(diagnostics(`# start\nText{${command}}`).filter((d) => d.code === 'HS2304')).toEqual([])
+  },
+)
 it('C4：空注册表不改变 CST，编译全部样例不会抛出或产生语法错误', () => {
   for (const fixture of fixtures) {
     const result = compile({
@@ -181,11 +199,15 @@ it('未使用的插件不会进入 IR', () => {
 })
 
 it('内联控制流遵守所在循环或插件块上下文', () => {
-  compiled('# start\n@for x in ([1])\n    text{@continue}\n@debate topic\n    text{@resolve done}')
+  expect(
+    diagnostics(
+      '# start\n@for x in ([1])\n    text{@continue}\n@debate topic\n    text{@resolve done}',
+    ).filter((d) => d.code === 'HS2304'),
+  ).toHaveLength(2)
   expect(diagnostics('# start\ntext{@continue}').some((d) => d.code === 'HS2124')).toBe(true)
   expect(diagnostics('# start\ntext{@resolve done}').some((d) => d.code === 'HS2125')).toBe(true)
   const env = testEnvironment([
-    { id: 'test', version: '1', commands: { inline: { parent: ['vn.say'] } } },
+    { id: 'test', version: '1', commands: { inline: { inline: true, parent: ['vn.say'] } } },
   ])
   compiled('# start\ntext{@inline}', env)
 })

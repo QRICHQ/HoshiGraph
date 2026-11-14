@@ -8,7 +8,15 @@ import type {
 } from '@hoshigraph/script'
 
 import type { SeededRandom } from '../expr/random'
-import type { CharacterTable, JsonObject, Prompt, ReadonlyJson } from '../vm/state'
+import type {
+  AudioSurface,
+  Motion,
+  SettingDefinition,
+  StageSurface,
+  UiSurface,
+  ViewDefinition,
+} from '../render/types'
+import type { CharacterTable, Input, JsonObject, Prompt, ReadonlyJson } from '../vm/state'
 import type { CommandHandler, CommandItem } from '../vm/values'
 
 declare const outcomeBrand: unique symbol
@@ -43,14 +51,20 @@ export interface FunctionContext extends ReadContext {
   readonly random: SeededRandom
   update: Update
 }
-export interface MountContext extends ReadContext {
+export interface CommandReadContext extends ReadContext {
   readonly node: { readonly id: string; readonly op: string }
   readonly args: ReadonlyJson<JsonObject>
   readonly items: ReadonlyJson<CommandItem[]>
   readonly handlers: ReadonlyJson<CommandHandler[]>
   emit(name: string, ...args: JsonValue[]): void
 }
-export interface CommandContext extends MountContext, FunctionContext {
+export interface MountContext extends CommandReadContext {
+  readonly ui: UiSurface
+  readonly stage: StageSurface
+  readonly audio: AudioSurface
+  dispatch(input: Input): void
+}
+export interface CommandContext extends CommandReadContext, FunctionContext {
   diagnostic(message: string): void
   effect(spec: JsonValue, options: { duration: number }): void
   done(value?: JsonValue): Outcome
@@ -60,7 +74,7 @@ export interface CommandContext extends MountContext, FunctionContext {
   enterItem(id: string, data?: JsonValue): Outcome
 }
 export interface CommandLifecycle {
-  prompt?(ctx: MountContext, data: JsonValue): Prompt | null | undefined
+  prompt?(ctx: CommandReadContext, data: JsonValue): Prompt | null | undefined
   run?(ctx: CommandContext): Outcome | undefined
   wake?(ctx: CommandContext, data: JsonValue, signal: Signal): Outcome | undefined
   cancel?(ctx: CommandContext, data: JsonValue, reason: CancelReason): void
@@ -70,7 +84,7 @@ export interface CommandLifecycle {
 export type CommandDefinition = CommandSchema & CommandLifecycle
 export type ModifierDefinition = ModifierSchema
 export type TagDefinition = TagSchema
-export type MotionDefinition = Readonly<Record<string, unknown>>
+export type MotionDefinition = Motion | Readonly<Record<string, never>>
 export type TransitionDefinition = Readonly<Record<string, unknown>>
 export interface FunctionDefinition extends FunctionSchema {
   call: (ctx: FunctionContext, ...args: JsonValue[]) => unknown
@@ -79,6 +93,8 @@ export interface SliceDefinition {
   initial: JsonValue
 }
 export interface PluginApi {
+  view(def: ViewDefinition): void
+  setting(name: string, def: SettingDefinition): void
   slice(name: string, def: SliceDefinition): void
   provide(name: string, service: object): void
   use<T extends object>(name: string): T
@@ -101,6 +117,8 @@ export interface PluginMeta {
   provides?: readonly string[]
 }
 export type RegistryKind =
+  | 'view'
+  | 'setting'
   | 'command'
   | 'modifier'
   | 'tag'
@@ -124,6 +142,9 @@ export type Registration =
   | { ok: true; schemas: PluginSchemas; issues: ServiceIssue[] }
   | { ok: false; problem: DefinitionProblem }
 export interface PluginRuntime {
+  readonly views: Readonly<Record<string, ViewDefinition>>
+  readonly settings: Readonly<Record<string, SettingDefinition & { owner: string }>>
+  readonly motions: Readonly<Record<string, Motion & { owner: string }>>
   readonly commands: Readonly<Record<string, CommandDefinition>>
   readonly functions: Readonly<Record<string, FunctionDefinition>>
   readonly slices: Readonly<Record<string, { initial: JsonValue; owner: string }>>

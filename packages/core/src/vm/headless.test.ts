@@ -245,7 +245,7 @@ it('设置在 ended/halted 仍生效，非法形状停止', () => {
 })
 it('所有指令及函数上下文读取冻结设置', () => {
   const seen: string[] = []
-  const check = (ctx: MountContext, label: string) => {
+  const check = (ctx: import('../plugin/types').CommandReadContext, label: string) => {
     expect(ctx.settings).toEqual({ x: 2 })
     expect(Object.isFrozen(ctx.settings)).toBe(true)
     seen.push(label)

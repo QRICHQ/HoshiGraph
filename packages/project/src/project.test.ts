@@ -30,7 +30,7 @@ it('部分角色和插件失败仍返回工程，别名合法性交给注册表'
   expect(loaded.diagnostics.find((diagnostic) => diagnostic.code === 'HS5201')?.file).toBe(
     'hoshi.config.ts',
   )
-  expect(loaded.project?.characters).toEqual({ good: { groups: {} } })
+  expect(loaded.project?.characters).toEqual({ good: { groups: {}, definition: {} } })
   expect(loaded.project?.env.registry.problems.map((problem) => problem.code)).toEqual(['HS2144'])
 })
 it('配置中的 lint 等级通过编译阶段生效', async () => {

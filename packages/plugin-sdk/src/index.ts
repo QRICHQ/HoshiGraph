@@ -79,3 +79,28 @@ export function sliceOf<T>(name: string): {
     },
   }
 }
+
+export type {
+  AssetRef,
+  AudioChannelState,
+  AudioIntent,
+  AudioScene,
+  AudioSurface,
+  CharacterDefinition,
+  CommandReadContext,
+  EffectSurface,
+  Motion,
+  MotionSample,
+  MountedSlot,
+  MountView,
+  RenderFrame,
+  SettingDefinition,
+  StageIntent,
+  StageNode,
+  StageSurface,
+  TransitionRef,
+  UiSurface,
+  ViewContext,
+  ViewDefinition,
+} from '@hoshigraph/core'
+export type * from './slots'

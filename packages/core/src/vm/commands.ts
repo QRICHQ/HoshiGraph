@@ -279,8 +279,6 @@ export function commandContext(
   const items = tx.view(itemsFor(site.node, tx.draft.state, env))
   const handlers = tx.view(handlersFor(site.node, tx.draft.state, services.env('read')))
   const instance = site.act.instance ?? ''
-  const epoch = tx.draft.state.epoch
-  let open = true
   const outcomes = new WeakSet<object>()
   const make = (value: object): Outcome => {
     if (!cap.check()) return undefined as unknown as Outcome
@@ -309,8 +307,7 @@ export function commandContext(
   }
   ctx.emit = (name, ...args) => {
     if (readonly) {
-      if (open) throw new RuntimeError('HS6025', {})
-      services.uiEmit(instance, epoch, name, args)
+      if (cap.check()) throw new RuntimeError('HS6025', {})
       return
     }
     if (!cap.check()) return
@@ -377,7 +374,6 @@ export function commandContext(
   return {
     ctx,
     close() {
-      open = false
       cap.close()
     },
     outcome(result) {

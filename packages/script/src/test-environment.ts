@@ -60,12 +60,14 @@ export const samplePlugins: PluginSchemas[] = [
         },
       },
       shake: {
+        inline: true,
         args: {
           target: { type: 'string', positional: 0, required: true },
           strong: { type: 'bool', flag: true },
         },
       },
       flash: {
+        inline: true,
         args: {
           color: { type: 'any', positional: 0, required: true },
           duration: { type: 'duration', positional: 1, required: true },
@@ -109,7 +111,10 @@ export const samplePlugins: PluginSchemas[] = [
           fade: { type: 'duration' },
         },
       },
-      sfx: { args: { asset: { type: 'asset', kind: 'audio', positional: 0, required: true } } },
+      sfx: {
+        inline: true,
+        args: { asset: { type: 'asset', kind: 'audio', positional: 0, required: true } },
+      },
     },
   },
   {

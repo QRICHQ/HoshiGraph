@@ -217,7 +217,14 @@ it('样例 04 数据哈希稳定，复制后修改数据表改变哈希，没有
 
 it('runtime characters retain names and groups, exclude motions, and affect the content hash', async () => {
   const loaded = await project()
-  loaded.characters = { hina: { name: 'Hina', groups: { face: ['smile'] }, motions: ['jump'] } }
+  loaded.characters = {
+    hina: {
+      name: 'Hina',
+      groups: { face: ['smile'] },
+      motions: ['jump'],
+      definition: { color: 'red', sprite: { type: 'layered', root: 'hina' } },
+    },
+  }
   const first = await runtimeOptions(loaded, program([]))
   const table = { hina: { name: 'Hina', groups: { face: ['smile'] } } }
   expect(first.options?.characters).toEqual(table)
@@ -232,6 +239,13 @@ it('runtime characters retain names and groups, exclude motions, and affect the 
   hina.groups = { expression: ['smile'] }
   const regrouped = await runtimeOptions(loaded, program([]))
   expect(regrouped.options?.content?.characters).not.toBe(renamed.options?.content?.characters)
+  hina.definition = {
+    color: 'blue',
+    side_image: 'face',
+    sprite: { type: 'single' },
+    motions: { wave: 'preset:wave' },
+    idle: ['wave'],
+  }
   hina.motions = ['wave']
   expect((await runtimeOptions(loaded, program([]))).options?.content?.characters).toBe(
     regrouped.options?.content?.characters,

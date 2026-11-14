@@ -1,8 +1,10 @@
 import { isIdentifier, type JsonValue, type PluginSchemas } from '@hoshigraph/script'
 import { RuntimeError } from '../diagnostics'
 import { isJsonValue } from '../expr/values'
+import type { Motion, SettingDefinition, ViewDefinition } from '../render/types'
 import { copy, deepFreeze } from '../vm/state'
 import { runAs } from './acting'
+import { motionProblem, settingProblem } from './render-validation'
 import { arg, command, defineEntry, pick } from './schema'
 import type {
   CommandDefinition,
@@ -47,6 +49,9 @@ export function createPluginHost(): PluginHost {
       const commands: Record<string, CommandDefinition> = {}
       const functions: Record<string, FunctionDefinition> = {}
       const slices: Record<string, { initial: JsonValue; owner: string }> = {}
+      const views: Record<string, ViewDefinition> = {}
+      const settings: Record<string, SettingDefinition & { owner: string }> = {}
+      const motions: Record<string, Motion & { owner: string }> = {}
       const provided = new Map<string, { provider: string; value: object }>()
       const issues: ServiceIssue[] = []
       let active = true
@@ -80,6 +85,40 @@ export function createPluginHost(): PluginHost {
         return optional ? undefined : unavailable<T>(name)
       }
       const api: PluginApi = {
+        view: (def) =>
+          register('view', id, () => {
+            if (!def || typeof def !== 'object' || Array.isArray(def)) {
+              invalid('view', id, 'definition must be an object')
+              return
+            }
+            const entry: ViewDefinition = {}
+            for (const key of ['stage', 'audio', 'effect'] as const) {
+              if (!(key in def)) continue
+              const callback = def[key]
+              if (typeof callback !== 'function') {
+                invalid('view', id, `${key} must be a function`)
+                return
+              }
+              Object.defineProperty(entry, key, {
+                enumerable: true,
+                value: wrap(id, callback, def),
+              })
+            }
+            defineEntry(views, id, Object.freeze(entry))
+          }),
+        setting: (name, def) =>
+          register('setting', name, () => {
+            if (registrations.some((r) => Object.hasOwn(r.settings, name))) {
+              problem ??= { kind: 'duplicate', registry: 'setting', name }
+              return
+            }
+            const reason = settingProblem(def)
+            if (reason) {
+              invalid('setting', name, reason)
+              return
+            }
+            defineEntry(settings, name, deepFreeze({ ...copy(def), owner: id }))
+          }),
         command: (name, def) =>
           register('command', name, () => {
             if ('prompt' in def && def.foreground !== true) {
@@ -117,10 +156,28 @@ export function createPluginHost(): PluginHost {
               ...(def.arg === undefined ? {} : { arg: arg(def.arg) }),
             })
           }),
-        motion: (name) =>
+        motion: (name, def) =>
           register('motion', name, () => {
+            const reason = motionProblem(def)
+            if (reason) {
+              invalid('motion', name, reason)
+              return
+            }
             schemas.motions ??= []
             schemas.motions.push(name)
+            if (typeof def.sample === 'function') {
+              const motion = def as Motion
+              defineEntry(
+                motions,
+                `${id}.${name}`,
+                deepFreeze({
+                  ...pick(motion, ['duration', 'loop']),
+                  ...(motion.params === undefined ? {} : { params: copy(motion.params) }),
+                  sample: wrap(id, motion.sample, def),
+                  owner: id,
+                }),
+              )
+            }
           }),
         transition: (name) =>
           register('transition', name, () => {
@@ -218,7 +275,15 @@ export function createPluginHost(): PluginHost {
       for (const name of meta.provides ?? [])
         if (!provided.has(name)) issues.push({ kind: 'not-provided', service: name })
       for (const [name, value] of provided) services.set(name, value)
-      registrations.push({ commands, functions, slices, plugins: { [id]: meta.version } })
+      registrations.push({
+        commands,
+        functions,
+        slices,
+        views,
+        settings,
+        motions,
+        plugins: { [id]: meta.version },
+      })
       return { ok: true, schemas, issues }
     },
     runtime() {
@@ -227,8 +292,21 @@ export function createPluginHost(): PluginHost {
       const functions: Record<string, FunctionDefinition> = {}
       const slices: Record<string, { initial: JsonValue; owner: string }> = {}
       const plugins: Record<string, string> = {}
+      const views: Record<string, ViewDefinition> = {}
+      const settings: Record<string, SettingDefinition & { owner: string }> = {}
+      const motions: Record<string, Motion & { owner: string }> = {}
       const names = new Map<string, FunctionDefinition[]>()
+      const motionNames = new Map<string, (Motion & { owner: string })[]>()
       for (const registration of registrations) {
+        for (const [key, value] of Object.entries(registration.views))
+          defineEntry(views, key, value)
+        for (const [key, value] of Object.entries(registration.settings))
+          defineEntry(settings, key, value)
+        for (const [key, value] of Object.entries(registration.motions)) {
+          defineEntry(motions, key, value)
+          const name = key.slice(value.owner.length + 1)
+          motionNames.set(name, [...(motionNames.get(name) ?? []), value])
+        }
         for (const [key, value] of Object.entries(registration.commands))
           defineEntry(commands, key, value)
         for (const [key, value] of Object.entries(registration.slices))
@@ -240,7 +318,13 @@ export function createPluginHost(): PluginHost {
       }
       for (const [name, entries] of names)
         if (entries.length === 1) defineEntry(functions, name, entries[0] as FunctionDefinition)
+      // Motion IR retains authored names, including unqualified names (as in the schema registry).
+      for (const [name, entries] of motionNames)
+        if (entries.length === 1 && entries[0]) defineEntry(motions, name, entries[0])
       runtime = Object.freeze({
+        views: Object.freeze(views),
+        settings: Object.freeze(settings),
+        motions: Object.freeze(motions),
         commands: Object.freeze(commands),
         functions: Object.freeze(functions),
         slices: Object.freeze(slices),

@@ -49,8 +49,13 @@ export const DiagnosticCode = {
   HeadlessLimit: 'HS6047',
   InvalidAnswer: 'HS6048',
   ReplayDivergence: 'HS6049',
+  InlineContext: 'HS6050',
+  DisposedVm: 'HS6051',
 } as const
 export const DiagnosticMessages = {
+  HS6050: ({ operation }: { operation: string }): string =>
+    `Inline rendering does not allow ${operation}`,
+  HS6051: (): string => 'VM has been disposed',
   HS6046: ({ where }: { where: string }): string => `Headless run is stuck at ${where}`,
   HS6047: ({ where }: { where: string }): string => `Headless run exceeded its limit at ${where}`,
   HS6048: ({ where }: { where: string }): string => `Invalid answer at ${where}`,

@@ -1,7 +1,9 @@
 import {
+  type CharacterDefinition,
   createPluginHost,
   type JsonObject,
   type PluginDefinition,
+  type PluginRuntime,
   type VmOptions,
 } from '@hoshigraph/core'
 import {
@@ -25,6 +27,7 @@ export interface HeadlessSetup {
   script: string | { path: string; text: string }[]
   plugins: TestPlugin[]
   characters?: BindEnvironment['characters'] & VmOptions['characters']
+  definitions?: Record<string, CharacterDefinition>
   data?: JsonObject
   entry?: string
   seed?: number
@@ -34,7 +37,10 @@ export interface HeadlessSetup {
   rollback?: number
   dev?: boolean
 }
-export function prepare(setup: HeadlessSetup): VmOptions {
+export function prepare(
+  setup: HeadlessSetup,
+  collected?: (runtime: PluginRuntime) => void,
+): VmOptions {
   const host = createPluginHost(),
     schemas: PluginSchemas[] = [],
     problems: string[] = []
@@ -66,6 +72,7 @@ export function prepare(setup: HeadlessSetup): VmOptions {
   if (problems.length) throw new Error(problems.join('\n'))
   if (!result.program) throw new Error('Compilation produced no program')
   const runtime = host.runtime()
+  collected?.(runtime)
   return {
     program: result.program,
     commands: runtime.commands,

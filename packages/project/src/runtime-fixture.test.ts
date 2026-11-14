@@ -59,7 +59,9 @@ it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主加载�
     const runtime = manual.runtime()
     const baseline = Vm.start({
       ...assembled.options,
-      ...runtime,
+      commands: runtime.commands,
+      functions: runtime.functions,
+      slices: runtime.slices,
       seed: 42,
       dev: true,
       host: hosts[1],

@@ -16,6 +16,7 @@ export interface PluginSchemas {
   functions?: Record<string, FunctionSchema>
 }
 export interface CommandSchema {
+  inline?: boolean
   ai?: { description: string; pitfalls?: string[] }
   waits?: boolean
   foreground?: boolean
@@ -166,7 +167,7 @@ export function createRegistry(
         report('HS2142', { name }, plugin.id)
         continue
       }
-      for (const field of ['waits', 'foreground', 'yieldable'] as const)
+      for (const field of ['waits', 'foreground', 'yieldable', 'inline'] as const)
         if (schema[field] !== undefined && typeof schema[field] !== 'boolean')
           report('HS2147', { name: `${plugin.id}.${name}`, field }, plugin.id)
       if (schema.returns) checkArg(schema.returns, `${plugin.id}.${name}.returns`, plugin.id)
