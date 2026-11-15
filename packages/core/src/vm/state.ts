@@ -11,6 +11,8 @@ export interface Prompt {
   show?: JsonValue
   options?: { label: JsonValue; input: Input }[]
   default?: Input
+  /** Engine tick from which default advances instead of completing. */
+  ready?: number
 }
 export interface PromptSite {
   fiber: string
@@ -28,7 +30,8 @@ export interface Waiting {
 export type VmOperation =
   | { op: 'input'; tick: number; input: Input }
   | { op: 'advance'; tick: number; to: number }
-  | { op: 'rollback' | 'rollforward'; tick: number }
+  | { op: 'rollback'; tick: number; steps?: number }
+  | { op: 'rollforward'; tick: number }
 export type JsonObject = Record<string, JsonValue>
 export type ReadonlyValue =
   | null

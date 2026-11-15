@@ -18,7 +18,7 @@ import {
 import { Execution, type ExecutionServices, parkedData, type UiCallback, waiting } from './core-ops'
 import { blockEvent, type DeliveryContext, deliver, delivery, resolveEvent } from './events'
 import { indexSites, instanceSite, siteAt } from './fibers'
-import { History } from './history'
+import { type BacklogEntry, History } from './history'
 import { handoff, holder } from './lock'
 import { frameAt, locate } from './path'
 import { validatePrompt } from './prompt'
@@ -35,6 +35,7 @@ import {
   initial,
   type JsonObject,
   type PersistentState,
+  type Prompt,
   type PromptSite,
   type ReadonlyJson,
   type RuntimeDiagnostic,
@@ -195,8 +196,19 @@ export class Vm {
     this.assertAlive()
     return this.timeline.counts(this.interaction())
   }
-  rollback(): boolean {
-    return this.restoreHistory('back')
+  backlog(): BacklogEntry[] {
+    this.assertNotCallback()
+    // Like departure capture, a broken prompt only hides its entry; reading history never throws.
+    return this.timeline.backlog(this.interaction(), () => {
+      try {
+        return this.prompt()?.prompt ?? null
+      } catch {
+        return null
+      }
+    })
+  }
+  rollback(steps = 1): boolean {
+    return this.restoreHistory('back', steps)
   }
   rollforward(): boolean {
     return this.restoreHistory('forward')
@@ -239,14 +251,19 @@ export class Vm {
       this.halt(error)
     }
   }
-  private restoreHistory(direction: 'back' | 'forward'): boolean {
+  private restoreHistory(direction: 'back' | 'forward', steps = 1): boolean {
     this.assertNotCallback()
     const tick = this.state.clock.tick
     const instance = this.interaction()
-    if (!this.timeline.counts(instance)[direction]) return false
+    if (
+      !Number.isSafeInteger(steps) ||
+      steps <= 0 ||
+      this.timeline.counts(instance)[direction] < steps
+    )
+      return false
     this.ui(this.waitingUi('unmount'), true)
     for (const instance of this.mounted.keys()) this.release(instance)
-    const state = this.timeline.move(direction, instance)
+    const state = this.timeline.move(direction, instance, steps)
     if (!state) return false
     this.stopped = false
     this.failure = undefined
@@ -259,7 +276,11 @@ export class Vm {
     this.generation++
     this.mount()
     this.settleHandoffs()
-    this.operation({ op: direction === 'back' ? 'rollback' : 'rollforward', tick })
+    this.operation(
+      direction === 'back'
+        ? { op: 'rollback', tick, ...(steps > 1 ? { steps } : {}) }
+        : { op: 'rollforward', tick },
+    )
     return true
   }
   get status(): 'running' | 'ended' | 'halted' {
@@ -635,6 +656,16 @@ export class Vm {
   ): void {
     const fiber = this.committed.state.fibers.find((f) => f.id === fiberId)
     const site = this.currentSite(fiber)
+    // Capture from committed state before any wake/event/cancel callback or transaction.
+    // A broken observational prompt must never prevent the actual operation.
+    let prompt: Prompt | null = null
+    if (fiberId === this.committed.state.foreground.at(-1) && this.options.rollback !== 0) {
+      try {
+        prompt = this.prompt()?.prompt ?? null
+      } catch {
+        /* Backlog capture is best effort. */
+      }
+    }
     let execution: Execution | undefined
     const ok = this.edit(
       (tx) => {
@@ -648,7 +679,7 @@ export class Vm {
         if (!execution) return
         for (const id of execution.reads) this.reads.add(id)
         for (const { instance, exit } of execution.departures)
-          this.timeline.departure(instance, exit)
+          this.timeline.departure(instance, exit, prompt)
       },
     )
     if (!ok || !execution) return

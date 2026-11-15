@@ -13,7 +13,7 @@ export function validatePrompt(
   const v = validator(fail)
   v.json(value, '')
   const prompt = v.record(value, '')
-  v.keys(prompt, ['kind', 'show', 'options', 'default'], '')
+  v.keys(prompt, ['kind', 'show', 'options', 'default', 'ready'], '')
   v.string(prompt.kind, '/kind')
   if (!prompt.kind) fail('/kind')
   if ('options' in prompt)
@@ -24,5 +24,10 @@ export function validatePrompt(
       if (!Object.hasOwn(item, 'label')) fail(`${path}/label`)
       v.input(item.input, `${path}/input`)
     })
+  if (
+    'ready' in prompt &&
+    (typeof prompt.ready !== 'number' || !Number.isInteger(prompt.ready) || prompt.ready < 0)
+  )
+    fail('/ready')
   if ('default' in prompt) v.input(prompt.default, '/default')
 }

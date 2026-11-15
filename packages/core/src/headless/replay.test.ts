@@ -165,3 +165,22 @@ it('character content identifiers survive save and recording validation and dete
   ).toThrow()
   expect(replay(Recorder.start(setup()).recording(), setup()).ok).toBe(true)
 })
+
+it('records one multi-step rollback and replays both new and legacy single-step entries', () => {
+  const rec = Recorder.start(setup())
+  step(rec.vm)
+  step(rec.vm)
+  expect(rec.vm.rollback(2)).toBe(true)
+  const r = rec.recording()
+  expect(r.entries.at(-1)).toEqual({ op: 'rollback', tick: 0, steps: 2, hash: expect.any(String) })
+  expect(replay(r, setup()).ok).toBe(true)
+  rec.vm.rollforward()
+  expect(rec.vm.rollback()).toBe(true)
+  expect(rec.recording().entries.at(-1)).not.toHaveProperty('steps')
+  expect(replay(rec.recording(), setup()).ok).toBe(true)
+  for (const steps of [0, -1, 1.2, Number.MAX_SAFE_INTEGER + 1]) {
+    const invalid = structuredClone(r)
+    Object.assign(invalid.entries.at(-1) ?? {}, { steps })
+    expect(() => replay(invalid, setup())).toThrow(expect.objectContaining({ code: 'HS6043' }))
+  }
+})

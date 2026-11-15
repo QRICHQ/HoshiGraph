@@ -56,12 +56,24 @@ export function validateRecording(value: unknown): asserts value is Recording {
     if (!['input', 'advance', 'rollback', 'rollforward'].includes(e.op as string)) fail(`${p}/op`)
     v.keys(
       e,
-      ['op', 'tick', 'hash', ...(e.op === 'input' ? ['input'] : e.op === 'advance' ? ['to'] : [])],
+      [
+        'op',
+        'tick',
+        'hash',
+        ...(e.op === 'input'
+          ? ['input']
+          : e.op === 'advance'
+            ? ['to']
+            : e.op === 'rollback'
+              ? ['steps']
+              : []),
+      ],
       p,
     )
     v.integer(e.tick, `${p}/tick`)
     if ('hash' in e) v.string(e.hash, `${p}/hash`)
     if (e.op === 'advance') v.integer(e.to, `${p}/to`, e.tick as number)
+    if (e.op === 'rollback' && 'steps' in e) v.integer(e.steps, `${p}/steps`, 1)
     if (e.op === 'input') v.input(e.input, `${p}/input`)
   })
 }

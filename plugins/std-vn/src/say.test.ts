@@ -210,3 +210,55 @@ it('textSpeed accepts only finite positive numbers', () => {
   expect(textSpeed(0.5)).toBe(0.5)
   expect(textSpeed(40)).toBe(40)
 })
+
+it.each([16, 17])('ready matches the fractional schedule boundary at tick %s', (tick) => {
+  const game = runHeadless({
+    script: '# start\n{speed=3}A\n@end',
+    plugins: [vn],
+    settings: { textSpeed: 50 },
+  })
+  expect(game.prompt()?.prompt?.ready).toBe(17)
+  game.wait(tick)
+  game.input(advance)
+  expect(game.status).toBe(tick < 17 ? 'running' : 'ended')
+  if (tick < 17) expect(game.prompt()?.prompt?.ready).toBeLessThanOrEqual(tick)
+})
+it('ready follows current settings, zero-duration segments and segment start ticks', () => {
+  const game = runHeadless({
+    script: '# start\nA{w}B{w}\n@end',
+    plugins: [vn],
+    settings: { textSpeed: 30 },
+  })
+  expect(game.prompt()?.prompt?.ready).toBe(30)
+  game.input({ kind: 'setting', name: 'textSpeed', value: 50 })
+  expect(game.prompt()?.prompt?.ready).toBe(50)
+  game.wait(50)
+  game.input(advance)
+  expect(game.prompt()?.prompt?.ready).toBe(100)
+  game.wait(50)
+  game.input(advance)
+  expect(game.prompt()?.prompt?.ready).toBe(100)
+})
+it('backlog captures final segmented text and the selected choice input', () => {
+  const game = runHeadless({
+    script: '# start\nOne\nA{w}B{w}C\n@choice\n  - Yes\n    After\n@end',
+    plugins: [vn],
+  })
+  game.input(advance)
+  game.input(advance)
+  expect(game.vm.backlog().at(-1)?.prompt?.show).toMatchObject({ text: 'AB' })
+  game.input(advance)
+  game.input(advance)
+  const choice = game.prompt()?.prompt?.options?.[0]?.input
+  if (!choice) throw new Error('Missing choice')
+  game.input(choice)
+  const entries = game.vm.backlog()
+  expect(entries).toHaveLength(4)
+  expect(entries[1]?.prompt?.show).toMatchObject({ text: 'ABC' })
+  expect(entries[2]?.prompt?.kind).toBe('choice')
+  expect(entries[2]?.exit).toEqual({ kind: 'input', input: choice })
+  expect(entries[3]?.exit).toBeNull()
+  expect(game.vm.rollback(2)).toBe(true)
+  expect(game.vm.backlog()).toHaveLength(2)
+  expect(checkReplay(game).ok).toBe(true)
+})

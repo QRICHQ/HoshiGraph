@@ -70,8 +70,10 @@ export function replay(
         vm.advance(entry.to - entry.tick)
         break
       case 'rollback':
+        if (!vm.rollback(entry.steps)) return diverge(index, entry.op, vm.state.clock.tick, 'op')
+        break
       case 'rollforward':
-        if (!vm[entry.op]()) return diverge(index, entry.op, vm.state.clock.tick, 'op')
+        if (!vm.rollforward()) return diverge(index, entry.op, vm.state.clock.tick, 'op')
     }
     const snapshot = capture.take(vm)
     if (entry.hash !== undefined) {

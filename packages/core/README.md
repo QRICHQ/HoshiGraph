@@ -280,3 +280,9 @@ const verified = replay(file, content)
 `VmOptions.keepDeletedVars` 保留已删除的 `@state`（普通读档默认丢弃）；`deferExecution` 让读档只恢复挂载，把可运行语句留到下一次 `advance`。两项均为可选录制选项，重放保留相同语义；旧录制不受影响。`sourceLines` 不属于 `VmOptions`，独立提供各文件的 UTF-16 行起点，供开发报告定位。
 
 纯函数 `patchState`、`jumpState`、`applyPreset` 不修改输入：补丁按变量名或切片名替换值；预设从执行入口前的全新状态叠加，`persistent` 表示持久变量映射。未知 `@state` / `@persistent` 名称统一列出并拒绝。跳转仅接受无参数标签，保留变量、切片和玩法状态，重建主执行流并清空旧执行流、锁、计时器与队列。`executionWhere` 返回 `ExecutionWhere`，输出执行流、调用帧、活动链（含 IR 指令名 `op`）、前台锁及源码位置。`sourceLocation(program, src, sourceLines?)` 返回 `SourceLocation { file, line, col, offset }`，行列从 1 开始，列与偏移按 UTF-16 计数；无行号表时按单行处理。
+
+### 历史记录与播放驱动接口（D181–D182）
+
+`Prompt.ready?: number` 是非负整数引擎时刻，从此刻起默认输入会推进而不是补全；非法值报 HS6045。导出 `Departure`、`BacklogEntry`，`vm.backlog()` 返回 `{ prompt: Prompt | null, exit: Departure | null }[]`，与回滚共用容量，只列到当前游标；当前停靠取实时描述，离开时保存最后的描述（含完整分段文字），捕获异常或非法描述时存 `null`，不停止 VM。`exit` 保留 D128 用于前滚比较的首次离开原因。读档不恢复旧历史，停靠时以载入的交互点作为唯一条目，描述取实时值且 `exit` 为 `null`；容量为 0 时关闭。
+
+`rollback(steps = 1)` 一次挂载目标状态，不挂载中间状态；步数不是正安全整数或历史不足时返回 `false` 且无副作用。录制只在 `steps > 1` 时写步数，旧录制缺省为 1。

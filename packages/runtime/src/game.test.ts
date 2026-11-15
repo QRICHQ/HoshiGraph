@@ -161,7 +161,12 @@ it('pauses system screens, saves twelve slots, replaces the VM on load, and pres
   expect(handle.vm().settings).toEqual({ textSpeed: 0 })
   window.dispatchEvent(new Event('pagehide'))
   await vi.waitFor(async () =>
-    expect((await storage.global.get())?.preferences).toEqual({ textSpeed: 0, musicVolume: 0.2 }),
+    expect((await storage.global.get())?.preferences).toEqual({
+      textSpeed: 0,
+      musicVolume: 0.2,
+      autoDelay: 1500,
+      skipUnread: false,
+    }),
   )
   button('存档').click()
   step(580)

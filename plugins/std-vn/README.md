@@ -10,3 +10,5 @@ M1 的文字叙事逻辑插件，id 为 `vn`。注册 `say`、`choice`、`input`
 显示名依次取台词 `as` 覆盖、角色表 `name`、角色 id；引号说话人直接使用引号内文字，旁白为 `null`。通过可选服务 `stage` 调用 `setAppearance` 和 `motion`；未安装 stage 时忽略说话人属性与动作。文内动作和文内指令在 M1 不执行。
 
 包清单以插件 id `stage` 声明可选依赖；开发依赖 `@hoshigraph/plugin-std-stage` 仅用于导入提供方导出的 `StageService` 类型。测试工具按传入顺序注册插件；联用时先传 `{definition: stage, provides:['stage']}`，再传 `{definition: vn, optionalDependsOn:['stage']}`。`runHeadless` 的角色表可以同时提供 `name`、`groups` 和编译用的 `motions`。
+
+`say` 的 `prompt.ready` 使用同一份 `segments` / `schedule` 与当前文字速度，等于本段起始时刻加显示时长（向上取整到引擎刻）。已补全或零时长段取起始时刻；到 `ready` 时默认输入恰好可以推进。`choice`、`input` 没有默认推进输入，不提供 `ready`。

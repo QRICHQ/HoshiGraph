@@ -60,19 +60,22 @@ export function say(stage: StageService | undefined): CommandDefinition {
       mountTextbox(ctx, stage?.key)
     },
     prompt(ctx, data) {
-      const { segment } = data as Parked
+      const { segment, since, complete } = data as Parked
+      const parts = segments(ctx.args.text, textSpeed(ctx.settings.textSpeed))
       const { speaker, character } = speakerOf(ctx)
       return {
         kind: 'say',
         show: {
           speaker,
           character,
-          text: segments(ctx.args.text)
+          text: parts
             .slice(0, segment + 1)
             .map((part) => part.text)
             .join(''),
         },
         default: advance,
+        // The engine uses integer ticks; ceil is the first tick satisfying wake's duration check.
+        ready: since + (complete ? 0 : Math.ceil(parts[segment]?.duration ?? 0)),
       }
     },
   })

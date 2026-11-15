@@ -1,13 +1,18 @@
 import type { JsonValue } from '@hoshigraph/script'
 import { equal } from '../expr/values'
-import type { GameState, JsonObject } from './state'
+import { copy, type GameState, type JsonObject, type Prompt } from './state'
 
 export type Departure =
   | { kind: 'input'; input: JsonObject }
   | { kind: 'timer' }
   | { kind: 'event'; name: string; args: JsonValue[] }
   | { kind: 'cancel' }
+export interface BacklogEntry {
+  prompt: Prompt | null
+  exit: Departure | null
+}
 export interface HistoryEntry {
+  prompt?: Prompt | null
   state: GameState
   instance: string
   exit?: Departure
@@ -22,9 +27,19 @@ export class History {
     if (!Number.isSafeInteger(capacity) || capacity < 0)
       throw new RangeError('rollback must be a non-negative safe integer')
   }
-  departure(instance: string, exit: Departure): void {
+  backlog(instance: string | undefined, live: () => Prompt | null): BacklogEntry[] {
+    return this.entries.slice(0, this.cursor + 1).map((entry, index) => ({
+      prompt: copy(
+        index === this.cursor && entry.instance === instance ? live() : (entry.prompt ?? null),
+      ),
+      exit: copy(index === this.cursor && !this.departed ? null : (entry.exit ?? null)),
+    }))
+  }
+  departure(instance: string, exit: Departure, prompt: Prompt | null): void {
     const entry = this.entries[this.cursor]
-    if (!entry || entry.instance !== instance || this.departed) return
+    if (!entry || entry.instance !== instance) return
+    entry.prompt = prompt
+    if (this.departed) return
     this.matched = entry.exit !== undefined && equal(entry.exit, exit)
     if (!this.matched) this.entries.length = this.cursor + 1
     entry.exit = exit
@@ -65,9 +80,14 @@ export class History {
       forward: at ? this.entries.length - this.cursor - 1 : 0,
     }
   }
-  move(direction: 'back' | 'forward', instance: string | undefined): GameState | undefined {
+  move(
+    direction: 'back' | 'forward',
+    instance: string | undefined,
+    steps = 1,
+  ): GameState | undefined {
     const at = this.at(instance)
-    const target = direction === 'back' ? this.cursor - (at ? 1 : 0) : at ? this.cursor + 1 : -1
+    const target =
+      direction === 'back' ? this.cursor - steps + (at ? 0 : 1) : at ? this.cursor + 1 : -1
     const entry = this.entries[target]
     if (!entry) return undefined
     this.cursor = target

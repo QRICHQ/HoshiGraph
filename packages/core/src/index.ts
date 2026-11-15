@@ -51,7 +51,7 @@ export {
   validatePreset,
   validatePresetVars,
 } from './vm/debug'
-export type { Departure } from './vm/history'
+export type { BacklogEntry, Departure } from './vm/history'
 export { type ReloadReport, reloadVm } from './vm/reload'
 export type * from './vm/save'
 export type * from './vm/state'

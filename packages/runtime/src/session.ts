@@ -4,12 +4,15 @@
  * drives it once per animation frame and owns everything the player sees.
  */
 import {
+  type BacklogEntry,
   createPluginHost,
   createRenderHost,
+  equal,
   isJsonValue,
   type JsonObject,
   type JsonValue,
   type PluginRuntime,
+  type PromptSite,
   type ReadonlyJson,
   type RenderFrame,
   type SaveData,
@@ -19,7 +22,13 @@ import {
   type VmOptions,
 } from '@hoshigraph/core'
 import type { DebugIssues, DebugSession, DevelopmentVm } from './debug'
-import { logicSettings, materializePreferences, validatePreference } from './preferences'
+import {
+  logicSettings,
+  materializePreferences,
+  type Settings,
+  sessionSettings,
+  validatePreference,
+} from './preferences'
 import type { GameStorage, GlobalData, Unlocks } from './storage'
 import type { BundleDiagnostic, GameBundle, ReloadReport } from './types'
 
@@ -53,6 +62,7 @@ export interface Session {
   startTitle(): TitleSession | null
   unlock(kind: keyof Unlocks, id: string): void
   unlocks(): ReadonlyJson<Unlocks>
+  readonly settings: Settings
   readonly runtime: PluginRuntime
   readonly preferences: ReadonlyJson<JsonObject>
   /**
@@ -64,7 +74,10 @@ export interface Session {
   restart(): void
   /** Throws when the save cannot be resumed (in dev mode a restartable save is restarted). */
   load(save: ReadonlyJson<SaveData>): void
-  rollback(): boolean
+  backlog(): BacklogEntry[]
+  rollback(steps?: number): boolean
+  playMode(): 'skip' | 'auto' | null
+  setPlayMode(mode: 'skip' | 'auto' | null): void
   rollforward(): boolean
   /**
    * Advances logical time by `dt` real milliseconds (unless paused or right after a restore) and
@@ -95,10 +108,11 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     return plugins.runtime()
   }
   let runtime = register(game)
+  let settings = sessionSettings(runtime.settings)
   let global: GlobalData | undefined = await storage.global.get()
   const unlocks: Unlocks = structuredClone(global?.unlocks ?? { cg: [], endings: [], music: [] })
   const titles = new Set<TitleSession>()
-  const preferences = materializePreferences(runtime.settings, global?.preferences)
+  const preferences = materializePreferences(settings, global?.preferences)
   let renderHost = createRenderHost({
     runtime,
     characters: game.definitions,
@@ -131,6 +145,37 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     }
   }
   let current: Vm | null = null
+  let playMode: 'skip' | 'auto' | null = null
+  let observed: {
+    instance: string
+    prompt: NonNullable<PromptSite['prompt']>
+    tick: number
+  } | null = null
+  function observe(vm: Vm): PromptSite | null {
+    const site = vm.prompt()
+    const prompt = site?.prompt
+    if (!site || !prompt?.default) observed = null
+    // Compare the full JSON prompt, including ready/show: a segment change resets the fallback
+    // clock, while freshly allocated but equal descriptions retain their first observed tick.
+    else if (
+      !observed ||
+      observed.instance !== site.instance ||
+      !equal({ ...observed.prompt }, { ...prompt })
+    )
+      observed = { instance: site.instance, prompt, tick: vm.state.clock.tick }
+    return site
+  }
+  function stopAtBoundary(vm: Vm, site: PromptSite | null): void {
+    if (
+      vm.status !== 'running' ||
+      (playMode === 'skip' &&
+        site &&
+        (!site.prompt?.default || (!vm.isRead(site.node.id) && !preferences.skipUnread)))
+    ) {
+      playMode = null
+      observed = null
+    }
+  }
   let restore = true,
     fraction = 0,
     disposed = false
@@ -178,6 +223,8 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     capture()
     current?.dispose()
     current = null
+    playMode = null
+    observed = null
   }
   function replaced(vm: Vm): void {
     current = vm
@@ -235,6 +282,9 @@ export async function createSession(options: SessionOptions): Promise<Session> {
 
   return {
     recording: () => (current ? (development?.recording() ?? null) : null),
+    get settings() {
+      return settings
+    },
     get runtime() {
       return runtime
     },
@@ -264,6 +314,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       if (!development) throw new Error('Reload is only available in development')
       if (disposed) throw new Error('Session is disposed')
       const nextRuntime = register(bundle)
+      const nextSettings = sessionSettings(nextRuntime.settings)
       const oldProgram = game.program
       const save = current?.save()
       const assets = [...new Set([...Object.keys(game.assets), ...Object.keys(bundle.assets)])]
@@ -273,7 +324,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
             game.assetHashes?.[name] !== bundle.assetHashes?.[name],
         )
         .sort()
-      const nextPreferences = materializePreferences(nextRuntime.settings, preferences)
+      const nextPreferences = materializePreferences(nextSettings, preferences)
       const nextHost = createRenderHost({
         runtime: nextRuntime,
         characters: bundle.definitions,
@@ -310,6 +361,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
         if (!Object.hasOwn(bundle, key)) delete game[key]
       Object.assign(game, bundle)
       runtime = nextRuntime
+      settings = nextSettings
       Object.assign(preferences, nextPreferences)
       renderHost = nextHost
       if (result) replaced(result.vm)
@@ -404,12 +456,22 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       } else
         throw new Error(`Save content changed; cannot resume. ${JSON.stringify(loaded.report)}`)
     },
-    rollback() {
-      if (!current?.rollback()) return false
+    backlog: () => current?.backlog() ?? [],
+    playMode: () => playMode,
+    setPlayMode(mode) {
+      playMode = mode
+      observed = null
+    },
+    rollback(steps = 1) {
+      playMode = null
+      observed = null
+      if (!current?.rollback(steps)) return false
       restore = true
       return true
     },
     rollforward() {
+      playMode = null
+      observed = null
       if (!current?.rollforward()) return false
       restore = true
       return true
@@ -417,13 +479,51 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     frame(dt, paused) {
       const vm = current
       if (!vm) return null
+      const skipping = playMode === 'skip' && !paused && !restore
+      let site: PromptSite | null = null
+      if (!paused && playMode) {
+        site = observe(vm)
+        stopAtBoundary(vm, site)
+      }
       if (!restore && !paused) {
-        const elapsed = dt + fraction
+        // C3.1 caps real frame time before the skip multiplier: skip can advance 1000 ticks.
+        const elapsed = Math.min(100, Math.max(0, dt)) * (playMode === 'skip' ? 10 : 1) + fraction
         const ticks = Math.floor(elapsed)
         fraction = elapsed - ticks
-        vm.advance(ticks)
+        if (playMode === 'auto' && site?.prompt?.default && observed) {
+          const now = vm.state.clock.tick
+          const fire = Math.max(
+            now,
+            Math.ceil((site.prompt.ready ?? observed.tick) + Number(preferences.autoDelay)),
+          )
+          if (fire <= now + ticks) {
+            vm.advance(fire - now)
+            // Timers/events may replace the prompt on the way to its deadline.
+            const atFire = observe(vm)
+            if (
+              atFire?.instance === site.instance &&
+              equal({ ...atFire.prompt }, { ...site.prompt })
+            ) {
+              vm.input(site.prompt.default)
+              vm.advance(0)
+              observe(vm)
+            }
+            vm.advance(now + ticks - vm.state.clock.tick)
+          } else vm.advance(ticks)
+        } else {
+          vm.advance(ticks)
+          if (playMode === 'skip') {
+            site = observe(vm)
+            stopAtBoundary(vm, site)
+            if (playMode === 'skip' && site?.prompt?.default) {
+              vm.input(site.prompt.default)
+              vm.advance(0)
+            }
+          }
+        }
       } else fraction = 0
-      const frame = renderHost.frame(vm, restore ? 'restore' : 'live')
+      if (!paused && playMode) stopAtBoundary(vm, observe(vm))
+      const frame = renderHost.frame(vm, restore || skipping ? 'restore' : 'live')
       if (vm.diagnostic !== lastDiagnostic) {
         const diagnostic = vm.diagnostic
         runtimeDiagnostics = runtimeDiagnostics.filter((issue) => issue !== vmIssue)
@@ -452,7 +552,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       )
     },
     setPreference(name, value) {
-      validatePreference(runtime.settings, name, value)
+      validatePreference(settings, name, value)
       preferences[name] = structuredClone(value)
       if (runtime.settings[name]?.logic && current) current.input({ kind: 'setting', name, value })
       schedule()
