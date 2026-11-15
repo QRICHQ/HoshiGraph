@@ -14,6 +14,12 @@ describe('input decisions', () => {
     expect(mapInput(event, { ...state, prompt: { kind: 'choice' } })).toBeNull()
     expect(mapInput({ ...event, blocked: true }, state)).toBeNull()
     expect(mapInput(event, { ...state, system: true })).toBeNull()
+    // Skipping: the gesture stops the skip, also during a wait without a prompt.
+    expect(mapInput(event, { ...state, skipping: true })).toEqual({ kind: 'stopSkip' })
+    expect(mapInput(event, { ...state, prompt: null, skipping: true })).toEqual({
+      kind: 'stopSkip',
+    })
+    expect(mapInput({ ...event, blocked: true }, { ...state, skipping: true })).toBeNull()
   })
   it.each<GameInput>([
     { kind: 'wheel', deltaY: -1, blocked: false },

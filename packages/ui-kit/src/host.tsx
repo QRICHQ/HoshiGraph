@@ -14,14 +14,27 @@ export interface UiHost {
     load(): void
     rollback(): void
     canRollback(): boolean
+    backlog(): void
+    /** Skip and auto are exclusive; toggling one on turns the other off (D182). */
+    playMode(): PlayMode
+    toggle(mode: 'skip' | 'auto'): void
   }
 }
+export type PlayMode = 'skip' | 'auto' | null
 
 const fallback: UiHost = {
   clock: createClock(),
   mode: () => 'live',
   inline: () => {},
-  actions: { save() {}, load() {}, rollback() {}, canRollback: () => false },
+  actions: {
+    save() {},
+    load() {},
+    rollback() {},
+    canRollback: () => false,
+    backlog() {},
+    playMode: () => null,
+    toggle() {},
+  },
 }
 export const HostContext: Context<UiHost> = createContext<UiHost>(fallback)
 

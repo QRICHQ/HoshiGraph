@@ -1,12 +1,18 @@
 /**
  * Browser shell (D169): DOM, Pixi stage, React UI root, audio, input and the system screen flow
- * `splash → title → game`, with menu / saveload / settings / gallery screens stacked over it.
+ * `splash → title → game`, with menu / saveload / settings / gallery / backlog screens over it.
  * VM lifecycle lives in `session.ts`; this file only asks it for frames and forwards actions.
  */
 import { computeViewport, type RenderFrame } from '@hoshigraph/core'
-import type { SaveSlotInfo, SettingsProps, SplashItem } from '@hoshigraph/plugin-sdk'
+import type {
+  BacklogEntry,
+  BacklogProps,
+  SaveSlotInfo,
+  SettingsProps,
+  SplashItem,
+} from '@hoshigraph/plugin-sdk'
 import { Stage } from '@hoshigraph/stage'
-import { createClock, defaultSlots, type UiHost, UiRoot } from '@hoshigraph/ui-kit'
+import { createClock, defaultSlots, type PlayMode, type UiHost, UiRoot } from '@hoshigraph/ui-kit'
 import { createElement } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -21,7 +27,7 @@ import { createIndexedDBStorage } from './storage'
 import type { GameHandle, StartGameOptions } from './types'
 
 type Phase = 'splash' | 'title' | 'game'
-type Screen = 'menu' | 'save' | 'load' | 'settings' | 'gallery'
+type Screen = 'menu' | 'save' | 'load' | 'settings' | 'gallery' | 'backlog'
 interface Confirmation {
   message: string
   confirm(): void
@@ -125,6 +131,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     externalErrors = false,
     knownVm: ReturnType<Session['vm']> = null
   let viewport = computeViewport({ screen: { w: 1, h: 1 } })
+  let shownPlayMode: PlayMode = null
   let raf = 0,
     lastTime: number | undefined
 
@@ -269,6 +276,38 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       dirty()
     }
   }
+  /**
+   * Backlog entries with prompts (D181), each with the rollback steps that reach it. The newest
+   * history entry is the current point unless the game has already left it (e.g. during a wait).
+   */
+  function backlog(): { entry: BacklogEntry; steps: number }[] {
+    const history = session.backlog()
+    const newest = history.length - 1
+    const left = history.at(-1)?.exit != null ? 1 : 0
+    return history.flatMap(({ prompt, exit }, index) =>
+      prompt
+        ? [
+            {
+              entry: {
+                kind: prompt.kind,
+                show: prompt.show ?? null,
+                options: (prompt.options ?? []).map((option) => ({
+                  label: option.label,
+                  input: option.input,
+                })),
+                input: exit?.kind === 'input' ? exit.input : null,
+              } as BacklogEntry,
+              steps: newest - index + left,
+            },
+          ]
+        : [],
+    )
+  }
+  function jump(steps: number): void {
+    back()
+    if (steps > 0 && !busy && session.rollback(steps)) errorText = null
+    dirty()
+  }
   function setPreference(name: string, value: Parameters<Session['setPreference']>[1]): void {
     try {
       session.setPreference(name, value)
@@ -313,6 +352,12 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       load: () => open('load'),
       rollback,
       canRollback: () => stack.length === 0 && (session.vm()?.history.back ?? 0) > 0,
+      backlog: () => open('backlog'),
+      playMode: () => session.playMode(),
+      toggle: (next) => {
+        session.setPlayMode(session.playMode() === next ? null : next)
+        dirty()
+      },
     },
   }
 
@@ -354,6 +399,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
               save: () => open('save'),
               load: () => open('load'),
               settings: () => open('settings'),
+              backlog: () => open('backlog'),
               title: () => ask('返回标题画面？未保存的进度将会丢失。', () => enter('title')),
               close: back,
             },
@@ -378,7 +424,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
             slot: 'system.settings',
             props: {
               groups: settingGroups(
-                session.runtime.settings,
+                session.settings,
                 session.preferences,
                 setPreference,
                 fullscreenGroup(),
@@ -387,6 +433,19 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
             },
           })
           break
+        case 'backlog': {
+          const items = backlog()
+          entries.push({
+            key,
+            slot: 'system.backlog',
+            props: {
+              entries: items.map((item) => item.entry),
+              jump: (index: number) => jump(items[index]?.steps ?? 0),
+              close: back,
+            } satisfies BacklogProps,
+          })
+          break
+        }
         case 'gallery': {
           const unlocked = session.unlocks()
           entries.push({
@@ -523,6 +582,10 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       }
     }
     const next = nextFrame(dt)
+    if (session.playMode() !== shownPlayMode) {
+      shownPlayMode = session.playMode()
+      shellDirty = true
+    }
     if (next) {
       mode = next.mode
       if (mode === 'restore') uiGeneration++
@@ -561,6 +624,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       system,
       back: vm?.history.back ?? 0,
       forward: vm?.history.forward ?? 0,
+      skipping: session.playMode() === 'skip',
     })
     if (!decision) return
     original.preventDefault()
@@ -569,6 +633,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       if (vm) open('menu')
     } else if (decision.kind === 'rollback') rollback()
     else if (decision.kind === 'rollforward') session.rollforward()
+    else if (decision.kind === 'stopSkip') session.setPlayMode(null)
     else if (decision.kind === 'input') vm?.input(decision.input)
   }
   const blocked = (event: Event): boolean =>

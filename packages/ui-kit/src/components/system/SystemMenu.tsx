@@ -8,6 +8,7 @@ export function SystemMenu(props: MenuProps): ReactNode {
     ['存档', props.save],
     ['读档', props.load],
     ['设置', props.settings],
+    ['历史记录', props.backlog],
     ['返回标题', props.title],
     ['返回游戏', props.close],
   ]

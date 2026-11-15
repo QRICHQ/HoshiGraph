@@ -9,7 +9,15 @@ const host: UiHost = {
   clock: createClock(),
   mode: () => 'live',
   inline: () => {},
-  actions: { save() {}, load() {}, rollback() {}, canRollback: () => false },
+  actions: {
+    save() {},
+    load() {},
+    rollback() {},
+    canRollback: () => false,
+    backlog() {},
+    playMode: () => null,
+    toggle() {},
+  },
 }
 const Box = ({ name }: { name: string }) => <button type="button">{name}</button>
 const slots = { 'dialog.choice': Box, 'system.menu': Box, 'system.confirm': Box }

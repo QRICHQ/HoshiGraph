@@ -4,6 +4,7 @@ import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { Choice } from './components/Choice'
 import { InputBox } from './components/InputBox'
 import { QuickMenu } from './components/QuickMenu'
+import { Backlog } from './components/system/Backlog'
 import { Confirm } from './components/system/Confirm'
 import { Gallery } from './components/system/Gallery'
 import { SaveLoad } from './components/system/SaveLoad'
@@ -31,6 +32,7 @@ export const defaultSlots: SlotComponents = {
   'system.saveload': SaveLoad,
   'system.settings': Settings,
   'system.gallery': Gallery,
+  'system.backlog': Backlog,
   'system.confirm': Confirm,
 }
 

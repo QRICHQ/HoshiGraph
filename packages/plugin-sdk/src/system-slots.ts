@@ -35,6 +35,7 @@ export interface MenuProps {
   save(): void
   load(): void
   settings(): void
+  backlog(): void
   /** Return to title; the shell asks for confirmation first. */
   title(): void
   close(): void
@@ -80,6 +81,26 @@ export interface GalleryProps {
   close(): void
 }
 
+/**
+ * One interaction point of the rollback history (D181). The shell does not interpret `show`:
+ * it is the producing command's prompt description (std-vn: `say`, `choice`, `input`).
+ */
+export interface BacklogEntry {
+  kind: string
+  show: unknown
+  /** The prompt's options with their inputs, so a component can tell which one was taken. */
+  options: { label: string; input: Record<string, unknown> }[]
+  /** The input that left this point; `null` for the current point or one left otherwise. */
+  input: Record<string, unknown> | null
+}
+export interface BacklogProps {
+  /** Oldest first; the last entry is the most recent interaction point. */
+  entries: BacklogEntry[]
+  /** Rolls back to `entries[index]` and closes the backlog. */
+  jump(index: number): void
+  close(): void
+}
+
 export interface ConfirmProps {
   message: string
   confirm(): void
@@ -92,6 +113,7 @@ export interface SystemSlotProps {
   'system.menu': MenuProps
   'system.saveload': SaveLoadProps
   'system.settings': SettingsProps
+  'system.backlog': BacklogProps
   'system.gallery': GalleryProps
   'system.confirm': ConfirmProps
 }

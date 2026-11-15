@@ -8,13 +8,19 @@ export type GameInput =
   | { kind: 'context'; blocked: boolean }
 export type InputDecision =
   | { kind: 'input'; input: Input }
-  | { kind: 'rollback' | 'rollforward' | 'close' | 'menu' }
+  | { kind: 'rollback' | 'rollforward' | 'close' | 'menu' | 'stopSkip' }
   | null
 
 /** DOM-independent decisions; a wait with no prompt never synthesizes an advance. */
 export function mapInput(
   event: GameInput,
-  state: { prompt: Prompt | null; system: boolean; back: number; forward: number },
+  state: {
+    prompt: Prompt | null
+    system: boolean
+    back: number
+    forward: number
+    skipping?: boolean
+  },
 ): InputDecision {
   // Escape and right click go one level back, or open the system menu during play.
   if (event.kind === 'context' || (event.kind === 'key' && event.key === 'Escape'))
@@ -34,5 +40,7 @@ export function mapInput(
     forward ||
     (event.kind === 'click' && event.button === 0) ||
     (event.kind === 'key' && [' ', 'Enter'].includes(event.key))
+  // While skipping, an advance gesture only stops the skip, even during a wait (D182).
+  if (advance && state.skipping) return { kind: 'stopSkip' }
   return advance && state.prompt?.default ? { kind: 'input', input: state.prompt.default } : null
 }

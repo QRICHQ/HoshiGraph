@@ -227,6 +227,11 @@
   opacity: 0.4;
   cursor: default;
 }
+.hg-quickmenu button[aria-pressed="true"] {
+  color: #1a1a24;
+  background: var(--hg-accent);
+  border-color: var(--hg-accent);
+}
 
 /* System screens cover the whole visible area. */
 .hg-screen {
@@ -737,4 +742,91 @@
   display: flex;
   justify-content: center;
   gap: 32px;
+}
+
+/* Backlog: a scrolling log inside the screen, newest at the bottom (D181). */
+.hg-backlog {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.hg-backlog-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 24px 0 0;
+  scrollbar-color: var(--hg-panel-edge) transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hg-backlog-entry {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 32px;
+  align-items: baseline;
+  text-align: left;
+  font: inherit;
+  font-size: 30px;
+  line-height: 1.6;
+  color: var(--hg-text-color);
+  padding: 18px 28px;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.hg-backlog-entry:hover,
+.hg-backlog-entry:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--hg-panel-edge);
+  outline: none;
+}
+.hg-backlog-entry[data-current] {
+  cursor: default;
+  background: rgba(255, 255, 255, 0.04);
+}
+.hg-backlog-speaker {
+  grid-column: 1;
+  text-align: right;
+  color: var(--hg-accent);
+}
+.hg-backlog-text,
+.hg-backlog-options {
+  grid-column: 2;
+  white-space: pre-wrap;
+}
+.hg-backlog-answer {
+  grid-column: 2;
+  color: var(--hg-accent);
+}
+.hg-backlog-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  opacity: 0.55;
+}
+.hg-backlog-options li::before {
+  content: "";
+  display: inline-block;
+  width: 1.2em;
+}
+.hg-backlog-options li[data-picked] {
+  color: var(--hg-accent);
+}
+.hg-backlog-options li[data-picked]::before {
+  content: "▸";
+}
+.hg-backlog-options:has([data-picked]) {
+  opacity: 1;
+}
+.hg-backlog-options:has([data-picked]) li:not([data-picked]) {
+  opacity: 0.45;
+}
+.hg-backlog-empty {
+  font-size: 30px;
+  opacity: 0.6;
 }
