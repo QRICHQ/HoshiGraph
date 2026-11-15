@@ -275,8 +275,8 @@ const verified = replay(file, content)
 
 ## 开发恢复与预设（D165 / D166）
 
-`reloadVm(oldProgram, newOptions, save)` 复用 `Vm.load`，返回 `{ vm, report }`；`report` 包含 `how`（`exact` / `successor` / `label-restart` / `full-restart`）、英文原因、主执行流位置 `at` 和首次读档的完整 `load` 报告。仅最内层节点在新 IR 中完全消失、所在容器精确匹配时，按旧 IR 同级顺序寻找后继；新插入的节点不参与查找，移动节点不会被当作删除。后继尚未执行；无后继则完成该子容器。挂载失败完全重启并报告原诊断。
+`reloadVm(oldProgram, newOptions, save, sourceLines?)` 复用 `Vm.load`，返回 `{ vm, report }`；`report` 包含 `how`（`exact` / `successor` / `label-restart` / `full-restart`）、英文原因、主执行流位置 `at`（有行号表时含 `line` / `col`）和首次读档的完整 `load` 报告。仅最内层节点在新 IR 中完全消失、所在容器精确匹配时，按旧 IR 同级顺序寻找后继；新插入的节点不参与查找，移动节点不会被当作删除。后继尚未执行；无后继则完成该子容器。挂载失败完全重启并报告原诊断。
 
-`VmOptions.keepDeletedVars` 保留已删除的 `@state`（普通读档默认丢弃）；`deferExecution` 让读档只恢复挂载，把可运行语句留到下一次 `advance`。两项均为可选录制选项，重放保留相同语义；旧录制不受影响。`sourceLines` 可提供各文件的 UTF-16 行起点，供开发报告定位。
+`VmOptions.keepDeletedVars` 保留已删除的 `@state`（普通读档默认丢弃）；`deferExecution` 让读档只恢复挂载，把可运行语句留到下一次 `advance`。两项均为可选录制选项，重放保留相同语义；旧录制不受影响。`sourceLines` 不属于 `VmOptions`，独立提供各文件的 UTF-16 行起点，供开发报告定位。
 
-纯函数 `patchState`、`jumpState`、`applyPreset` 不修改输入：补丁按变量名或切片名替换值；预设从执行入口前的全新状态叠加，`persistent` 表示持久变量映射。未知 `@state` / `@persistent` 名称统一列出并拒绝。跳转仅接受无参数标签，保留变量、切片和玩法状态，重建主执行流并清空旧执行流、锁、计时器与队列。`executionWhere` 输出执行流、调用帧、活动链、前台锁及源码位置。
+纯函数 `patchState`、`jumpState`、`applyPreset` 不修改输入：补丁按变量名或切片名替换值；预设从执行入口前的全新状态叠加，`persistent` 表示持久变量映射。未知 `@state` / `@persistent` 名称统一列出并拒绝。跳转仅接受无参数标签，保留变量、切片和玩法状态，重建主执行流并清空旧执行流、锁、计时器与队列。`executionWhere` 返回 `ExecutionWhere`，输出执行流、调用帧、活动链（含 IR 指令名 `op`）、前台锁及源码位置。`sourceLocation(program, src, sourceLines?)` 返回 `SourceLocation { file, line, col, offset }`，行列从 1 开始，列与偏移按 UTF-16 计数；无行号表时按单行处理。

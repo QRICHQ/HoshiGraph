@@ -4,13 +4,56 @@ import { RUNTIME_VERSION } from '../version'
 import { frameAt, locate } from './path'
 import type { SaveData } from './save'
 import {
+  type Activation,
   copy,
+  type Fiber,
+  type Frame,
   initial,
   type JsonObject,
   type PersistentState,
   type ReadonlyJson,
   type VmOptions,
 } from './state'
+
+export interface SourceLocation {
+  file: string
+  line: number
+  /** One-based UTF-16 column. */
+  col: number
+  offset: number
+}
+interface ExecutionActivation extends ReadonlyJson<Activation> {
+  source: SourceLocation
+  op: string
+}
+interface ExecutionFrame extends Omit<ReadonlyJson<Frame>, 'path'> {
+  source: SourceLocation
+  path: ExecutionActivation[]
+}
+interface ExecutionFiber extends Omit<ReadonlyJson<Fiber>, 'frames'> {
+  frames: ExecutionFrame[]
+}
+export interface ExecutionWhere {
+  foreground: string[]
+  fibers: ExecutionFiber[]
+}
+
+/** Without a line table, treat the source as a single UTF-16 line. */
+export function sourceLocation(
+  program: IRProgram,
+  src: { f: number; s: number },
+  lines: Record<string, number[]> = {},
+): SourceLocation {
+  const file = program.files[src.f] ?? '<unknown>'
+  const starts = lines[file]
+  const index = starts?.findLastIndex((start) => start <= src.s) ?? -1
+  return {
+    file,
+    line: Math.max(0, index) + 1,
+    col: src.s - (starts?.[index] ?? 0) + 1,
+    offset: src.s,
+  }
+}
 
 export interface StatePatch {
   vars?: JsonObject
@@ -111,16 +154,8 @@ export function executionWhere(
   program: IRProgram,
   save: ReadonlyJson<SaveData>,
   lines: Record<string, number[]> = {},
-): unknown {
-  const location = (src: { f: number; s: number }) => {
-    const file = program.files[src.f] ?? '<unknown>'
-    const starts = lines[file]
-    return {
-      file,
-      line: starts ? starts.filter((start) => start <= src.s).length : 1,
-      offset: src.s,
-    }
-  }
+): ExecutionWhere {
+  const location = (src: { f: number; s: number }) => sourceLocation(program, src, lines)
   return {
     foreground: [...save.state.foreground],
     fibers: save.state.fibers.map((fiber) => ({
@@ -128,10 +163,10 @@ export function executionWhere(
       frames: fiber.frames.map((frame) => ({
         ...frame,
         source: location(program.labels[frame.label]?.src ?? { f: 0, s: 0 }),
-        path: frame.path.map((act, depth) => ({
-          ...act,
-          source: location(locate(program, frame, depth).node.src),
-        })),
+        path: frame.path.map((act, depth) => {
+          const { node } = locate(program, frame, depth)
+          return { ...act, source: location(node.src), op: node.op }
+        }),
       })),
     })),
   }

@@ -138,8 +138,6 @@ export interface VmLogEntry {
 }
 export type CharacterTable = Record<string, { name?: string; groups: Record<string, string[]> }>
 export interface VmOptions {
-  /** Optional UTF-16 line-start offsets supplied by development tooling. */
-  sourceLines?: Record<string, number[]>
   characters?: CharacterTable
   program: IRProgram
   commands: Record<string, CommandDefinition>

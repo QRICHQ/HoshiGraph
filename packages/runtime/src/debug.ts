@@ -1,5 +1,6 @@
 import {
   applyPreset,
+  type ExecutionWhere,
   executionWhere,
   type JsonObject,
   jumpState,
@@ -10,11 +11,40 @@ import {
   type Recording,
   reloadVm,
   type SaveData,
+  type StatePatch,
   type StatePreset,
+  sourceLocation,
   type Vm,
   type VmOptions,
+  type VmSnapshot,
   validatePreset,
 } from '@hoshigraph/core'
+import type { BundleDiagnostic, ReloadReport } from './types'
+
+export interface ProgramOutline {
+  labels: { name: string; file: string; line: number; params: number }[]
+  vars: JsonObject
+  persistent: JsonObject
+  slices: string[]
+}
+export interface DebugIssues {
+  compile: BundleDiagnostic[]
+  runtime: BundleDiagnostic[]
+}
+export type DebugMethods = {
+  'state.get': { params: Record<string, never>; result: VmSnapshot }
+  'state.set': { params: StatePatch; result: null }
+  'exec.where': { params: Record<string, never>; result: ExecutionWhere }
+  'exec.jump': { params: { label: string; preset?: string }; result: null }
+  'program.outline': { params: Record<string, never>; result: ProgramOutline }
+  'presets.list': { params: Record<string, never>; result: string[] }
+  'presets.apply': { params: { name: string }; result: null }
+  'presets.save': { params: { name: string; from?: string }; result: null }
+}
+export type DebugNotifications = {
+  diagnostic: DebugIssues
+  reloaded: ReloadReport
+}
 
 export interface PresetStore {
   list(): Promise<string[]>
@@ -35,10 +65,9 @@ export class DebugError extends Error {
     super(message)
   }
 }
-export interface DebugNotification {
-  method: 'diagnostic' | 'reloaded'
-  params: unknown
-}
+export type DebugNotification = {
+  [M in keyof DebugNotifications]: { method: M; params: DebugNotifications[M] }
+}[keyof DebugNotifications]
 
 /** Shared in-page and JSON-RPC dispatcher. It never writes a live VM state. */
 export class DebugSession {
@@ -52,8 +81,18 @@ export class DebugSession {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
   }
-  notify(method: DebugNotification['method'], params: unknown): void {
-    for (const listener of this.listeners) listener({ method, params })
+  notify(
+    ...[method, params]: {
+      [M in keyof DebugNotifications]: [method: M, params: DebugNotifications[M]]
+    }[keyof DebugNotifications]
+  ): void {
+    for (const listener of this.listeners) listener({ method, params } as DebugNotification)
+  }
+  async call<M extends keyof DebugMethods>(
+    method: M,
+    params: DebugMethods[M]['params'],
+  ): Promise<DebugMethods[M]['result']> {
+    return (await this.handle(method, params)) as DebugMethods[M]['result']
   }
   async handle(method: string, params: unknown): Promise<unknown> {
     if (
@@ -62,6 +101,7 @@ export class DebugSession {
         'state.set',
         'exec.where',
         'exec.jump',
+        'program.outline',
         'presets.list',
         'presets.apply',
         'presets.save',
@@ -93,6 +133,22 @@ export class DebugSession {
       }
       const options = this.target.options()
       switch (method) {
+        case 'program.outline': {
+          fields()
+          const lines = this.target.lines()
+          const outline: ProgramOutline = {
+            labels: Object.values(options.program.labels)
+              .map((label) => {
+                const { file, line } = sourceLocation(options.program, label.src, lines)
+                return { name: label.name, file, line, params: label.params.length }
+              })
+              .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line)),
+            vars: options.program.state,
+            persistent: options.program.persistent,
+            slices: Object.keys(options.slices ?? {}).sort(),
+          }
+          return structuredClone(outline)
+        }
         case 'state.get': {
           fields()
           const vm = current()
@@ -206,7 +262,7 @@ export function createDevelopmentVm(): DevelopmentVm {
   }
   return {
     ...factory,
-    reload: (old, options, save) => reloadVm(old, options, save, factory),
+    reload: (old, options, save, sourceLines) => reloadVm(old, options, save, sourceLines, factory),
     recording: () => recorder?.recording() ?? null,
   }
 }

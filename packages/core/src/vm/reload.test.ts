@@ -13,6 +13,28 @@ function required<T>(value: T | undefined): T {
   return value
 }
 const say = (id: string, text = id) => node(id, 'p.say', { text: { lit: text } })
+
+it('accepts source lines separately from VM options for reload report positions', () => {
+  const old = program([
+    node(
+      'a',
+      'p.say',
+      { text: { lit: 'Hello' } },
+      {
+        src: { f: 0, s: 13, e: 20 },
+      },
+    ),
+  ])
+  const vm = Vm.start(options(old, commands))
+  const result = reloadVm(old, options(old, commands), vm.save(), { 'test.hoshi': [0, 10] })
+  expect(result.report.at).toEqual({ label: 'start', file: 'test.hoshi', line: 2, col: 4 })
+  expect(reloadVm(old, options(old, commands), vm.save()).report.at).toEqual({
+    label: 'start',
+    file: 'test.hoshi',
+  })
+  vm.dispose()
+  result.vm.dispose()
+})
 function running(body = [say('a'), say('b'), end]) {
   const old = program(body, { score: 1, removed: 7 })
   const vm = Vm.start(options(old, commands))

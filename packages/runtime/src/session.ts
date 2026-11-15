@@ -13,10 +13,12 @@ import {
   type ReadonlyJson,
   type RenderFrame,
   type SaveData,
+  type SourceLocation,
+  sourceLocation,
   Vm,
   type VmOptions,
 } from '@hoshigraph/core'
-import type { DebugSession, DevelopmentVm } from './debug'
+import type { DebugIssues, DebugSession, DevelopmentVm } from './debug'
 import { logicSettings, materializePreferences, validatePreference } from './preferences'
 import type { GameStorage, GlobalData, Unlocks } from './storage'
 import type { BundleDiagnostic, GameBundle, ReloadReport } from './types'
@@ -43,6 +45,9 @@ export interface TitleSession {
 export interface Session {
   reload(bundle: GameBundle): ReloadReport
   diagnostics(list: BundleDiagnostic[]): string | null
+  report(issue: BundleDiagnostic): void
+  issues(): DebugIssues
+  source(src: { f: number; s: number }): SourceLocation
   debug(): DebugSession
   recording(): import('@hoshigraph/core').Recording | null
   startTitle(): TitleSession | null
@@ -103,11 +108,17 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     },
   })
   const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0
-  function vmOptions(): VmOptions {
+  function vmOptions(bundle = game): VmOptions {
     return {
-      ...game,
+      program: bundle.program,
+      entry: bundle.entry,
+      characters: bundle.characters,
+      data: bundle.data,
+      content: bundle.content,
+      game: bundle.game,
+      migrate: bundle.migrate,
       commands: runtime.commands,
-      functions: { ...runtime.functions, ...game.functions },
+      functions: { ...runtime.functions, ...bundle.functions },
       slices: runtime.slices,
       seed,
       dev,
@@ -172,15 +183,32 @@ export async function createSession(options: SessionOptions): Promise<Session> {
     current = vm
     restore = true
     fraction = 0
-    lastDiagnostic = undefined
+    clearRuntime()
     lastPersistent = vm.persistent
     lastRead = vm.readIds().length
     schedule()
   }
   let lastDiagnostic: Vm['diagnostic']
-  let diagnostics: BundleDiagnostic[] = []
+  let vmIssue: BundleDiagnostic | undefined
+  let compileDiagnostics: BundleDiagnostic[] = []
+  let runtimeDiagnostics: BundleDiagnostic[] = []
   let debug: DebugSession | undefined
   let development: DevelopmentVm | undefined
+  function source(src: { f: number; s: number }): SourceLocation {
+    return sourceLocation(game.program, src, game.sourceLines)
+  }
+  function issues(): DebugIssues {
+    return structuredClone({ compile: compileDiagnostics, runtime: runtimeDiagnostics })
+  }
+  function notifyIssues(): void {
+    debug?.notify('diagnostic', issues())
+  }
+  function clearRuntime(): void {
+    runtimeDiagnostics = []
+    lastDiagnostic = undefined
+    vmIssue = undefined
+    notifyIssues()
+  }
   if (import.meta.env.DEV && dev) {
     const { DebugSession, createDevelopmentVm } = await import('./debug')
     development = createDevelopmentVm()
@@ -215,10 +243,10 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       return debug
     },
     diagnostics(list) {
-      diagnostics = structuredClone(list)
-      debug?.notify('diagnostic', diagnostics)
-      return diagnostics.length
-        ? diagnostics
+      compileDiagnostics = structuredClone(list)
+      notifyIssues()
+      return compileDiagnostics.length
+        ? compileDiagnostics
             .map(
               (item) =>
                 `${item.file ?? ''}${item.line === undefined ? '' : `:${item.line}:${item.col ?? 1}`}: ${item.severity} ${item.code}: ${item.message}`,
@@ -226,6 +254,12 @@ export async function createSession(options: SessionOptions): Promise<Session> {
             .join('\n')
         : null
     },
+    report(issue) {
+      runtimeDiagnostics.push(structuredClone(issue))
+      notifyIssues()
+    },
+    issues,
+    source,
     reload(bundle) {
       if (!development) throw new Error('Reload is only available in development')
       if (disposed) throw new Error('Session is disposed')
@@ -252,10 +286,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
         ? development.reload(
             oldProgram,
             {
-              ...vmOptions(),
-              ...bundle,
-              game: bundle.game,
-              migrate: bundle.migrate,
+              ...vmOptions(bundle),
               commands: nextRuntime.commands,
               functions: { ...nextRuntime.functions, ...bundle.functions },
               slices: nextRuntime.slices,
@@ -263,6 +294,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
               host: nextHost.hooks,
             },
             save,
+            bundle.sourceLines,
           )
         : null
       retire()
@@ -281,6 +313,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       Object.assign(preferences, nextPreferences)
       renderHost = nextHost
       if (result) replaced(result.vm)
+      else clearRuntime()
       const report: ReloadReport = result
         ? { ...result.report, assets }
         : {
@@ -391,19 +424,15 @@ export async function createSession(options: SessionOptions): Promise<Session> {
         vm.advance(ticks)
       } else fraction = 0
       const frame = renderHost.frame(vm, restore ? 'restore' : 'live')
-      if (vm.diagnostic && vm.diagnostic !== lastDiagnostic) {
+      if (vm.diagnostic !== lastDiagnostic) {
         const diagnostic = vm.diagnostic
-        const file = game.program.files[diagnostic.src.f] ?? '<unknown>'
-        debug?.notify('diagnostic', [
-          {
-            ...diagnostic,
-            severity: 'error',
-            file,
-            line:
-              game.sourceLines?.[file]?.filter((start) => start <= diagnostic.src.s).length ?? 1,
-          },
-        ])
+        runtimeDiagnostics = runtimeDiagnostics.filter((issue) => issue !== vmIssue)
+        vmIssue = diagnostic
+          ? { ...diagnostic, severity: 'error', ...source(diagnostic.src) }
+          : undefined
+        if (vmIssue) runtimeDiagnostics.push(vmIssue)
         lastDiagnostic = diagnostic
+        notifyIssues()
       }
       restore = false
       const read = vm.readIds().length

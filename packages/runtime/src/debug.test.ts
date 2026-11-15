@@ -130,14 +130,16 @@ it('publishes only the two protocol notifications and supports unsubscribe', () 
   const { debug } = fixture()
   const listener = vi.fn()
   const off = debug.subscribe(listener)
-  debug.notify('diagnostic', [])
-  debug.notify('reloaded', { how: 'exact' })
+  const issues = { compile: [], runtime: [] }
+  const report = { how: 'exact', reason: 'Unchanged', at: null, load: null, assets: [] } as const
+  debug.notify('diagnostic', issues)
+  debug.notify('reloaded', { ...report, assets: [] })
   expect(listener.mock.calls).toEqual([
-    [{ method: 'diagnostic', params: [] }],
-    [{ method: 'reloaded', params: { how: 'exact' } }],
+    [{ method: 'diagnostic', params: issues }],
+    [{ method: 'reloaded', params: report }],
   ])
   off()
-  debug.notify('diagnostic', [])
+  debug.notify('diagnostic', issues)
   expect(listener).toHaveBeenCalledTimes(2)
 })
 
@@ -156,12 +158,63 @@ it('restarts recordings at the successor save and replays retained deleted varia
   vm.advance(10)
   expect(runtime.recording()?.entries).toHaveLength(1)
   const next = program([node('next', 'p.wait'), end])
-  const loaded = runtime.reload(old, options(next, commands), vm.save())
+  const loaded = runtime.reload(old, options(next, commands), vm.save(), { 'test.hoshi': [0, 1] })
   expect(loaded.report.how).toBe('successor')
+  expect(loaded.report.at).toMatchObject({ file: 'test.hoshi', line: 2, col: 1 })
   const recording = runtime.recording()
   expect(recording?.entries).toEqual([])
   expect(recording?.options).toMatchObject({ keepDeletedVars: true, deferExecution: true })
   expect(recording?.initial.save?.state.vars.removed).toBe(7)
   loaded.vm.advance(5)
   expect(replay(runtime.recording(), { program: next, commands }).ok).toBe(true)
+})
+
+it('returns program defaults rather than live values through the typed protocol', async () => {
+  const { debug, vm } = fixture()
+  await debug.call('state.set', { vars: { score: 42 }, persistent: { cleared: true } })
+  expect((await debug.call('state.get', {})).state.vars.score).toBe(42)
+  const outline = await debug.call('program.outline', {})
+  expect(outline).toEqual({
+    labels: [
+      { name: 'start', file: 'test.hoshi', line: 1, params: 0 },
+      { name: 'parameterized', file: 'test.hoshi', line: 1, params: 1 },
+      { name: 'other', file: 'test.hoshi', line: 3, params: 0 },
+    ],
+    vars: { score: 0 },
+    persistent: { cleared: false },
+    slices: ['inventory'],
+  })
+  outline.vars.score = -1
+  expect((await debug.call('program.outline', {})).vars.score).toBe(0)
+  await expect(debug.handle('program.outline', { unknown: true })).rejects.toMatchObject({
+    code: -32602,
+  })
+  vm().dispose()
+})
+
+it('outlines labels in file and line order without a running VM', async () => {
+  const ir = program([], { score: 0 })
+  ir.files = ['a.hoshi', 'z.hoshi']
+  ir.labels = {
+    z: { name: 'z', params: [], src: { f: 1, s: 0, e: 1 }, body: [] },
+    later: { name: 'later', params: ['a', 'b'], src: { f: 0, s: 20, e: 21 }, body: [] },
+    first: { name: 'first', params: [], src: { f: 0, s: 0, e: 1 }, body: [] },
+  }
+  const debug = new DebugSession({
+    vm: () => null,
+    options: () => options(ir),
+    lines: () => ({ 'a.hoshi': [0, 10, 20] }),
+    restore: vi.fn(),
+  })
+  expect(await debug.call('program.outline', {})).toEqual({
+    labels: [
+      { name: 'first', file: 'a.hoshi', line: 1, params: 0 },
+      { name: 'later', file: 'a.hoshi', line: 3, params: 2 },
+      { name: 'z', file: 'z.hoshi', line: 1, params: 0 },
+    ],
+    vars: { score: 0 },
+    persistent: {},
+    slices: [],
+  })
+  await expect(debug.call('state.get', {})).rejects.toMatchObject({ code: -32000 })
 })

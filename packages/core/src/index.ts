@@ -40,11 +40,14 @@ export type { Rect, ScaleMode, Size, Viewport, ViewportOptions } from './render/
 export { computeViewport, DESIGN, toDesign } from './render/viewport'
 export {
   applyPreset,
+  type ExecutionWhere,
   executionWhere,
   jumpState,
   patchState,
+  type SourceLocation,
   type StatePatch,
   type StatePreset,
+  sourceLocation,
   validatePreset,
   validatePresetVars,
 } from './vm/debug'

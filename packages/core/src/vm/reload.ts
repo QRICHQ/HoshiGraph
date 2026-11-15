@@ -1,4 +1,5 @@
 import { type IRNode, type IRProgram, renameLabel } from '@hoshigraph/script'
+import { sourceLocation } from './debug'
 import { activation, childList, locate } from './path'
 import type { LoadReport, SaveData } from './save'
 import { copy, type ReadonlyJson, type VmOptions } from './state'
@@ -7,7 +8,7 @@ import { Vm } from './vm'
 export interface ReloadReport {
   how: 'exact' | 'successor' | 'label-restart' | 'full-restart'
   reason: string
-  at: { label: string; file: string; line?: number } | null
+  at: { label: string; file: string; line?: number; col?: number } | null
   load: LoadReport
 }
 
@@ -83,6 +84,7 @@ export function reloadVm(
   old: IRProgram,
   options: VmOptions,
   save: ReadonlyJson<SaveData>,
+  sourceLines: Record<string, number[]> = {},
   factory: Pick<typeof Vm, 'start' | 'load'> = Vm,
 ): { vm: Vm; report: ReloadReport } {
   let migrated = save
@@ -149,11 +151,10 @@ export function reloadVm(
           ? {
               label: frame.label,
               file: options.program.files[src.f] ?? '<unknown>',
-              ...(options.sourceLines?.[options.program.files[src.f] ?? '']
+              ...(sourceLines[options.program.files[src.f] ?? '']
                 ? {
-                    line: options.sourceLines[options.program.files[src.f] ?? '']?.filter(
-                      (start) => start <= src.s,
-                    ).length,
+                    line: sourceLocation(options.program, src, sourceLines).line,
+                    col: sourceLocation(options.program, src, sourceLines).col,
                   }
                 : {}),
             }

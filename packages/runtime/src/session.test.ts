@@ -1,4 +1,4 @@
-import type { PluginDefinition, ReadonlyJson, VmOptions } from '@hoshigraph/core'
+import { type PluginDefinition, type ReadonlyJson, Vm, type VmOptions } from '@hoshigraph/core'
 import { expect, it, vi } from 'vitest'
 import { node, program } from '../../core/src/vm/test-support'
 import { createSession } from './session'
@@ -234,6 +234,7 @@ it('reloads without creating a title-screen game VM and reports changed asset co
   const next = bundle()
   next.assets = { bg: '/assets/bg.png', added: '/assets/new.png' }
   next.assetHashes = { bg: 'new', added: 'new' }
+  next.program.state = { added: true }
   const notify = vi.fn()
   session.debug().subscribe(notify)
   expect(session.reload(next)).toMatchObject({
@@ -242,6 +243,10 @@ it('reloads without creating a title-screen game VM and reports changed asset co
     assets: ['added', 'bg', 'removed'],
   })
   expect(session.vm()).toBeNull()
+  expect(await session.debug().call('program.outline', {})).toMatchObject({
+    vars: { added: true },
+    slices: ['p'],
+  })
   session.restart()
   const old = session.vm()
   session.frame(0, false)
@@ -260,4 +265,168 @@ it('reloads without creating a title-screen game VM and reports changed asset co
   ).toContain('main.hoshi:3:2')
   expect(session.diagnostics([])).toBeNull()
   await session.dispose()
+})
+
+it('combines compile and runtime diagnostics, maps VM columns and clears runtime errors on restart', async () => {
+  const game = bundle()
+  const wait = node('park', 'p.wait', {}, { src: { f: 0, s: 13, e: 20 } })
+  game.program = program([wait])
+  game.sourceLines = { 'test.hoshi': [0, 10] }
+  game.plugins = [
+    {
+      meta: { version: '1' },
+      definition: {
+        id: 'p',
+        setup(api) {
+          api.command('wait', {
+            foreground: true,
+            run: (ctx) => ctx.park(null),
+            wake() {
+              throw new Error('Wake failed')
+            },
+          })
+        },
+      },
+    },
+  ]
+  const session = await createSession({
+    game,
+    storage: createMemoryStorage(),
+    dev: true,
+    onError: vi.fn(),
+  })
+  const notify = vi.fn()
+  session.debug().subscribe(notify)
+  expect(session.issues()).toEqual({ compile: [], runtime: [] })
+  const compile = [
+    {
+      code: 'HS5401',
+      severity: 'error',
+      message: 'Compile failed',
+      file: 'test.hoshi',
+      line: 2,
+      col: 1,
+    },
+  ]
+  expect(session.diagnostics(compile)).toContain('test.hoshi:2:1: error HS5401: Compile failed')
+  expect(notify).toHaveBeenLastCalledWith({
+    method: 'diagnostic',
+    params: { compile, runtime: [] },
+  })
+  session.restart()
+  session.frame(0, false)
+  session.vm()?.input({ kind: 'advance' })
+  session.frame(0, false)
+  const diagnostic = session.issues().runtime[0]
+  expect(diagnostic).toMatchObject({
+    code: 'HS6021',
+    severity: 'error',
+    file: 'test.hoshi',
+    line: 2,
+    col: 4,
+  })
+  expect(diagnostic?.message).toContain('Wake failed')
+  expect(session.source(wait.src)).toEqual({ file: 'test.hoshi', line: 2, col: 4, offset: 13 })
+  expect(notify).toHaveBeenLastCalledWith({
+    method: 'diagnostic',
+    params: { compile, runtime: [diagnostic] },
+  })
+  notify.mockClear()
+  session.frame(0, false)
+  expect(notify).not.toHaveBeenCalled()
+  const reported = { code: 'HS5401', severity: 'error', message: 'Storage failed' }
+  session.report(reported)
+  const snapshot = session.issues()
+  expect(snapshot).toEqual({ compile, runtime: [diagnostic, reported] })
+  expect(notify).toHaveBeenLastCalledWith({ method: 'diagnostic', params: snapshot })
+  reported.message = 'Changed outside session'
+  snapshot.runtime.length = 0
+  expect(session.issues().runtime).toHaveLength(2)
+  expect(session.issues().runtime[1]?.message).toBe('Storage failed')
+  expect(session.diagnostics([])).toBeNull()
+  expect(session.issues().runtime).toHaveLength(2)
+  session.diagnostics(compile)
+  session.restart()
+  expect(session.issues()).toEqual({ compile, runtime: [] })
+  expect(notify).toHaveBeenLastCalledWith({
+    method: 'diagnostic',
+    params: { compile, runtime: [] },
+  })
+  session.frame(0, false)
+  expect(session.issues().runtime).toEqual([])
+  await session.dispose()
+})
+
+it.each(['start', 'load', 'reload', 'debug restore', 'title reload'] as const)(
+  'clears reported runtime issues on %s while retaining compile issues',
+  async (operation) => {
+    const session = await createSession({
+      game: bundle(),
+      storage: createMemoryStorage(),
+      dev: true,
+      onError: vi.fn(),
+    })
+    if (operation !== 'start' && operation !== 'title reload') session.restart()
+    const compile = [{ code: 'HS5401', severity: 'error', message: 'Compile failed' }]
+    session.diagnostics(compile)
+    session.report({ code: 'HS5401', severity: 'error', message: 'Shell failed' })
+    const notify = vi.fn()
+    session.debug().subscribe(notify)
+    switch (operation) {
+      case 'start':
+        session.restart()
+        break
+      case 'load': {
+        const vm = session.vm()
+        if (!vm) throw new Error('Missing game VM')
+        session.load(vm.save())
+        break
+      }
+      case 'reload':
+      case 'title reload':
+        session.reload(bundle())
+        break
+      case 'debug restore':
+        await session.debug().call('state.set', {})
+        break
+    }
+    expect(session.issues()).toEqual({ compile, runtime: [] })
+    expect(notify).toHaveBeenCalledWith({ method: 'diagnostic', params: { compile, runtime: [] } })
+    await session.dispose()
+  },
+)
+
+it('passes only VM options when starting and reloading bundles', async () => {
+  const game = bundle()
+  game.sourceLines = { 'test.hoshi': [0] }
+  const start = vi.spyOn(Vm, 'start')
+  const load = vi.spyOn(Vm, 'load')
+  const session = await createSession({
+    game,
+    storage: createMemoryStorage(),
+    dev: true,
+    onError: vi.fn(),
+  })
+  try {
+    session.restart()
+    session.reload({ ...bundle(), sourceLines: { 'test.hoshi': [0, 1] } })
+    for (const calls of [start.mock.calls, load.mock.calls]) {
+      expect(calls.length).toBeGreaterThan(0)
+      for (const [options] of calls)
+        for (const key of [
+          'sourceLines',
+          'assets',
+          'plugins',
+          'definitions',
+          'screens',
+          'gallery',
+          'endings',
+        ])
+          expect(options).not.toHaveProperty(key)
+    }
+  } finally {
+    start.mockRestore()
+    load.mockRestore()
+    await session.dispose()
+  }
 })
