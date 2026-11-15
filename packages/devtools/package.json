@@ -1,0 +1,32 @@
+{
+  "name": "@hoshigraph/devtools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "开发模式的浏览器调试浮层：位置、变量、跳转、预设、错误、安全区与设备切换",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "@hoshigraph/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hoshigraph/core": "workspace:*",
+    "@hoshigraph/runtime": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0"
+  }
+}

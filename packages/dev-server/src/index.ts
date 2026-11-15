@@ -86,7 +86,11 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     async resolveId(id) {
       if (id === GAME || id === ENTRY) return `\0${id}`
       // The virtual entry belongs to this package even when the game has no runtime dependency.
-      if (id === '@hoshigraph/runtime' || id === '@hoshigraph/ui-kit/default.css')
+      if (
+        id === '@hoshigraph/runtime' ||
+        id === '@hoshigraph/devtools' ||
+        id === '@hoshigraph/ui-kit/default.css'
+      )
         return this.resolve(id, fileURLToPath(import.meta.url), { skipSelf: true })
     },
     async load(id) {
@@ -102,7 +106,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const themes = (await themeFiles(root))
           .map((name) => `import ${JSON.stringify(`/theme/${name}`)};`)
           .join(' ')
-        return developmentEntry(themes, debug)
+        return developmentEntry(themes, debug, root)
       }
     },
     configureServer(server) {

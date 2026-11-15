@@ -56,10 +56,28 @@ export interface StartGameOptions {
   slots?: SlotComponents
   dev?: boolean
 }
+/** Shell controls for the development overlay (D176–D179); only available with `dev: true`. */
+export interface DevShell {
+  /** The viewport the stage and UI currently use; a new object after every resize. */
+  viewport(): import('@hoshigraph/core').Viewport
+  /** Bumped whenever the game's rendered state or the shell's screens change. */
+  changes(): number
+  /** Hands error display to an overlay (or back): the shell panel then shows only the ending (D178). */
+  externalErrors(on: boolean): void
+  /** Current compile and runtime diagnostics, for an overlay attaching after they were sent. */
+  issues(): import('./debug').DebugIssues
+  /** Clears a shell error so the game resumes; a halted VM stays halted. */
+  dismissError(): void
+  /** Starts a new game from the entry label. */
+  newGame(): void
+  /** Returns to the title screen, or starts a new game when there is none. */
+  title(): void
+}
 export interface GameHandle {
   reload(bundle: GameBundle): ReloadReport
   diagnostics(list: BundleDiagnostic[]): void
   debug(): DebugSession
+  dev(): DevShell
   vm(): Vm
   destroy(): void
   setPreference(name: string, value: import('@hoshigraph/core').JsonValue): void

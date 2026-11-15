@@ -2,11 +2,15 @@
 export function developmentEntry(
   themes: string,
   connection: { url: string; token: string },
+  root: string,
 ): string {
   return `import '@hoshigraph/ui-kit/default.css'; ${themes}
 import { startGame } from '@hoshigraph/runtime';
+import { attachDevtools } from '@hoshigraph/devtools';
 import game from 'virtual:hoshi/game';
-const handle = await startGame({ element: document.getElementById('game'), game, dev: true });
+const element = document.getElementById('game');
+const handle = await startGame({ element, game, dev: true });
+const detach = attachDevtools({ handle, element, root: ${JSON.stringify(root)} });
 const debug = handle.debug();
 const socket = new WebSocket(${JSON.stringify(`${connection.url}?token=${connection.token}&role=page`)});
 let sequence = 0;
@@ -34,7 +38,7 @@ socket.addEventListener('close', () => { for (const item of pending.values()) it
 if (import.meta.hot) {
   import.meta.hot.accept('virtual:hoshi/game', next => { if (next) { try { const report = handle.reload(next.default); window.dispatchEvent(new CustomEvent('hoshi:reloaded', {detail:report})); } catch (error) { handle.diagnostics([{code:'HS5401', severity:'error', message:error.message}]); } } });
   import.meta.hot.on('hoshi:diagnostics', list => handle.diagnostics(list));
-  import.meta.hot.dispose(() => { unsubscribe(); socket.close(); handle.destroy(); });
+  import.meta.hot.dispose(() => { detach(); unsubscribe(); socket.close(); handle.destroy(); });
 }
 `
 }

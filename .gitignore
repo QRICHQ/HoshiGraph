@@ -8,3 +8,6 @@ coverage/
 
 # AI task queues in game projects (see docs/06-ai-services.md).
 .hoshi/jobs/
+
+# Per-run debug server address and token (D166).
+**/.hoshi/debug.json

@@ -45,10 +45,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       game,
       storage,
       dev,
-      onError(text) {
-        errorText = text
-        shellDirty = true
-      },
+      onError: (text) => showError('storage', text),
     })
   } catch (error) {
     closeStorage()
@@ -123,7 +120,10 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     latestSave: number | null = null
   let previousPanel = '',
     previousRevision = -1,
-    uiGeneration = 0
+    uiGeneration = 0,
+    changes = 0,
+    externalErrors = false,
+    knownVm: ReturnType<Session['vm']> = null
   let viewport = computeViewport({ screen: { w: 1, h: 1 } })
   let raf = 0,
     lastTime: number | undefined
@@ -131,10 +131,15 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   const dirty = (): void => {
     shellDirty = true
   }
+  /** Pauses the game on an error; with an overlay attached it also lists the error there (D178). */
+  function showError(code: string, text: string): void {
+    errorText = text
+    if (externalErrors) session.report({ code, severity: 'error', message: text })
+    shellDirty = true
+  }
   function fail(error: unknown): void {
     if (destroyed) return
-    errorText = message(error)
-    dirty()
+    showError('exception', message(error))
   }
   function enter(next: Phase): void {
     if (phase === 'title' && next !== 'title') {
@@ -211,8 +216,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       }
       dirty()
     } catch (error) {
-      errorText = `Storage error: ${message(error)}`
-      dirty()
+      showError('storage', `Storage error: ${message(error)}`)
     }
   }
   async function save(index: number): Promise<void> {
@@ -436,13 +440,17 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   function renderPanel(): void {
     const vm = phase === 'game' ? session.vm() : null
     const diagnostic = vm?.diagnostic
-    const content =
-      errorText ??
-      (diagnostic
-        ? `${diagnostic.code}: ${diagnostic.message}\n${game.program.files[diagnostic.src.f] ?? '<unknown>'}:offset ${diagnostic.src.s}`
-        : vm?.status === 'ended'
-          ? 'END'
-          : '')
+    // With an overlay attached, errors are shown there; the panel keeps only the ending.
+    const content = externalErrors
+      ? vm?.status === 'ended'
+        ? 'END'
+        : ''
+      : (errorText ??
+        (diagnostic
+          ? `${diagnostic.code}: ${diagnostic.message}\n${game.program.files[diagnostic.src.f] ?? '<unknown>'}:offset ${diagnostic.src.s}`
+          : vm?.status === 'ended'
+            ? 'END'
+            : ''))
     if (content === previousPanel) return
     previousPanel = content
     panel.replaceChildren()
@@ -505,6 +513,15 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     if (destroyed) return
     const dt = lastTime === undefined ? 0 : Math.min(100, Math.max(0, time - lastTime))
     lastTime = time
+    const current = session.vm()
+    if (current !== knownVm) {
+      knownVm = current
+      // A debug client (overlay, MCP) replaced the game VM: show it, whatever screen was up.
+      if (current && (phase !== 'game' || stack.length > 0 || confirmation || errorText)) {
+        errorText = null
+        enter('game')
+      }
+    }
     const next = nextFrame(dt)
     if (next) {
       mode = next.mode
@@ -513,7 +530,8 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       flushSync(() => {
         clock.set(next.now)
         stage.render(next)
-        if (next.revision !== previousRevision || shellDirty || mode === 'restore')
+        if (next.revision !== previousRevision || shellDirty || mode === 'restore') {
+          changes++
           react.render(
             createElement(UiRoot, {
               key: uiGeneration,
@@ -524,6 +542,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
               slots: slotComponents,
             }),
           )
+        }
       })
       audio.sync(next, session.preferences)
       previousRevision = next.revision
@@ -596,6 +615,8 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   return {
     reload(bundle) {
       const report = session.reload(bundle)
+      // A hot reload keeps the player's screen; only debug replacements force the game view.
+      knownVm = session.vm()
       readContent()
       stage.setMotions(session.runtime.motions)
       stage.invalidate(report.assets)
@@ -610,10 +631,31 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       return report
     },
     diagnostics(list) {
-      errorText = session.diagnostics(list)
+      const text = session.diagnostics(list)
+      // The overlay shows compile errors without pausing: the previous build keeps running.
+      if (!externalErrors) errorText = text
       dirty()
     },
     debug: () => session.debug(),
+    dev() {
+      if (!dev) throw new Error('Development controls require dev mode')
+      return {
+        viewport: () => viewport,
+        changes: () => changes,
+        externalErrors(on) {
+          externalErrors = on
+          previousPanel = '\0' // force the next renderPanel() to redraw
+        },
+        issues: () => session.issues(),
+        dismissError() {
+          errorText = null
+          dirty()
+          root.focus()
+        },
+        newGame,
+        title: leaveGame,
+      }
+    },
     vm: () => {
       const vm = session.vm()
       if (!vm) throw new Error('No running game')

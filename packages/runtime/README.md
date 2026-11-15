@@ -25,14 +25,20 @@ game.destroy()
 - 注入的 `GameStorage` 由调用方管理；默认创建的存储由外壳关闭。另提供内存实现用于测试。
 - Howler 封装在 `AudioBackend` 后；相同素材在恢复时继续播放，恢复帧清除一次性音频及淡出中的旧声道。四个标准音量分别读取对应的 `*Volume` 偏好。
 
-本后端切片提供标题 VM、配置与注册表，系统画面的交互由外壳实现；自动、快进、历史记录与调试浮层另行实现。运行错误显示既有 VM 诊断码、消息、源文件及 UTF-16 偏移；本包不新增诊断码。真实浏览器中的 Pixi 绘制、音频解锁与视觉表现仍由设计师验收。
+本后端切片提供标题 VM、配置与注册表，系统画面的交互由外壳实现；自动、快进、历史记录与调试浮层另行实现。运行错误提供既有 VM 诊断码、消息、源文件、行、UTF-16 列与偏移；本包不新增诊断码。真实浏览器中的 Pixi 绘制、音频解锁与视觉表现仍由设计师验收。
 
-## 热更新与调试（D165 / D166）
+## 热更新与调试（D165 / D166 / D180）
 
 `handle.reload(bundle)` 委托 session：重新注册插件、建立渲染宿主，按 core 的恢复规则换成新 VM；下一帧为 `restore`，历史清空，开发录制从实际恢复存档重新开始（`session.recording()` 读取当前录制）。标题画面尚无游戏 VM 时仅替换内容，报告 `how: 'exact'`、`at: null`、`load: null`；标题 VM 的重启仍由外壳负责。`handle.diagnostics(list)` 保存诊断、发通知并设置现有错误面板文字，空列表清除。
 
-运行器的 `ReloadReport.assets` 是排序后的逻辑素材名数组，包含新增、移除、URL 变化及内容哈希变化；`GameBundle.assetHashes` 区分同名同 URL 文件的内容编辑。舞台可据此失效贴图；此处不操作舞台缓存。`sourceLines` 提供调试所需的行号映射。
+运行器的 `ReloadReport.assets` 是排序后的逻辑素材名数组，包含新增、移除、URL 变化及内容哈希变化；`GameBundle.assetHashes` 区分同名同 URL 文件的内容编辑。舞台可据此失效贴图；此处不操作舞台缓存。`GameBundle.sourceLines` 提供各文件的 UTF-16 行起点，不属于 `VmOptions`，作为独立参数传给 `reloadVm`。有行号表时恢复位置 `at` 包含 `line` 与 `col`。
 
-`handle.debug()` 返回开发态 `DebugSession`，页面浮层可直接 `await debug.handle(method, params)`；`subscribe` 接收 `diagnostic`、`reloaded`，`connect` 注入服务器预设存储。支持 `state.get`、`state.set { vars?, slices?, persistent? }`、`exec.where`、`exec.jump { label, preset? }`、`presets.list`、`presets.apply { name }`、`presets.save { name, from? }`。`preset` 是服务器预设名；保存只导出仍声明的变量。修改状态走存档补丁与读档，不增加 VM 写接口。无游戏 VM 的读取返回 JSON-RPC `-32000`；应用预设可建立新 VM。方法不存在为 `-32601`，参数非法为 `-32602`。
+`handle.debug()` 返回开发态 `DebugSession`，页面浮层可直接 `await debug.handle(method, params)`，或使用按方法推导参数与结果的 `debug.call(method, params)`；本包导出 `DebugMethods`、`DebugNotifications` 与可按 `method` 收窄的 `DebugNotification`。`subscribe` 接收 `diagnostic`、`reloaded`，`connect` 注入服务器预设存储。支持 `state.get`、`state.set { vars?, slices?, persistent? }`、`exec.where`、`exec.jump { label, preset? }`、`program.outline`、`presets.list`、`presets.apply { name }`、`presets.save { name, from? }`。`preset` 是服务器预设名；保存只导出仍声明的变量。修改状态走存档补丁与读档，不增加 VM 写接口。无游戏 VM 时 `state.get` / `exec.where` 返回 JSON-RPC `-32000`；应用预设可建立新 VM。方法不存在为 `-32601`，参数非法为 `-32602`。
+
+`program.outline` 接受空参数对象，返回 `ProgramOutline`：`labels: { name, file, line, params }[]` 按文件、行号排序，`params` 为参数个数；`vars` / `persistent` 为程序声明的默认值，`slices` 为已注册切片名。标题画面也可调用，热更新后重新获取。`exec.where` 返回 core 导出的 `ExecutionWhere`，含前台锁栈、执行流、调用帧及活动记录；每层活动记录含 IR 的完整指令名 `op`，标签和活动记录均有 `source: { file, line, col, offset }`。行列从 1 开始，列与偏移均按 UTF-16 计数；缺少行号表时按单行换算。
+
+session 分别保存编译与运行时诊断：`diagnostics(list)` 替换编译列表，仍返回临时错误面板文字；`report(issue)` 追加外壳报告的错误（文件、行、列可省略）；每帧同步当前 VM 诊断。任一列表更新时发送 `diagnostic { compile, runtime }`，`issues()` 返回同结构的独立快照，供浮层挂载时读取。开始、重启、读档、热更新和调试恢复替换游戏 VM 时清空运行时列表并通知，编译列表保留。`session.source({ f, s })` 使用当前程序和行号表换算源码位置。这些方法由调用方接入外壳。
 
 协议、录制适配代码仅在 `import.meta.env.DEV && dev` 下动态导入。包构建保留可供开发使用的独立 chunk；最终 Vite 生产浏览器构建会消除该导入及 chunk，已有产物检查测试。未实现断点、单步或事件日志；本包不新增 HS 诊断码。
+
+`handle.dev()`（仅开发模式）返回 `DevShell`，供调试浮层使用（D176–D179）：`viewport()` 是外壳正在使用的视口；`changes()` 在帧修订或外壳画面变化时递增，浮层据此决定是否重新请求；`externalErrors()` 把错误显示交给浮层，此后外壳面板只显示结局，编译错误不再暂停游戏，外壳捕获的异常与存储错误经 `session.report` 进入 `runtime` 列表；`dismissError()`、`newGame()`、`title()` 是错误浮层的出口。
