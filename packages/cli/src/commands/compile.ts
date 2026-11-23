@@ -1,4 +1,5 @@
 import {
+  byDiagnosticSource,
   compileProject,
   discoverFiles,
   type Project,
@@ -6,7 +7,7 @@ import {
   writeLocks,
 } from '@hoshigraph/project'
 import { type CompileResult, print } from '@hoshigraph/script'
-import { type AnyDiagnostic, bySource, type Report } from '../report'
+import type { AnyDiagnostic, Report } from '../report'
 
 type LockUpdate = CompileResult['locks'][number]
 export interface LockAction {
@@ -33,7 +34,7 @@ export async function compileAndWrite(
   const diagnostics: AnyDiagnostic[] = [...result.diagnostics, ...problems]
   if (!result.compile) return { diagnostics, writes: [], locks: [] }
   for (const file of result.compile.files) report.source(file.path, print(file.parse))
-  diagnostics.push(...[...result.compile.diagnostics].sort(bySource))
+  diagnostics.push(...[...result.compile.diagnostics].sort(byDiagnosticSource))
   await report.snapshot(result.compile.locks.map((u) => u.path))
   const written = await persist(project.location.root, result.compile.locks, options)
   return { compile: result.compile, diagnostics, ...written }

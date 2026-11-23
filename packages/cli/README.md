@@ -1,8 +1,24 @@
 # @hoshigraph/cli
 
-命令行工具 `hoshi`。只负责参数、交互与输出；项目加载、编译与文件写入在 [`project`](../project/README.md) 包（D86、D93）。
+命令行工具 `hoshi`。CLI 负责参数、交互、输出与脚手架写入，项目加载、编译与锁文件写入由 [`project`](../project/README.md) 包负责，网页构建由 [`dev-server`](../dev-server/README.md) 包负责（D86、D93）。
 
-本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。命令包括 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs` 和 M2 的 `hoshi dev`。
+本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。命令包括 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs`、`hoshi new`、`hoshi dev` 和 `hoshi build`。
+
+## `hoshi new <目录> [--no-install]`
+
+在新目录或已有空目录中创建默认项目（D194）。目标已存在且非空时退出码为 2，目录内容保持原样。
+
+标题保留目录名的原始拼写。游戏 id 取标题的小写形式，将连续的非 ASCII 字母、数字替换为一个连字符，再去掉首尾连字符，最多保留前 214 个字符并去掉末尾连字符。结果为空时（例如纯中文标题）使用 `game-` 加标题 SHA-256 的前 8 位十六进制，存档按游戏 id 区分，不同项目不能共用同一个 id。生成的 `package.json` 以 id 为包名，提供 `dev`、`build`、`check` 三个脚本，CLI、插件 SDK 和三个标准插件使用 CLI 自身版本的 `^` 依赖范围。
+
+默认根据 `npm_config_user_agent` 选择 npm、pnpm、yarn 或 bun，在新目录执行安装，无法识别时使用 npm。`--no-install` 跳过安装。安装失败时保留项目，打印手动安装命令并以 1 退出。准备好依赖后进入项目目录，运行相应包管理器的 `run dev`。
+
+## `hoshi build [--out 目录] [--frozen]`
+
+从当前目录向上查找项目，编译并校验运行数据。两者均成功后按 `check` 的规则写锁，`--frozen` 遇到过期锁报 HS5302。错误诊断按 `check` 的格式显示，退出码为 1，已有发布产物保留（D195）。
+
+默认导出到项目根目录的 `dist/`，显式的 `--out` 相对于命令执行目录。构建会清空输出目录，只接受不存在的目录、空目录或含有上次构建标记文件 `.hoshi-build` 的目录。成功时打印目录、文件数和总字节数。
+
+导出内容包括 `index.html`、带内容哈希的 JS 与 CSS，以及按原路径复制的 `assets/` 素材。生产入口加载默认样式和项目主题，关闭调试。将整个目录放到静态 HTTP(S) 服务器即可游玩，支持 `/games/demo/` 等子路径，不支持用 `file://` 直接打开。
 
 ## `hoshi dev [--port n] [--host] [--open]`
 
@@ -14,14 +30,14 @@
 
 ## 1. 通用约定
 
-**项目**：所有命令从当前目录向上查找 `hoshi.config.ts`（`findProject`）；找不到时报 HS5001。
+**项目**：除 `new` 外，所有命令从当前目录向上查找 `hoshi.config.ts`（`findProject`）；找不到时报 HS5001。
 
 **退出码**：
 
 | 码 | 含义 |
 |---|---|
 | 0 | 成功：没有错误级别的诊断（警告与提示不影响） |
-| 1 | 有错误级别的诊断；或 `fmt --check` 发现需要格式化的文件；或 `--frozen` 下锁文件需要更新 |
+| 1 | 有错误级别的诊断；或 `fmt --check` 发现需要格式化的文件；或 `--frozen` 下锁文件需要更新；或 `new` 安装依赖失败 |
 | 2 | 用法错误（未知选项、参数不对）或内部错误（打印调用栈） |
 
 **诊断的位置**：行、列都从 1 开始；列按 UTF-16 码元计（与 LSP 相同，CJK 字符各占 1）。没有区间的项目诊断（例如插件找不到）只有文件，没有行列；注册表问题（HS214x）没有文件。
@@ -174,11 +190,12 @@ JSON：
 ## 7. 目录
 
 ```
+templates/default/ 随包分发的默认项目模板
 src/
 ├─ index.ts        可执行入口：真实的 IO，调用 main
 ├─ main.ts         参数解析、命令分派、退出码、内部错误
-├─ io.ts           IO 接口（cwd、标准流），测试注入
+├─ io.ts           IO 接口（cwd、标准流、依赖安装），测试注入
 ├─ report.ts       诊断的位置换算、JSON 与人类可读的渲染、汇总
-├─ commands/       fmt.ts、check.ts、ids.ts、run.ts、docs.ts
+├─ commands/       fmt.ts、check.ts、ids.ts、run.ts、docs.ts、dev.ts、new.ts、build.ts
 └─ *.test.ts       以临时目录中的项目为夹具，直接调用 main
 ```

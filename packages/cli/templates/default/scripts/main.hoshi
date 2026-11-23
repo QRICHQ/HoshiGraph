@@ -1,0 +1,36 @@
+// 从这里开始。`hoshi dev` 打开预览，保存文件后画面会自动更新。
+// 背景和立绘还没有图片时显示占位图：把 station_evening.png 放进 assets/ 就会替换它。
+
+@state
+    met_before = false
+
+# start
+@scene station_evening with fade(1s)
+
+傍晚的车站，最后一班电车还没有来。
+
+@show mio at center with dissolve(0.5s)
+mio: 你也在等这班车吗？
+
+@choice
+    - 点点头
+        $ met_before = true
+        mio: 果然。我好像在哪里见过你。
+    - 只是路过
+        mio: 这样啊……那，路上小心。
+
+-> platform
+
+
+# platform
+@scene platform_night with fade(1s)
+
+远处传来电车的声音。
+
+@if met_before
+    @show mio at center with dissolve(0.5s)
+    mio: 下次见面的时候，告诉我你的名字吧。
+    @end reunion
+@else
+    她挥了挥手，消失在车门后面。
+    @end farewell

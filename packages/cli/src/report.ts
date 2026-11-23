@@ -29,16 +29,6 @@ export interface JsonDiagnostic extends Partial<Span> {
   fix?: Span & { newText: string }
 }
 
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
-/** Compile diagnostics arrive per pass; print them in source order (code-unit path order). */
-export function bySource(a: AnyDiagnostic, b: AnyDiagnostic): number {
-  return (
-    compare(a.file ?? '', b.file ?? '') ||
-    (a.range?.start ?? 0) - (b.range?.start ?? 0) ||
-    compare(a.code, b.code)
-  )
-}
-
 interface Source {
   text: string
   index: LineIndex

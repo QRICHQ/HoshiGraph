@@ -84,13 +84,17 @@ it('selects preferred image/audio formats, deterministic fallbacks and escaped U
   ])
     await writeFile(path.join(assets, name), '')
   const warn = vi.fn()
-  expect(await scanAssets(root, warn)).toEqual({
+  expect(await scanAssets(root, { warn })).toEqual({
     'bg/room': '/assets/bg/room.avif',
     theme: '/assets/theme.ogg',
     odd: '/assets/odd.a',
     'space #': '/assets/space%20%23.png',
   })
   expect(warn).toHaveBeenCalledTimes(3)
+  expect((await scanAssets(root, { warn, base: './' }))['bg/room']).toBe('./assets/bg/room.avif')
+  const filtered = await scanAssets(root, { warn, exclude: path.join(assets, 'bg') })
+  expect(filtered).not.toHaveProperty('bg/room')
+  expect(filtered.theme).toBe('/assets/theme.ogg')
   expect(await scanAssets(await temp())).toEqual({})
 })
 it('serves virtual HTML, browser modules, assets and recompiles script/config changes on port 0', async () => {

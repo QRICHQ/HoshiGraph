@@ -1,5 +1,15 @@
 import type { DefinitionProblem as HostDefinitionProblem, ServiceIssue } from '@hoshigraph/core'
+import { comparePaths } from './internal'
 import type { ProjectDiagnostic } from './types'
+
+/** Compile diagnostics arrive per pass; print them in source order (code-unit path order). */
+export function byDiagnosticSource(a: ProjectDiagnostic, b: ProjectDiagnostic): number {
+  return (
+    comparePaths(a.file ?? '', b.file ?? '') ||
+    (a.range?.start ?? 0) - (b.range?.start ?? 0) ||
+    comparePaths(a.code, b.code)
+  )
+}
 
 type DefinitionProblem = HostDefinitionProblem | { kind: 'shape' } | { kind: 'id'; actual: string }
 function definitionProblem(problem: DefinitionProblem): string {

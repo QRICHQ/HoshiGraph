@@ -3,6 +3,7 @@ import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { collectEndings } from '@hoshigraph/core'
 import {
+  byDiagnosticSource,
   compileProject,
   loadProject,
   type ProjectDiagnostic,
@@ -10,7 +11,7 @@ import {
   writeLocks,
 } from '@hoshigraph/project'
 import type { GameBundle } from '@hoshigraph/runtime'
-import { scanAssets } from './assets'
+import { type AssetScanOptions, scanAssets } from './assets'
 
 export interface BundleDiagnostic extends ProjectDiagnostic {
   line?: number
@@ -30,10 +31,10 @@ export interface GeneratedBundle {
   code?: string
 }
 
-export interface BundleOptions {
+export interface BundleOptions extends AssetScanOptions {
   workspace?: string
-  warn?: (message: string) => void
   write?: boolean
+  frozen?: boolean
   fresh?: boolean
   loadModule?: (file: string) => Promise<Record<string, unknown>>
 }
@@ -74,21 +75,25 @@ async function buildBundle(root: string, options: BundleOptions): Promise<Genera
     plugins: [],
   }
   const project = loaded.project
-  if (!project || result.diagnostics.some((d) => d.severity === 'error')) return result
-  const compiled = await compileProject(project)
+  if (!project) return result
+  const { compile, diagnostics } = await compileProject(project)
   result.diagnostics.push(
-    ...compiled.diagnostics,
+    ...diagnostics,
     ...project.env.registry.problems.map((p) => ({ ...p, severity: 'error' as const })),
-    ...(compiled.compile?.diagnostics ?? []),
+    ...(compile?.diagnostics.toSorted(byDiagnosticSource) ?? []),
   )
-  const program = compiled.compile?.program
-  if (!program || result.diagnostics.some((d) => d.severity === 'error')) return result
+  if (!compile?.program || result.diagnostics.some((d) => d.severity === 'error')) return result
+  const { program, locks } = compile
   const assembled = await runtimeOptions(project, program)
   result.diagnostics.push(...assembled.diagnostics)
   if (!assembled.options || result.diagnostics.some((d) => d.severity === 'error')) return result
-  if (options.write !== false)
-    result.diagnostics.push(...(await writeLocks(result.root, compiled.compile?.locks ?? [])))
-  if (result.diagnostics.some((d) => d.severity === 'error')) return result
+  if (options.write !== false) {
+    const issues = await writeLocks(result.root, locks, {
+      frozen: options.frozen ?? false,
+    })
+    result.diagnostics.push(...issues)
+    if (issues.some((d) => d.severity === 'error')) return result
+  }
   const runtime = assembled.options
   result.data = {
     title: project.config.title,
@@ -114,7 +119,7 @@ async function buildBundle(root: string, options: BundleOptions): Promise<Genera
     data: runtime.data ?? {},
     content: runtime.content as GameBundle['content'],
     game: runtime.game,
-    assets: await scanAssets(result.root, options.warn),
+    assets: await scanAssets(result.root, options),
   }
   result.data.assetHashes = Object.fromEntries(
     await Promise.all(

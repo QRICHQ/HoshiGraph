@@ -1,13 +1,14 @@
 import { createReadStream } from 'node:fs'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer, type Plugin, searchForWorkspaceRoot } from 'vite'
 import { diagnosticText, type GeneratedBundle, generateBundle, isInside } from './bundle'
 import { createDebugBridge } from './debug'
-import { developmentEntry } from './entry'
+import { developmentEntry, escapeHtml, htmlShell, themeImports } from './entry'
 
 export { scanAssets } from './assets'
+export { buildGame, OutputDirectoryError } from './build'
 export { type BundleDiagnostic, type GeneratedBundle, generateBundle } from './bundle'
 export interface DevServerOptions {
   root: string
@@ -20,27 +21,6 @@ export interface DevServer {
 }
 const GAME = 'virtual:hoshi/game',
   ENTRY = 'virtual:hoshi/entry'
-/** Project theme files, loaded after the default theme in file-name order (D172). */
-async function themeFiles(root: string): Promise<string[]> {
-  try {
-    const entries = await readdir(path.join(root, 'theme'), { withFileTypes: true })
-    return entries
-      .filter(
-        (entry) => entry.isFile() && entry.name.endsWith('.css') && !entry.name.startsWith('.'),
-      )
-      .map((entry) => entry.name)
-      .sort()
-  } catch {
-    return []
-  }
-}
-const escaped = (text: string): string =>
-  text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-
 export async function createDevServer(options: DevServerOptions): Promise<DevServer> {
   const workspace = searchForWorkspaceRoot(fileURLToPath(new URL('..', import.meta.url)))
   const warnings = new Set<string>()
@@ -80,7 +60,12 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     pending: Promise<void> = Promise.resolve(),
     timer: ReturnType<typeof setTimeout> | undefined
   const html = (game: GeneratedBundle): string =>
-    `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escaped(game.title)}</title><style>html,body,#game{width:100%;height:100%;margin:0}body{background:#111;color:white}pre{white-space:pre-wrap;padding:24px}</style></head><body>${game.code ? '<div id="game"></div><script type="module" src="/@id/virtual:hoshi/entry"></script>' : `<pre>${escaped(game.diagnostics.map(diagnosticText).join('\n') || 'Project compilation failed')}</pre>`}</body></html>`
+    htmlShell(
+      game.title,
+      game.code
+        ? '<div id="game"></div><script type="module" src="/@id/virtual:hoshi/entry"></script>'
+        : `<pre style="white-space:pre-wrap;padding:24px">${escapeHtml(game.diagnostics.map(diagnosticText).join('\n') || 'Project compilation failed')}</pre>`,
+    )
   const plugin: Plugin = {
     name: 'hoshigraph',
     async resolveId(id, importer) {
@@ -104,10 +89,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
       }
       if (id === `\0${ENTRY}`) {
         // Plain CSS imports: Vite hot-swaps an edited theme file without reloading the game.
-        const themes = (await themeFiles(root))
-          .map((name) => `import ${JSON.stringify(`/theme/${name}`)};`)
-          .join(' ')
-        return developmentEntry(themes, debug, root)
+        return developmentEntry(await themeImports(root), debug, root)
       }
     },
     configureServer(server) {

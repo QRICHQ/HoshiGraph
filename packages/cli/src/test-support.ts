@@ -4,6 +4,7 @@ import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { onTestFinished } from 'vitest'
+import type { IO } from './io'
 import { main } from './main'
 
 const vn = '@hoshigraph/plugin-std-vn'
@@ -33,6 +34,7 @@ export async function hoshi(
   cwd: string,
   argv: string[],
   answers?: string[],
+  installer?: Pick<IO, 'install' | 'userAgent'>,
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const stdin = Object.assign(new PassThrough(), { isTTY: answers !== undefined })
   const stdout = new PassThrough()
@@ -42,7 +44,16 @@ export async function hoshi(
   stdout.on('data', (chunk) => out.push(String(chunk)))
   stderr.on('data', (chunk) => err.push(String(chunk)))
   stdin.end(answers?.map((line) => `${line}\n`).join('') ?? '')
-  const code = await main(argv, { cwd, stdin, stdout, stderr })
+  const code = await main(argv, {
+    cwd,
+    stdin,
+    stdout,
+    stderr,
+    install: () => {
+      throw new Error('Unexpected install')
+    },
+    ...installer,
+  })
   return { code, stdout: out.join(''), stderr: err.join('') }
 }
 export function json(output: { stdout: string }): Record<string, unknown> {

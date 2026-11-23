@@ -1,14 +1,53 @@
+import { readdir } from 'node:fs/promises'
+import path from 'node:path'
+
+/** Project theme files, loaded after the default theme in file-name order (D172). */
+export async function themeImports(root: string): Promise<string> {
+  try {
+    const entries = await readdir(path.join(root, 'theme'), { withFileTypes: true })
+    return entries
+      .filter(
+        (entry) => entry.isFile() && entry.name.endsWith('.css') && !entry.name.startsWith('.'),
+      )
+      .map((entry) => entry.name)
+      .sort()
+      .map((name) => `import ${JSON.stringify(`/theme/${name}`)};`)
+      .join(' ')
+  } catch {
+    return ''
+  }
+}
+export const escapeHtml = (text: string): string =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+
+export function htmlShell(title: string, body: string): string {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>html,body,#game{width:100%;height:100%;margin:0}body{background:#111;color:white}</style></head><body>${body}</body></html>`
+}
+
+function gameImports(themes: string): string {
+  return `import '@hoshigraph/ui-kit/default.css'; ${themes}
+import { startGame } from '@hoshigraph/runtime';
+import game from 'virtual:hoshi/game';
+const element = document.getElementById('game');`
+}
+
+export function productionEntry(themes: string): string {
+  return `${gameImports(themes)}
+await startGame({ element, game, dev: false });`
+}
+
 /** Development-only virtual entry: browser transport and HMR boundary never enter production. */
 export function developmentEntry(
   themes: string,
   connection: { url: string; token: string },
   root: string,
 ): string {
-  return `import '@hoshigraph/ui-kit/default.css'; ${themes}
-import { startGame } from '@hoshigraph/runtime';
+  return `${gameImports(themes)}
 import { attachDevtools } from '@hoshigraph/devtools';
-import game from 'virtual:hoshi/game';
-const element = document.getElementById('game');
 const handle = await startGame({ element, game, dev: true });
 const detach = attachDevtools({ handle, element, root: ${JSON.stringify(root)} });
 const debug = handle.debug();

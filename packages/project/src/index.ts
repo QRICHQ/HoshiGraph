@@ -2,6 +2,7 @@
 
 export { loadCharacters } from './characters'
 export { loadConfig } from './config'
+export { byDiagnosticSource } from './diagnostics'
 export { discoverFiles } from './discover'
 export { findProject } from './locate'
 export { loadPlugins } from './plugins'

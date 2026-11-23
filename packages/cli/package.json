@@ -6,7 +6,8 @@
   "description": "\u547d\u4ee4\u884c\u5de5\u5177 hoshi",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "templates"
   ],
   "scripts": {
     "build": "tsdown",

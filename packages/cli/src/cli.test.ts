@@ -309,10 +309,10 @@ describe('hoshi ids resolve', () => {
 describe('main', () => {
   it('未知命令、未知选项与缺少参数是用法错误', async () => {
     const root = await project({})
-    expect(await hoshi(root, ['build'])).toEqual({
+    expect(await hoshi(root, ['unknown-command'])).toEqual({
       code: 2,
       stdout: '',
-      stderr: 'error: Unknown command build\n',
+      stderr: 'error: Unknown command unknown-command\n',
     })
     expect((await hoshi(root, ['check', '--bogus'])).code).toBe(2)
     expect((await hoshi(root, ['ids', 'resolve', 'k3f9a2bc'])).stderr).toBe(

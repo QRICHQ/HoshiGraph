@@ -2,17 +2,33 @@
 import { RUNTIME_VERSION } from '@hoshigraph/core'
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 import { cac } from 'cac'
+import { build } from './commands/build'
 import { check } from './commands/check'
 import { type DevOptions, dev } from './commands/dev'
 import { docs } from './commands/docs'
 import { fmt } from './commands/fmt'
 import { ids } from './commands/ids'
+import { newProject } from './commands/new'
 import { run } from './commands/run'
 import { literalRunOptions, type RunOptions } from './commands/run-options'
 import { type IO, UsageError } from './io'
 
 export async function main(argv: readonly string[], io: IO): Promise<number> {
   const cli = cac('hoshi')
+  cli
+    .command('new <dir>', 'Create a game project')
+    .option('--no-install', 'Skip dependency installation')
+    .action((dir: string, options: { install: boolean }) => newProject(io, dir, options.install))
+  cli
+    .command('build', 'Export the game as a static website')
+    .option('--out <dir>', 'Write the site to this directory')
+    .option('--frozen', 'Fail instead of writing lock files that need updating')
+    .action((options: { out?: string; frozen?: boolean }) => {
+      // CAC coerces numeric-looking option values; directory names must keep their spelling.
+      const index = argv.findIndex((arg) => arg === '--out' || arg.startsWith('--out='))
+      const out = argv[index] === '--out' ? argv[index + 1] : argv[index]?.slice('--out='.length)
+      return build(io, { ...options, out })
+    })
   cli
     .command('dev', 'Play the project in a browser')
     .option('--port <port>', 'Use a port (0 selects an available port)')
