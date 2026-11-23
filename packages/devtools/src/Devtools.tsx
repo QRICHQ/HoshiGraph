@@ -126,7 +126,12 @@ export function Devtools({
     call('state.get', {}).then(
       ({ state, persistent }) => {
         if (live)
-          setSnapshot({ vars: state.vars, slices: state.slices, persistent: persistent.vars })
+          setSnapshot({
+            vars: state.vars,
+            slices: state.slices,
+            persistent: persistent.vars,
+            rng: state.rng,
+          })
       },
       () => live && setSnapshot(null),
     )

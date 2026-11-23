@@ -1,5 +1,5 @@
 /** The four panel tabs (D177): location, variables, label jumps and state presets. */
-import type { ExecutionWhere, JsonObject, JsonValue } from '@hoshigraph/core'
+import type { ExecutionWhere, JsonObject, JsonValue, RandomState } from '@hoshigraph/core'
 import type { DebugSession, ProgramOutline } from '@hoshigraph/runtime'
 import { type ReactNode, useMemo, useState } from 'react'
 import { failure, mainLocation, openInEditor, position } from './client'
@@ -10,6 +10,7 @@ export interface Snapshot {
   vars: JsonObject
   slices: JsonObject
   persistent: JsonObject
+  rng: RandomState
 }
 export type Call = DebugSession['call']
 
@@ -237,6 +238,7 @@ export function VarsPanel({
   }
   return (
     <>
+      <RandomSection rng={snapshot.rng} />
       <div className="section">@state</div>
       {rows('vars', snapshot.vars)}
       <div className="section">@persistent</div>
@@ -277,6 +279,58 @@ export function VarsPanel({
         >
           应用{pending.length ? `（${pending.length}）` : ''}
         </button>
+      </div>
+    </>
+  )
+}
+
+/** Seed and per-stream draw counts (D191); read-only, since editing them would fork the run. */
+function RandomSection({ rng }: { rng: RandomState }): ReactNode {
+  // Feedback names the seed it was for, so a load during the flash can't mislabel the new one.
+  const [copied, setCopied] = useState<{ seed: number; ok: boolean } | null>(null)
+  const streams = Object.entries(rng.streams ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))
+  const feedback = copied?.seed === rng.seed ? copied : null
+  async function copy(seed: number) {
+    let ok = true
+    try {
+      await navigator.clipboard.writeText(String(seed))
+    } catch {
+      ok = false
+    }
+    setCopied({ seed, ok })
+    setTimeout(() => setCopied(null), ok ? 1200 : 3000)
+  }
+  return (
+    <>
+      <div className="section">随机数 · 分流的取值次数</div>
+      <div className="list">
+        <div className="item var">
+          <span className="name">种子</span>
+          <span className="row">
+            <span className="mono grow" title="本局种子；读档后显示存档中的种子">
+              {rng.seed}
+            </span>
+            <button
+              type="button"
+              title={feedback?.ok === false ? '复制失败，请手动选中种子复制' : '复制种子'}
+              onClick={() => void copy(rng.seed)}
+            >
+              {feedback ? (feedback.ok ? '已复制' : '复制失败') : '复制'}
+            </button>
+          </span>
+        </div>
+        <div className="item var" title="剧本中的 random、pick、shuffle 等使用的默认分流">
+          <span className="name mono">main</span>
+          <span className="mono dim">{rng.counter}</span>
+        </div>
+        {streams.map(([name, counter]) => (
+          <div key={name} className="item var">
+            <span className="name mono" title={name}>
+              {name}
+            </span>
+            <span className="mono dim">{counter}</span>
+          </div>
+        ))}
       </div>
     </>
   )
