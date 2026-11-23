@@ -101,6 +101,9 @@ export function coerce(
     case 'asset':
     case 'play':
     case 'screen':
+      // A color literal in an image slot is a reserved solid-color name (D162, D196).
+      if (schema.type === 'asset' && schema.kind === 'image' && value.kind === 'color')
+        return { ref: 'asset', name: value.value }
       if (identifier === undefined) return fail()
       if (
         ctx.env.assets &&

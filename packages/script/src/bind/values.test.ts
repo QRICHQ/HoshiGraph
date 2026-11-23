@@ -85,6 +85,10 @@ it.each<[ArgSchema, string]>([
   [{ type: 'bool' }, '"true"'],
   [{ type: 'enum', values: ['a'] }, 'b'],
   [{ type: 'asset' }, '"file"'],
+  [{ type: 'asset' }, '#abc'],
+  [{ type: 'asset', kind: 'mask' }, '#abc'],
+  [{ type: 'play' }, '#abc'],
+  [{ type: 'screen' }, '#abc'],
   [{ type: 'shape' }, 'rect(1,2,3)'],
   [{ type: 'shape' }, 'polygon(1,2,3,4)'],
   [{ type: 'shape' }, 'polygon(1,2,3,4,5,6,7)'],
@@ -129,6 +133,21 @@ it('所有参数类型接受表达式，只有 reactive schema 添加订阅标�
         .args.value
       expect(value).toEqual({ expr: { lit: 1 }, ...(reactive ? { reactive: true } : {}) })
     }
+})
+it.each([
+  ['#1D2433', '#1d2433'],
+  ['#abc', '#aabbcc'],
+])('@scene binds %s as a solid background without an asset lookup', (color, name) => {
+  const env = { ...testEnvironment(), assets: () => false }
+  const node = firstNode(compiled(`# start\n@scene ${color} with fade(1s)`, env))
+  expect(node.args.background).toEqual({ ref: 'asset', name })
+})
+it('@scene rejects a quoted color', () => {
+  const result = compile({
+    files: [{ path: 'a', text: '# start\n@scene "#1d2433"' }],
+    env: testEnvironment(),
+  })
+  expect(result.diagnostics.map((d) => d.code)).toContain('HS2104')
 })
 it('transition 的裸名字与零参数调用形式统一', () => {
   expect(firstNode(compiled('# start\n@scene a with fade')).args).toEqual(

@@ -1,11 +1,12 @@
 // 从这里开始。`hoshi dev` 打开预览，保存文件后画面会自动更新。
-// 背景和立绘还没有图片时显示占位图：把 station_evening.png 放进 assets/ 就会替换它。
+// 背景暂时用纯色；把 station_evening.png 放进 assets/，再写成 `@scene station_evening` 就会换成图片。
+// 立绘还没有图片时显示带名字的占位图。
 
 @state
     met_before = false
 
 # start
-@scene station_evening with fade(1s)
+@scene #4a3b5c with fade(1s)
 
 傍晚的车站，最后一班电车还没有来。
 
@@ -23,7 +24,7 @@ mio: 你也在等这班车吗？
 
 
 # platform
-@scene platform_night with fade(1s)
+@scene #161c2e with fade(1s)
 
 远处传来电车的声音。
 
