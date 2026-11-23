@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hoshigraph/plugin-sdk": "workspace:*",
     "@hoshigraph/project": "workspace:*",
     "@hoshigraph/runtime": "workspace:*",
     "@hoshigraph/ui-kit": "workspace:*",

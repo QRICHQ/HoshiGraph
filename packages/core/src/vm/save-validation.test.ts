@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, it, vi } from 'vitest'
-import { RUNTIME_VERSION } from '../index'
+import { Recorder, RUNTIME_VERSION, validateRecording } from '../index'
 import { reconcileState } from './reconcile'
-import type { SaveData } from './save'
+import { type SaveData, validateSave } from './save'
 import { copy, type ReadonlyJson } from './state'
 import { end, node, options, program } from './test-support'
 import { Vm } from './vm'
@@ -239,4 +239,37 @@ it('同一存档读两次状态和报告完全相同，内容身份仅供报告'
   expect(Vm.load({ ...opts, content: save.content }, save).report.contentChanged).toBe(false)
   expect(Vm.load(opts, save).report.contentChanged).toBeNull()
   expect(Vm.load(current, saved()).report.contentChanged).toBeNull()
+})
+
+it.each([
+  [[], ''],
+  [null, ''],
+  [{ abc: -1 }, '/abc'],
+  [{ abc: 0.5 }, '/abc'],
+  [{ abc: 2 ** 53 }, '/abc'],
+  [{ 'x/~': 1 }, '/x~1~0'],
+  [{ 'logic..x': 0 }, '/logic..x'],
+  [{ main: 0 }, '/main'],
+] as const)('rejects invalid stream counters at their JSON pointer %#', (streams, suffix) => {
+  const save = saved()
+  change(save, '/state/rng/streams', streams)
+  expect(() => Vm.load(opts, save)).toThrow(
+    expect.objectContaining({
+      code: 'HS6039',
+      params: { path: `/state/rng/streams${suffix}` },
+    }),
+  )
+})
+
+it('rejects a non-string logic digest in saves and recordings', () => {
+  const rec = Recorder.start({ ...opts, content: { ir: 'test', plugins: {} } })
+  for (const [value, validate, code] of [
+    [rec.vm.save(), validateSave, 'HS6039'],
+    [rec.recording(), validateRecording, 'HS6043'],
+  ] as const) {
+    const invalid = { ...value, content: { ...value.content, logic: 42 } }
+    expect(() => validate(invalid)).toThrow(
+      expect.objectContaining({ code, params: { path: '/content/logic' } }),
+    )
+  }
 })

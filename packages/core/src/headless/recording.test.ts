@@ -381,3 +381,19 @@ it('同一 changed 结果多次 restart 的录制相互独立，迁移只在 loa
   expect(replay(a.recording(), opts).ok).toBe(true)
   expect(replay(b.recording(), opts).ok).toBe(true)
 })
+
+it('preserves the serialized main-only save and recording from 8497ca6', () => {
+  const opts = options(program([node('roll', 'p.roll'), end]), {
+    'p.roll': {
+      run(ctx) {
+        return ctx.park(ctx.random.int(1, 6))
+      },
+    },
+  })
+  const rec = Recorder.start(opts)
+  const bytes = [rec.vm.state, rec.vm.save(), rec.recording()].map((value) =>
+    fnv1a64(JSON.stringify(value)),
+  )
+  expect(rec.vm.state.rng).not.toHaveProperty('streams')
+  expect(bytes).toEqual(['3c7cf23f68d54b75', '66d367cd18426c19', 'c52caf9e36dc593e'])
+})

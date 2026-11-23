@@ -4,11 +4,14 @@ import type {
   PluginApi as CorePluginApi,
   PluginDefinition as CorePluginDefinition,
   FunctionContext,
+  FunctionDefinition,
   GameConfig,
+  Random,
   ReadContext,
   ReadonlyJson,
   ReadonlyValue,
 } from '@hoshigraph/core'
+import type { JsonValue } from '@hoshigraph/script'
 import type { ComponentType } from 'react'
 
 export interface PluginApi extends Omit<CorePluginApi, 'ui'> {
@@ -37,6 +40,7 @@ export type {
   Outcome,
   PluginMeta,
   Prompt,
+  Random,
   ReadContext,
   ReadonlyJson,
   ReadonlyValue,
@@ -109,5 +113,55 @@ export type {
   ViewContext,
   ViewDefinition,
 } from '@hoshigraph/core'
+
+// Project code and the loader can resolve different copies of the SDK.
+const marker = Symbol.for('hoshigraph.random')
+type Generator<Args extends unknown[], Result extends JsonValue> = (
+  rng: Random,
+  ...args: Args
+) => Result
+
+export function random<A extends unknown[], R extends JsonValue>(
+  fn: Generator<A, R>,
+): Generator<A, R>
+export function random<A extends unknown[], R extends JsonValue>(
+  name: string,
+  fn: Generator<A, R>,
+): Generator<A, R>
+export function random<A extends unknown[], R extends JsonValue>(
+  nameOrFn: string | Generator<A, R>,
+  fn?: Generator<A, R>,
+): Generator<A, R> {
+  const generator = typeof nameOrFn === 'function' ? nameOrFn : fn
+  if (!generator) throw new TypeError('random requires a generator function')
+  // Binding preserves the callback arity and gives each export an independent marker.
+  return Object.assign(generator.bind(undefined), {
+    [marker]: typeof nameOrFn === 'string' ? nameOrFn : null,
+  })
+}
+
+/** Host-only registration for the project loader and browser bundle. Game code uses random(). */
+export function logicFunctions(
+  exports: Record<string, unknown>,
+  file: string,
+): Record<string, FunctionDefinition> {
+  return Object.fromEntries(
+    Object.entries(exports).map(([name, fn]): [string, FunctionDefinition] => {
+      if (typeof fn !== 'function')
+        throw new TypeError(`Logic export must be a function: ${file}: ${name}`)
+      if (!Object.hasOwn(fn, marker))
+        return [name, { minArgs: fn.length, effect: 'read', call: (_ctx, ...args) => fn(...args) }]
+      const stream = `logic.${Reflect.get(fn, marker) ?? name}`
+      return [
+        name,
+        {
+          minArgs: fn.length - 1,
+          effect: 'random',
+          call: (ctx, ...args) => fn(ctx.random.stream(stream), ...args),
+        },
+      ]
+    }),
+  )
+}
 export type * from './slots'
 export type * from './system-slots'

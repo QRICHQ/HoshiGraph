@@ -7,7 +7,7 @@ import type {
   TagSchema,
 } from '@hoshigraph/script'
 
-import type { SeededRandom } from '../expr/random'
+import type { Random } from '../expr/random'
 import type {
   AudioSurface,
   Motion,
@@ -48,7 +48,7 @@ export interface Update {
   (target: string, recipe: (draft: JsonValue) => undefined | JsonValue): void
 }
 export interface FunctionContext extends ReadContext {
-  readonly random: SeededRandom
+  readonly random: Random
   update: Update
 }
 export interface CommandReadContext extends ReadContext {

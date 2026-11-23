@@ -83,10 +83,11 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escaped(game.title)}</title><style>html,body,#game{width:100%;height:100%;margin:0}body{background:#111;color:white}pre{white-space:pre-wrap;padding:24px}</style></head><body>${game.code ? '<div id="game"></div><script type="module" src="/@id/virtual:hoshi/entry"></script>' : `<pre>${escaped(game.diagnostics.map(diagnosticText).join('\n') || 'Project compilation failed')}</pre>`}</body></html>`
   const plugin: Plugin = {
     name: 'hoshigraph',
-    async resolveId(id) {
+    async resolveId(id, importer) {
       if (id === GAME || id === ENTRY) return `\0${id}`
       // The virtual entry belongs to this package even when the game has no runtime dependency.
       if (
+        (importer === `\0${GAME}` && id === '@hoshigraph/plugin-sdk') ||
         id === '@hoshigraph/runtime' ||
         id === '@hoshigraph/devtools' ||
         id === '@hoshigraph/ui-kit/default.css'

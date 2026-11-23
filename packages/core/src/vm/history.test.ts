@@ -96,17 +96,20 @@ it('恢复全部执行流计时队列时钟随机游标和 seq，持久状态与
         ...say,
         run(c) {
           c.random.next()
+          c.random.stream('vn.line').int(0, 9)
           return c.park(null, { wakeAfter: 100 })
         },
       },
     }),
   )
   const a = copy(vm.save().state)
+  expect(a.rng.streams).toEqual({ 'vn.line': 1 })
   expect(a.queue).toHaveLength(1)
   expect(a.timers).toHaveLength(2)
   vm.advance(5)
   go(vm)
   const b = copy(vm.save().state)
+  expect(b.rng.streams).toEqual({ 'vn.line': 2 })
   expect(vm.persistent.vars.count).toBe(1)
   expect(vm.rollback()).toBe(true)
   expect(vm.state).toEqual(a)

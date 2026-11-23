@@ -573,3 +573,39 @@ it('注册函数返回 Promise 也使用 HS6033', () => {
   )
   expect(vm.diagnostic).toMatchObject({ code: 'HS6033', params: { callback: 'function' } })
 })
+
+it('restores named counters on load and rolls back failed draws, including newly created streams', () => {
+  let stale: (() => number) | undefined
+  const opts = options(program([node('draw', 'p.draw'), end]), {
+    'p.draw': {
+      foreground: true,
+      run(ctx) {
+        const stream = ctx.random.stream('vn.vary')
+        stale = stream.next
+        return ctx.park(stream.next())
+      },
+      wake(ctx, _data, signal) {
+        const value = ctx.random.stream('vn.vary').next()
+        if (signal.kind === 'input' && signal.input.kind === 'fail') {
+          ctx.random.stream('vn.extra').next()
+          throw Error('discard')
+        }
+        return ctx.park(value)
+      },
+    },
+  })
+  const vm = Vm.start(opts)
+  expect(vm.state.rng).toEqual({ seed: 42, counter: 0, streams: { 'vn.vary': 1 } })
+  expect(stale).toThrow('Context is no longer active')
+  const restored = loadVm(opts, vm.save())
+  for (const game of [vm, restored]) {
+    game.input({ kind: 'next' })
+    game.advance(0)
+    expect(game.state.rng.streams).toEqual({ 'vn.vary': 2 })
+  }
+  expect(restored.save()).toEqual(vm.save())
+  vm.input({ kind: 'fail' })
+  vm.advance(0)
+  expect(vm.status).toBe('halted')
+  expect(vm.state.rng.streams).toEqual({ 'vn.vary': 2 })
+})

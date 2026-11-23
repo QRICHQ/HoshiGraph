@@ -1,5 +1,6 @@
 import type { IRProgram, JsonValue, SrcRef } from '@hoshigraph/script'
 import type { RuntimeCode } from '../diagnostics'
+import type { RandomState } from '../expr/random'
 import type { CommandDefinition, FunctionDefinition } from '../plugin/types'
 import type { AudioSurface, StageSurface, UiSurface } from '../render/types'
 import { reconcilePersistent } from './reconcile'
@@ -89,7 +90,7 @@ export type QueuedEvent =
   | { tick: number; seq: number; event: BlockEvent }
 export interface GameState {
   vars: JsonObject
-  rng: { seed: number; counter: number }
+  rng: RandomState
   clock: { tick: number }
   epoch: number
   seq: number

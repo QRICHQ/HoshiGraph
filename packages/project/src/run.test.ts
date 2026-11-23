@@ -251,3 +251,62 @@ it('runtime characters retain names and groups, exclude motions, and affect the 
     regrouped.options?.content?.characters,
   )
 })
+
+it('hashes root-relative runtime sources and resolved package versions, excluding type-only modules', async () => {
+  const { root } = await tempProject()
+  const entry =
+    "import type { Score } from '../types.ts'; import { score } from '../lib/helper.ts'; export function total(): Score { return score() }"
+  const helper = "import 'game/score'; export { score } from './score.ts'"
+  const score = "import { n } from 'score-pkg/sub'; export const score = () => n"
+  const pkg = (version: string) =>
+    JSON.stringify({ name: 'score-pkg', version, type: 'module', exports: { './sub': './sub.js' } })
+  const dep = 'node_modules/score-pkg/package.json'
+  await write(root, 'hoshi.config.ts', 'export default {}')
+  await write(
+    root,
+    'package.json',
+    JSON.stringify({ name: 'game', type: 'module', exports: { './score': './lib/score.ts' } }),
+  )
+  await write(root, 'logic/game.ts', entry)
+  await write(root, 'types.ts', 'export type Score = number')
+  await write(root, 'lib/helper.ts', helper)
+  await write(root, 'lib/score.ts', score)
+  await write(root, dep, pkg('1.0.0'))
+  await write(root, 'node_modules/score-pkg/sub.js', "export { n } from 'base-pkg'")
+  await write(
+    root,
+    'node_modules/base-pkg/package.json',
+    JSON.stringify({ name: 'base-pkg', version: '2', type: 'module', exports: './index.js' }),
+  )
+  await write(root, 'node_modules/base-pkg/index.js', 'export const n = 2')
+  const loaded = (await loadProject(root)).project
+  if (!loaded) throw new Error('project not loaded')
+  const digest = async () => (await runtimeOptions(loaded, program([]))).options?.content?.logic
+  const hash = (source: string) => createHash('sha256').update(source).digest('hex')
+  const first = hash(
+    canonicalJson({
+      modules: [
+        ['lib/helper.ts', hash(helper)],
+        ['lib/score.ts', hash(score)],
+        ['logic/game.ts', hash(entry)],
+      ],
+      packages: [
+        ['base-pkg', '2'],
+        ['score-pkg', '1.0.0'],
+      ],
+    }),
+  )
+  expect(await digest()).toBe(first)
+  await write(root, 'types.ts', 'export type Score = 2')
+  expect(await digest()).toBe(first)
+  for (const [file, source] of [
+    ['logic/game.ts', entry],
+    ['lib/score.ts', score],
+  ] as const) {
+    await write(root, file, `${source}\n`)
+    expect(await digest()).not.toBe(first)
+    await write(root, file, source)
+  }
+  await write(root, dep, pkg('1.0.1'))
+  expect(await digest()).not.toBe(first)
+})

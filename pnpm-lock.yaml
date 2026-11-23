@@ -62,6 +62,9 @@ importers:
       '@hoshigraph/devtools':
         specifier: workspace:*
         version: link:../devtools
+      '@hoshigraph/plugin-sdk':
+        specifier: workspace:*
+        version: link:../plugin-sdk
       '@hoshigraph/project':
         specifier: workspace:*
         version: link:../project
@@ -125,9 +128,15 @@ importers:
       '@hoshigraph/core':
         specifier: workspace:*
         version: link:../core
+      '@hoshigraph/plugin-sdk':
+        specifier: workspace:*
+        version: link:../plugin-sdk
       '@hoshigraph/script':
         specifier: workspace:*
         version: link:../script
+      rolldown:
+        specifier: 1.2.15
+        version: 1.2.15
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -153,9 +162,6 @@ importers:
       '@hoshigraph/fixture-plugin-timer':
         specifier: workspace:*
         version: link:src/__fixtures__/plugins/timer
-      '@hoshigraph/plugin-sdk':
-        specifier: workspace:*
-        version: link:../plugin-sdk
       '@hoshigraph/plugin-std-audio':
         specifier: workspace:*
         version: link:../../plugins/std-audio

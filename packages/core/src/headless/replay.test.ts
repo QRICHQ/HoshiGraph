@@ -184,3 +184,32 @@ it('records one multi-step rollback and replays both new and legacy single-step 
     expect(() => replay(invalid, setup())).toThrow(expect.objectContaining({ code: 'HS6043' }))
   }
 })
+
+it.each([
+  [undefined, undefined, false],
+  [undefined, 'new', false],
+  ['old', undefined, false],
+  ['old', 'old', false],
+  ['old', 'new', true],
+] as const)(
+  'compares optional logic versions %s and %s on load and replay',
+  (saved, current, changed) => {
+    const opts = (logic?: string) => ({
+      ...setup(),
+      game: { id: 'g', version: '1' },
+      content: { ir: 'ir', plugins: {}, ...(logic === undefined ? {} : { logic }) },
+      migrate: () => {
+        throw new Error('Unexpected migration')
+      },
+    })
+    const rec = Recorder.start(opts(saved))
+    expect(Vm.load(opts(current), rec.vm.save())).toMatchObject({
+      kind: 'resumed',
+      report: { contentChanged: changed, migrated: null },
+    })
+    expect(replay(rec.recording(), opts(current))).toMatchObject({
+      ok: true,
+      contentChanged: changed,
+    })
+  },
+)

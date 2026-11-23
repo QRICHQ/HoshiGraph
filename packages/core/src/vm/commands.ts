@@ -3,7 +3,7 @@ import type { Immer } from 'immer'
 import { RuntimeError } from '../diagnostics'
 import { assignPath } from '../expr/assign'
 import type { EvalEnv } from '../expr/evaluate'
-import type { SeededRandom } from '../expr/random'
+import type { Random } from '../expr/random'
 import { actingPlugin } from '../plugin/acting'
 import type { CommandContext, FunctionContext, Outcome } from '../plugin/types'
 import { validateJson } from '../validate'
@@ -93,6 +93,7 @@ export function readEnvironment(
   const { state, persistent } = snapshot
   return {
     allow: 'read',
+    seed: state.rng.seed,
     read: (scope, name) =>
       own(
         scope === 'state'
@@ -180,15 +181,19 @@ export function capability(
     if (mode !== 'write') throw new RuntimeError('HS6025', {})
     return true
   }
-  const random = new Proxy(tx.random, {
-    get(target, key) {
-      if (!check())
-        return typeof Reflect.get(target, key, target) === 'function' ? () => undefined : undefined
-      const member = Reflect.get(target, key, target)
-      if (typeof member !== 'function') return member
-      return (...args: unknown[]) => (check() ? Reflect.apply(member, target, args) : undefined)
-    },
-  }) as SeededRandom
+  let random: Random | undefined
+  function guardRandom(cursor: Random): Random {
+    const use = <T>(fn: () => T): T => (check() ? fn() : (undefined as T))
+    return {
+      next: () => use(() => cursor.next()),
+      int: (a, b) => use(() => cursor.int(a, b)),
+      pick: (list) => use(() => cursor.pick(list)),
+      shuffle: (list) => use(() => cursor.shuffle(list)),
+      sample: (list, n) => use(() => cursor.sample(list, n)),
+      weighted: (list, weights) => use(() => cursor.weighted(list, weights)),
+      stream: (name, key) => use(() => guardRandom(cursor.stream(name, key))),
+    }
+  }
   const ctx = {
     isRead(id: string) {
       return check() ? services.isRead(id) : false
@@ -217,6 +222,7 @@ export function capability(
     get random() {
       if (!check()) return undefined
       if (mode === 'read') throw new RuntimeError('HS6025', {})
+      random ??= guardRandom(tx.random)
       return random
     },
     update(target: string, recipe: (draft: JsonValue) => JsonValue | undefined) {

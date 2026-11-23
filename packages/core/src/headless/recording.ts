@@ -21,8 +21,9 @@ export function validateRecording(value: unknown): asserts value is Recording {
   }
   if (r.content !== null) {
     const c = v.record(r.content, '/content')
-    v.keys(c, ['ir', 'data', 'characters', 'plugins'], '/content')
+    v.keys(c, ['ir', 'data', 'characters', 'logic', 'plugins'], '/content')
     v.string(c.ir, '/content/ir')
+    v.optional(c, 'logic', '/content', v.string)
     if ('data' in c) v.string(c.data, '/content/data')
     if ('characters' in c) v.string(c.characters, '/content/characters')
     for (const [key, value] of Object.entries(v.record(c.plugins, '/content/plugins')))

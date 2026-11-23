@@ -26,7 +26,7 @@ import { type DueEvent, due, nextTick } from './queue'
 import { readContext } from './read'
 import { reconcilePersistent, reconcileState } from './reconcile'
 import { resolveState } from './resolve'
-import { type LoadResult, type SaveData, validateSave } from './save'
+import { contentChanged, type LoadResult, type SaveData, validateSave } from './save'
 import {
   copy,
   deepFreeze,
@@ -145,10 +145,7 @@ export class Vm {
     const resolved = resolveState(options.program, reconciled.state)
     const persistent = reconcilePersistent(options)
     const report = {
-      contentChanged:
-        save.content && options.content
-          ? !equal(save.content as unknown as JsonValue, options.content as unknown as JsonValue)
-          : null,
+      contentChanged: contentChanged(save.content, options.content),
       migrated,
       vars: reconciled.vars,
       persistent: { added: persistent.added },

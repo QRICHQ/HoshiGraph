@@ -1,8 +1,8 @@
-import { equal, RUNTIME_VERSION, RuntimeError, Vm } from '../index'
+import { RUNTIME_VERSION, RuntimeError, Vm } from '../index'
+import { contentChanged } from '../vm/save'
 import { Capture, stateHash } from './hash'
 import { validateRecording } from './recording'
 import type { ReplayContent, ReplayResult } from './types'
-import { asJson } from './validation'
 
 export function replay(
   recording: unknown,
@@ -16,8 +16,7 @@ export function replay(
     throw new RuntimeError('HS6040', { expected: content.game.id, actual: r.game.id })
   const result: ReplayResult = {
     ok: false,
-    contentChanged:
-      r.content && content.content ? !equal(asJson(r.content), asJson(content.content)) : null,
+    contentChanged: contentChanged(r.content, content.content),
     runtimeChanged: r.runtime !== RUNTIME_VERSION,
     applied: 0,
     vm: null,

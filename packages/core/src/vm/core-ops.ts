@@ -93,9 +93,13 @@ export class Execution {
     }
   }
   env(site: CallbackSite, allow: 'read' | 'random'): EvalEnv {
+    const tx = this.tx
     return {
       allow,
-      random: this.tx.random,
+      seed: this.tx.draft.state.rng.seed,
+      get random() {
+        return allow === 'random' ? tx.random : undefined
+      },
       read: (scope, name) => {
         const values =
           scope === 'state'

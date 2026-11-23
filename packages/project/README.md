@@ -315,9 +315,10 @@ interface PluginRuntime {
 | `data` | `program.data` 中的每个名字 → 读取 `data/<路径>`（D88）的 YAML，结果必须是 JSON 值 |
 | `characters` | `project.characters` 投影为 `{角色id: {name?, groups}}`，不包含编译期动作名 |
 | `game` | 配置有 `id` 时为 `{ id, version: config.version ?? '0.0.0' }`，否则没有 |
-| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, data: canonicalJson(data) 的 SHA-256 十六进制, characters: canonicalJson(characters) 的 SHA-256 十六进制, plugins: project.plugins 的 id → 版本 }`；没有数据表或角色时对应字段对 `{}` 计算，见 D143 与 [D140](../../docs/09-decisions.md) |
+| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, data: canonicalJson(data) 的 SHA-256 十六进制, characters: canonicalJson(characters) 的 SHA-256 十六进制, logic?: 见下文, plugins: project.plugins 的 id → 版本 }`；没有数据表或角色时对应字段对 `{}` 计算，见 D143 与 [D140](../../docs/09-decisions.md) |
 | `migrate` | `config.migrate` |
 
+- `content.logic`（D190）是 `logic/*.ts` 运行时依赖清单的 SHA-256 十六进制。清单用 `canonicalJson({ modules, packages })` 编码。`modules` 按项目相对路径排序，每项为 `[路径, 原始源码的 SHA-256]`，路径分隔符为 `/`。`packages` 每项为解析到的 `[包名, 版本]`，去重后按包名、版本排序。两者都包含间接导入，纯类型依赖不进入清单。没有 `logic/` 目录时省略此字段，空目录按空清单计算。读档与重放时仅在双方都有此字段时比较它。生成器变更需要迁移存档时，由作者提升游戏版本。
 - 种子、已读记录、持久状态、回滚容量、开发模式与宿主回调（`host`）由运行它的一方给出（`hoshi run`、测试工具、外壳）。
 - 调用方负责在加载或编译有错误时不运行（`hoshi run` 与 `hoshi check` 用同样的判断）；`runtimeOptions` 只报告它自己的问题。
 - 数据文件读取失败报 HS5101，不是合法的 YAML 报 HS5104，含有不能表示为 JSON 的值（时间戳、二进制、非有限数……）报 HS5108。映射的键可以是字符串或有限数字，数字键按"转为文字"变成字符串（`1:` → `"1"`，[02 §5](../../docs/02-script-language.md)）；其他类型的键、转换后重复的键（`1:` 与 `"1":`）同样报 HS5108，`file` 都指向该数据文件；有任何一个问题时不返回 `options`。
@@ -407,6 +408,6 @@ src/
 
 ## 开发模块与预设
 
-`loadProject` 的可选 `loadModule(file)` 供开发服务器注入 Vite 的依赖缓存与重新加载能力，配置、插件入口和 `logic/*.ts` 共用；未注入时仍使用 Node 导入，`fresh` 为入口追加修订号。`logic/*.ts` 的导出函数按名字注册为只读函数，调用时仅传入 JSON 参数，不传插件上下文；名称冲突交由既有 schema 诊断处理。浏览器 bundle 保留函数模块导入，不序列化函数。
+`loadProject` 的可选 `loadModule(file)` 供开发服务器注入 Vite 的依赖缓存与重新加载能力，配置、插件入口和 `logic/*.ts` 共用；未注入时仍使用 Node 导入，`fresh` 为入口追加修订号。`logic/*.ts` 的普通导出按名字注册为只读函数，调用时仅传入 JSON 参数。`random(fn)` 或 `random(名字, fn)` 包装的导出注册为随机函数，首参为 `logic.<名字>` 分流，名字默认为导出名，其余参数由剧本传入；名称冲突交由既有 schema 诊断处理。浏览器 bundle 保留函数模块导入，不序列化函数。
 
 `parsePreset(text)` / `serializePreset(preset)` 读写文档 11 §4 的 YAML：`from?`、`vars?`、`slices?`、`persistent?`，其中 `persistent` 是持久变量映射。拒绝重复 YAML 键、非 JSON 值和未知顶层字段；变量声明校验由 core 的 `validatePresetVars` / `applyPreset` 执行，可供后续 CLI 复用。路径与文件读写由 dev-server 管理，本包解析器不接触文件系统。

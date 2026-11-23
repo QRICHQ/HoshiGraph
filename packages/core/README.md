@@ -43,6 +43,7 @@ interface EvalFunction {
 interface EvalEnv {
   read(scope: 'state' | 'persistent' | 'data' | 'local', name: string): JsonValue
   fn(name: string): EvalFunction | undefined
+  seed: number  // seed() 读取当前快照的根种子
   random?: SeededRandom
   allow: 'read' | 'random'
 }
@@ -61,7 +62,7 @@ const random = new SeededRandom({ seed: 1234567, counter: 0 })
 random.next()
 random.int(1, 6)
 random.pick(['a', 'b'])
-const saved = random.state // 独立的 { seed, counter } 快照
+const saved = random.state // 独立的 { seed, counter, streams? } 快照
 const restored = new SeededRandom(saved)
 ```
 
@@ -94,10 +95,11 @@ const restored = new SeededRandom(saved)
 | HS6011 | 随机效果缺少随机游标 |
 | HS6012 | 注册函数返回非 JSON 数据，附函数名 |
 | HS6013 | 要求非空的集合为空 |
-| HS6014 | clamp 或 randint 的边界非法 |
+| HS6014 | 数值边界、抽样大小或权重非法 |
 | HS6015 | 随机状态非法或计数耗尽 |
 | HS6016 | 赋值目标不以 state/persistent 变量为根 |
 | HS6017 | 数组写入不存在的元素 |
+| HS6052 | 随机分流名称或键非法 |
 
 ## VM API
 

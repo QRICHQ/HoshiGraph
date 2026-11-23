@@ -22,11 +22,12 @@
   "dependencies": {
     "@hoshigraph/core": "workspace:*",
     "@hoshigraph/script": "workspace:*",
+    "@hoshigraph/plugin-sdk": "workspace:*",
+    "rolldown": "1.2.15",
     "semver": "^7.8.5",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@hoshigraph/plugin-sdk": "workspace:*",
     "@types/semver": "^7.8.0",
     "@hoshigraph/fixture-plugin-room": "workspace:*",
     "@hoshigraph/fixture-plugin-timer": "workspace:*",

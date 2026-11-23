@@ -51,10 +51,12 @@ export const DiagnosticCode = {
   ReplayDivergence: 'HS6049',
   InlineContext: 'HS6050',
   DisposedVm: 'HS6051',
+  InvalidStreamName: 'HS6052',
 } as const
 export const DiagnosticMessages = {
   HS6050: ({ operation }: { operation: string }): string =>
     `Inline rendering does not allow ${operation}`,
+  HS6052: ({ name }: { name: string }): string => `Invalid random stream name: ${name}`,
   HS6051: (): string => 'VM has been disposed',
   HS6046: ({ where }: { where: string }): string => `Headless run is stuck at ${where}`,
   HS6047: ({ where }: { where: string }): string => `Headless run exceeded its limit at ${where}`,

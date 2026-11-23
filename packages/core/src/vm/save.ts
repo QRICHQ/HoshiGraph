@@ -1,4 +1,6 @@
 import { RuntimeError } from '../diagnostics'
+import { isStreamName } from '../expr/random'
+import { equal } from '../expr/values'
 import { pointer, validator } from '../validate'
 import type { Fiber, GameState } from './state'
 import type { Vm } from './vm'
@@ -7,7 +9,14 @@ export interface ContentId {
   ir: string
   data?: string
   characters?: string
+  logic?: string
   plugins: Record<string, string>
+}
+export function contentChanged(a?: ContentId | null, b?: ContentId | null): boolean | null {
+  if (!a || !b) return null
+  const { logic: left, ...restA } = a
+  const { logic: right, ...restB } = b
+  return (left !== undefined && right !== undefined && left !== right) || !equal(restA, restB)
 }
 export interface GameId {
   id: string
@@ -69,6 +78,7 @@ export function validateSave(value: unknown, prefix = ''): asserts value is Save
     string(c.ir, '/content/ir')
     optional(c, 'data', '/content', string)
     optional(c, 'characters', '/content', string)
+    optional(c, 'logic', '/content', string)
     for (const [k, v] of Object.entries(record(c.plugins, '/content/plugins')))
       string(v, `/content/plugins/${pointer(k)}`)
   }
@@ -77,6 +87,13 @@ export function validateSave(value: unknown, prefix = ''): asserts value is Save
   const rng = record(s.rng, '/state/rng')
   integer(rng.seed, '/state/rng/seed')
   integer(rng.counter, '/state/rng/counter')
+  optional(rng, 'streams', '/state/rng', (value, path) => {
+    for (const [name, count] of Object.entries(record(value, path))) {
+      const entry = `${path}/${pointer(name)}`
+      if (name === 'main' || !isStreamName(name)) fail(entry)
+      integer(count, entry)
+    }
+  })
   integer(record(s.clock, '/state/clock').tick, '/state/clock/tick')
   integer(s.epoch, '/state/epoch')
   integer(s.seq, '/state/seq')

@@ -160,12 +160,12 @@ async function buildBundle(root: string, options: BundleOptions): Promise<Genera
       ? `import plugin${index} from ${JSON.stringify(plugin.module)};`
       : `const plugin${index} = { id: ${JSON.stringify(plugin.id)}, setup() {} };`,
   )
-  for (const [index, file] of (project.logic ?? []).entries())
+  const definitions = (project.logic ?? []).map((file, index) => {
     imports.push(`import * as logic${index} from ${JSON.stringify(file)};`)
-  const logic = (project.logic ?? []).map((_, index) => `...logic${index}`).join(',')
-  imports.push(
-    `const functions = Object.fromEntries(Object.entries({${logic}}).map(([name, fn]) => [name, {minArgs: fn.length, effect: 'read', call: (_ctx, ...args) => fn(...args)}]));`,
-  )
+    return `...logicFunctions(logic${index}, ${JSON.stringify(file)})`
+  })
+  if (definitions.length) imports.push("import { logicFunctions } from '@hoshigraph/plugin-sdk';")
+  imports.push(`const functions = {${definitions.join(',')}};`)
   if (runtime.migrate)
     imports.push(`import config from ${JSON.stringify(project.location.configPath)};`)
   result.code = `${imports.join('\n')}\nconst game = ${JSON.stringify(result.data)};\ngame.plugins = [${result.plugins.map((plugin, index) => `{ definition: plugin${index}, meta: ${JSON.stringify(plugin.meta)} }`).join(',')}];\ngame.functions = functions;\n${runtime.migrate ? 'game.migrate = config.migrate;\n' : ''}export default game;\n`

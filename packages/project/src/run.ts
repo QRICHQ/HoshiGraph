@@ -5,6 +5,7 @@ import { canonicalJson, type IRProgram, type JsonValue } from '@hoshigraph/scrip
 import { type Document, isAlias, isMap, isScalar, isSeq } from 'yaml'
 import { ProjectDiagnostics } from './diagnostics'
 import { defineEntry, errorReason } from './internal'
+import { logicContent } from './logic-content'
 import { readSource } from './source'
 import type { Project, ProjectDiagnostic } from './types'
 import { parseYaml } from './yaml'
@@ -104,6 +105,18 @@ export async function runtimeOptions(
       dataJson(doc, (pointer) => diagnostics.report('HS5108', { path: pointer || '/' }, { file })),
     )
   }
+  let logic: string | undefined
+  if (project.logic) {
+    try {
+      logic = await logicContent(project.location.root, project.logic)
+    } catch (error) {
+      diagnostics.report(
+        'HS5101',
+        { file: 'logic', reason: errorReason(error, project.location.root) },
+        { file: 'logic' },
+      )
+    }
+  }
   if (diagnostics.items.length) return { diagnostics: diagnostics.items }
   const { config, runtime } = project
   const characters = Object.fromEntries(
@@ -128,6 +141,7 @@ export async function runtimeOptions(
         ir: createHash('sha256').update(JSON.stringify(program)).digest('hex'),
         data: createHash('sha256').update(canonicalJson(data)).digest('hex'),
         characters: createHash('sha256').update(canonicalJson(characters)).digest('hex'),
+        ...(logic === undefined ? {} : { logic }),
         plugins: Object.fromEntries(project.plugins.map((plugin) => [plugin.id, plugin.version])),
       },
       ...(config.migrate === undefined ? {} : { migrate: config.migrate }),

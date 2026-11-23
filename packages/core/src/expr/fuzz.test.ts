@@ -80,6 +80,7 @@ it('固定种子的随机表达式树只产生 JSON 或 HS6 错误且结果与�
       read: () => null,
       fn: () => undefined,
       allow: 'random',
+      seed: 42,
       random: new SeededRandom({ seed: 42, counter: 7 }),
     }
     try {

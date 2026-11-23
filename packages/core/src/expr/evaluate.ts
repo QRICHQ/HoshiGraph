@@ -14,6 +14,8 @@ export interface EvalFunction {
 export interface EvalEnv {
   read(scope: 'state' | 'persistent' | 'data' | 'local', name: string): JsonValue
   fn(name: string): EvalFunction | undefined
+  /** Root seed of the evaluated snapshot, including cursor-free read contexts. */
+  seed: number
   random?: SeededRandom
   allow: 'read' | 'random'
 }
@@ -22,7 +24,7 @@ function call(
   env: EvalEnv,
   statement: boolean,
 ): JsonValue {
-  const fn = builtin(expr.call, env.random) ?? env.fn(expr.call)
+  const fn = builtin(expr.call, env) ?? env.fn(expr.call)
   if (!fn) throw new RuntimeError('HS6008', { name: expr.call })
   const allowed =
     fn.effect === 'read' ||

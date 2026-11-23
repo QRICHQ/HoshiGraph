@@ -10,6 +10,7 @@ function env(): EvalEnv {
     read: () => null,
     fn: () => undefined,
     allow: 'random',
+    seed: 0,
     random: new SeededRandom({ seed: 0, counter: 0 }),
   }
 }

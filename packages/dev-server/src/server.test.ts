@@ -2,6 +2,9 @@ import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Vm } from '@hoshigraph/core'
+import { loadProject } from '@hoshigraph/project'
+import type { GameBundle } from '@hoshigraph/runtime'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { scanAssets } from './assets'
 import { generateBundle } from './bundle'
@@ -182,6 +185,9 @@ it('HMR keeps the old bundle on errors, delivers mapped diagnostics and reports 
   const root = await project()
   await mkdir(path.join(root, 'assets'))
   await writeFile(path.join(root, 'assets/bg.png'), 'old')
+  await mkdir(path.join(root, 'logic'))
+  const logic = path.join(root, 'logic/route.ts')
+  await writeFile(logic, 'export const route = () => 1')
   const server = await createDevServer({ root, port: 0, host: '127.0.0.1' })
   onTestFinished(() => server.close())
   const entry = await fetch(`${server.url}@id/virtual:hoshi/entry`).then((r) => r.text())
@@ -225,6 +231,15 @@ it('HMR keeps the old bundle on errors, delivers mapped diagnostics and reports 
   expect(after).toContain('Recovered')
   expect(after).toContain('assetHashes')
   expect(after).not.toBe(before)
+  await writeFile(logic, 'export const route = () => 2')
+  const digest = (await generateBundle(root, { workspace, fresh: true, write: false })).data
+    ?.content.logic
+  if (!digest) throw new Error('Missing edited logic digest')
+  expect(after).not.toContain(digest)
+  await vi.waitFor(
+    async () => expect(await fetch(gameUrl).then((r) => r.text())).toContain(digest),
+    { timeout: 5000 },
+  )
 })
 
 it('compiles logic exports and refreshes imported helpers through the Vite module loader', async () => {
@@ -257,5 +272,72 @@ it('compiles logic exports and refreshes imported helpers through the Vite modul
   server.environments.ssr?.moduleGraph.invalidateAll()
   const next = await generateBundle(root, { workspace, loadModule })
   expect(next.diagnostics).toEqual([])
+  expect(first.data?.content.logic).toMatch(/^[a-f0-9]{64}$/)
+  expect(next.data?.content.logic).not.toBe(first.data?.content.logic)
   expect((await loadModule(path.join(root, 'logic/route.ts'))).route()).toBe(9)
+  await writeFile(path.join(root, 'logic/route.ts'), 'export function route() { return 3 }')
+  server.environments.ssr?.moduleGraph.invalidateAll()
+  const edited = await generateBundle(root, { workspace, loadModule })
+  expect(edited.diagnostics).toEqual([])
+  expect(edited.data?.content.logic).not.toBe(next.data?.content.logic)
+  expect((await loadModule(path.join(root, 'logic/route.ts'))).route()).toBe(3)
+})
+
+it('registers identical Node and bundled logic functions and enforces reactive placement', async () => {
+  const root = await project()
+  await mkdir(path.join(root, 'logic'))
+  await writeFile(
+    path.join(root, 'hoshi.config.ts'),
+    "export default { plugins: ['@hoshigraph/fixture-plugin-room'] }",
+  )
+  await writeFile(
+    path.join(root, 'logic/generator.ts'),
+    `
+    import { random } from '@hoshigraph/plugin-sdk'
+    export const draw = random((rng, limit: number) => rng.int(1, limit))
+    export const deal = random('cards', (rng, n: number, faces: number[]) => rng.sample(faces, n))
+    export function sum(a: number, b: number) { return a + b }
+  `,
+  )
+  const script = path.join(root, 'scripts/main.hoshi')
+  await writeFile(
+    script,
+    '@state\n  result = []\n# start\n$ result = [sum(1,2), draw(6), deal(2, [1,2,3])]\n@end\n',
+  )
+  const nodeProject = (await loadProject(root)).project
+  if (!nodeProject) throw new Error('Missing project')
+  const bundle = await generateBundle(root, { workspace, write: false })
+  expect(bundle.diagnostics).toEqual([])
+  if (!bundle.code) throw new Error('Missing bundle')
+  // Execute the actual generated ES module, including its imports and registration calls.
+  const file = path.join(root, 'bundle.mjs')
+  await writeFile(file, bundle.code)
+  const game: GameBundle = (await import(file)).default
+  for (const functions of [nodeProject.runtime.functions, game.functions]) {
+    expect(functions).toMatchObject({
+      draw: { effect: 'random', minArgs: 1 },
+      deal: { effect: 'random', minArgs: 2 },
+      sum: { effect: 'read', minArgs: 2 },
+    })
+    const vm = Vm.start({
+      program: game.program,
+      entry: game.entry,
+      seed: 0,
+      commands: {},
+      functions,
+    })
+    expect(vm.status).toBe('ended')
+    expect(vm.state.rng).toEqual({
+      seed: 0,
+      counter: 0,
+      streams: { 'logic.draw': 1, 'logic.cards': 2 },
+    })
+    expect(vm.state.vars.result).toEqual([3, 4, [3, 2]])
+  }
+  await writeFile(script, '# start\n@room hall\n  @hotspot lamp\n    sprite=$(draw(6))\n@end\n')
+  const invalid = await generateBundle(root, { workspace, write: false })
+  expect(invalid.code).toBeUndefined()
+  expect(invalid.diagnostics).toContainEqual(
+    expect.objectContaining({ code: 'HS2219', file: 'scripts/main.hoshi' }),
+  )
 })

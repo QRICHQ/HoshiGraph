@@ -1,10 +1,10 @@
 import type { JsonValue } from '@hoshigraph/script'
 import { RuntimeError } from '../diagnostics'
-import type { EvalFunction } from './evaluate'
+import type { EvalEnv, EvalFunction } from './evaluate'
 import type { SeededRandom } from './random'
 import { includes, number } from './values'
 
-export function builtin(name: string, random?: SeededRandom): EvalFunction | undefined {
+export function builtin(name: string, env: EvalEnv): EvalFunction | undefined {
   const read = (
     minArgs: number,
     maxArgs: number | undefined,
@@ -13,10 +13,20 @@ export function builtin(name: string, random?: SeededRandom): EvalFunction | und
   const numeric = (operation: (value: number) => number): EvalFunction =>
     read(1, 1, (args) => operation(number(args[0] as JsonValue, name)))
   const rng = (): SeededRandom => {
-    if (!random) throw new RuntimeError('HS6011', { name })
-    return random
+    if (!env.random) throw new RuntimeError('HS6011', { name })
+    return env.random
   }
   switch (name) {
+    case 'seed':
+      return read(0, 0, () => env.seed)
+    case 'range':
+      return read(1, 2, ([first, second]) => {
+        const a = second === undefined ? 0 : number(first as JsonValue, name)
+        const b = number((second === undefined ? first : second) as JsonValue, name)
+        if (!Number.isInteger(a) || !Number.isInteger(b) || b - a > 10_000)
+          throw new RuntimeError('HS6014', { name })
+        return Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i)
+      })
     case 'len':
       return read(1, 1, ([value]) => {
         if (typeof value === 'string') return [...value].length
@@ -62,6 +72,21 @@ export function builtin(name: string, random?: SeededRandom): EvalFunction | und
         call: (args) =>
           rng().int(number(args[0] as JsonValue, name), number(args[1] as JsonValue, name)),
       }
+    case 'sample':
+    case 'weighted':
+      return {
+        effect: 'random',
+        minArgs: 2,
+        maxArgs: 2,
+        call: ([list, arg]) => {
+          if (!Array.isArray(list)) throw new RuntimeError('HS6002', { operation: name })
+          if (name === 'sample') return rng().sample(list, number(arg as JsonValue, name))
+          if (!Array.isArray(arg) || !arg.every((weight) => typeof weight === 'number'))
+            throw new RuntimeError('HS6002', { operation: name })
+          return rng().weighted(list, arg)
+        },
+      }
+    case 'shuffle':
     case 'pick':
       return {
         effect: 'random',
@@ -69,7 +94,7 @@ export function builtin(name: string, random?: SeededRandom): EvalFunction | und
         maxArgs: 1,
         call: ([value]) => {
           if (!Array.isArray(value)) throw new RuntimeError('HS6002', { operation: name })
-          return rng().pick(value)
+          return name === 'pick' ? rng().pick(value) : rng().shuffle(value)
         },
       }
     default:

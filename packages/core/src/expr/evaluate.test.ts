@@ -11,6 +11,7 @@ function env(): EvalEnv {
     read: () => null,
     fn: () => undefined,
     allow: 'random',
+    seed: 1234567,
     random: new SeededRandom({ seed: 1234567, counter: 0 }),
   }
 }
@@ -362,4 +363,30 @@ it('调用检查失败时参数中的随机数不会被求值', () => {
   ])
     expect(() => evaluate(expr, e)).toThrow(RuntimeError)
   expect(e.random?.state.counter).toBe(0)
+})
+
+it('evaluates half-open ranges and enforces the output cap before allocation', () => {
+  const read = { ...env(), allow: 'read' as const, random: undefined, seed: 7 }
+  expect(evaluate(call('seed'), read)).toBe(7)
+  expect(evaluate(call('range', -2, 2), read)).toEqual([-2, -1, 0, 1])
+  expect(evaluate(call('range', -2), read)).toEqual([])
+  expect(evaluate(call('range', 3, 3), read)).toEqual([])
+  expect(evaluate(call('range', 10000), read)).toHaveLength(10000)
+  for (const arg of [0.5, 10001]) code(() => evaluate(call('range', arg), read), 'HS6014')
+  code(() => evaluate(call('range', 0, null), read), 'HS6002')
+  code(() => evaluate(call('seed', 1), read), 'HS6009')
+})
+
+it('delegates collection builtins to the main cursor and blocks them in read contexts', () => {
+  const e = env()
+  const list = [1, 2, 3]
+  for (const [name, args, expected] of [
+    ['shuffle', [list], [3, 2, 1]],
+    ['sample', [list, 2], [1, 3]],
+    ['weighted', [list, [0, 1, 0]], 2],
+  ] as [string, JsonValue[], JsonValue][]) {
+    expect(evaluate(call(name, ...args), e)).toEqual(expected)
+    code(() => evaluate(call(name, ...args), { ...e, allow: 'read' }), 'HS6010')
+  }
+  expect(e.random?.state).toEqual({ seed: 1234567, counter: 5 })
 })
