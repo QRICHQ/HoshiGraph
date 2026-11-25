@@ -1,0 +1,128 @@
+// 第二章：回家的路上，以及那场雨。
+// ## 开头的是局部标签，属于前一个全局标签，用 -> .名字 跳转。
+
+# walk_home
+@scene bg/street_evening with fade(1s)
+@show hina.uniform.normal at center with dissolve(0.5s)
+
+我们并肩走在回家的路上。
+她的步子很小，我不自觉地放慢了脚步。
+
+hina.think: {@voice voice/hina/ch2_01}前辈平时放学都走这条路吗？
+hina: {@voice voice/hina/ch2_02}我也是。{w=0.3}……不过一直是一个人。
+hina.smile: {@voice voice/hina/ch2_03}原来前辈家也在这个方向，我都不知道。
+
+路边的自动贩卖机亮着白光，一只橘猫蜷在它旁边打盹。
+她停下来看了一会儿，小声说了句"晚安"。
+
+hina.shy: {@voice voice/hina/ch2_04}……前辈不要笑。
+hina: {@voice voice/hina/ch2_05}它每天都睡在这里，我每天都跟它说晚安。{w=0.3}已经是习惯了。
+
+我说我没笑。她狐疑地看了我一眼，脸颊有点红。
+
+@choice
+    - 聊聊她总在看的那本书
+        $ talked_about = "book"
+        -> .books
+    - 聊聊图书委员的工作
+        $ talked_about = "library"
+        -> .library
+
+## books
+hina.surprised: {@voice voice/hina/ch2_06}前辈注意到了？
+hina.blush ~fidget: {@voice voice/hina/ch2_07}是一本很旧的小说，讲两个人约好每年在同一棵树下见面……
+hina: {@voice voice/hina/ch2_08}第一年他们都去了，第二年也是。{w=0.3}第三年，下了很大的雨。
+hina.think: {@voice voice/hina/ch2_09}然后，故事就跳到了很多年以后。
+hina.smile: {@voice voice/hina/ch2_10}最后一章我还没看。{w=0.3}有点舍不得看完。
+
+我问她，如果是她，第三年会不会去。
+
+hina.shy: {@voice voice/hina/ch2_11}……会去的。
+hina.blush: {@voice voice/hina/ch2_12}不管下多大的雨，都会去的。
+$ affection += 1
+-> .promise
+
+## library
+hina: {@voice voice/hina/ch2_13}工作很简单的，整理还回来的书，贴贴标签。
+hina.think: {@voice voice/hina/ch2_14}不过……有时候会在书里发现别人夹进去的东西。
+hina.smile: {@voice voice/hina/ch2_15}车票、便签，还有一次是一张写着"明天见"的纸条。
+hina: {@voice voice/hina/ch2_16}没有署名，也不知道是写给谁的。
+hina.think: {@voice voice/hina/ch2_17}我把它夹回原来那一页了。{w=0.3}说不定，那个人还会回来找。
+
+她说得很认真，好像那张纸条是什么很重要的东西。
+-> .promise
+
+## promise
+走到十字路口，红灯亮了。
+车一辆接一辆地开过去，尾灯在暮色里连成一条红色的河。
+
+她看着对面的信号灯，忽然问了一句。
+
+hina.think: {@voice voice/hina/ch2_18}前辈，你相信……{w=0.5}约定这种东西吗？
+
+@choice timeout=6s
+    - 相信
+        $ affection += 1
+        hina.blush ~shy: {@voice voice/hina/ch2_19}……嗯。{w=0.3}我也是。
+        hina.smile: {@voice voice/hina/ch2_20}太好了，前辈是这么想的。
+    - 不太相信
+        hina.sad: {@voice voice/hina/ch2_21}是吗……
+        hina: {@voice voice/hina/ch2_22}也对，约定什么的，很容易就忘掉了。
+        她低下头，没再说话。
+        $ affection -= 1
+    @on timeout
+        我还在犹豫，她已经先开口了。
+        hina.smile: {@voice voice/hina/ch2_23}没关系，不用急着回答。
+        hina: {@voice voice/hina/ch2_24}等前辈想好了，再告诉我就好。
+
+绿灯亮了。我们一起走过斑马线。
+
+@call rain_event
+
+@if affection >= 3
+    -> good_end
+@elif affection >= 1
+    -> normal_end
+@else
+    -> bad_end
+
+
+# rain_event
+@weather rain fade_in=3s
+@ambient ambient/rain loop fade_in=3s
+
+额头上落下一点凉意。
+紧接着，第二滴、第三滴——
+
+hina.surprised ~shake: {@voice voice/hina/ch2_25}呀！下雨了！
+
+十分之一的概率，偏偏让我们碰上了。
+雨点很快连成了线，打在柏油路上，溅起一层白蒙蒙的水雾。
+
+@choice
+    - 把伞借给她 [if took_umbrella]
+        $ affection += 1
+        我从书包侧袋里抽出折叠伞，撑开，塞进她手里。
+        @scene cg/umbrella with dissolve(0.8s)
+        hina.blush: {@voice voice/hina/ch2_26}可是前辈你……
+        没关系，我跑回去就好，反正也不远。
+        她握着伞柄，看了看伞，又看了看我。
+        hina.shy: {@voice voice/hina/ch2_27}……那，一起撑吧。{w=0.3}这把伞，够大的。
+        其实一点都不大。我们的肩膀挨在一起，雨声近得像是就在耳边。
+    - 一起去便利店躲雨
+        @scene bg/convenience_store with dissolve(0.8s)
+        @show hina.wet.normal at center
+        我们一路小跑，冲进了街角的便利店。
+        hina.smile ~shiver: {@voice voice/hina/ch2_28}哈啾！{w=0.3}……让前辈见笑了。
+        她的刘海湿成一缕一缕的，贴在额头上。
+        我买了两罐热可可，递给她一罐。
+        hina.shy: {@voice voice/hina/ch2_29}好暖和。
+        hina.think: {@voice voice/hina/ch2_30}雨天的便利店，有一种很安心的感觉呢。
+        我们靠着玻璃窗，看外面的雨一点一点变小。
+    - 冒雨跑回家
+        hina.sad: ……
+        我说了声"那我先走了"，就抱着书包跑了出去。
+        跑到街角时我回头看了一眼。
+        她还站在原地，没有动。
+        $ affection -= 1
+// 走到段落末尾就返回到 @call 的下一行。

@@ -1,0 +1,22 @@
+{
+  "name": "@hoshigraph/example-galgame-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "hoshi dev",
+    "build": "hoshi build",
+    "check": "hoshi check",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@hoshigraph/cli": "workspace:*",
+    "@hoshigraph/plugin-sdk": "workspace:*",
+    "@hoshigraph/plugin-std-audio": "workspace:*",
+    "@hoshigraph/plugin-std-stage": "workspace:*",
+    "@hoshigraph/plugin-std-vn": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2"
+  }
+}

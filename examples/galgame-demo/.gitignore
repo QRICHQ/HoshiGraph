@@ -1,0 +1,7 @@
+# Unreviewed generated art and voice drafts; only curated files go into assets/.
+.art-drafts/
+.voice-drafts/
+.audio-drafts/
+e2e/.site/
+test-results/
+playwright-report/

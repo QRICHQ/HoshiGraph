@@ -8,6 +8,21 @@
     },
     "typecheck": {
       "inputs": ["src/**", "tsconfig.json", "package.json"]
+    },
+    "@hoshigraph/example-galgame-demo#typecheck": {
+      "inputs": ["playwright.config.ts", "e2e/**/*.ts", "tsconfig.json", "package.json"]
+    },
+    "@hoshigraph/example-galgame-demo#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "hoshi.config.ts",
+        "scripts/**",
+        "characters/**",
+        "assets/**",
+        "theme/**",
+        "package.json"
+      ],
+      "outputs": ["dist/**"]
     }
   }
 }

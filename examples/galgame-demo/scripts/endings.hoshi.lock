@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "labels": {
+    "good_end": [
+      {"id":"fb3wfbhh","kind":"node","op":"audio.stop","sig":"122dd36b4fbad6b0"},
+      {"id":"kq0tbnsh","kind":"node","op":"stage.weather","sig":"d02359b53d994604"},
+      {"id":"f49echwa","kind":"node","op":"stage.scene","sig":"cef0453f6b0b1975"},
+      {"id":"x7hp1xw1","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"0c40c198562027d6","text":"雨不知什么时候停了。"},
+      {"id":"f856a2eh","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"8dc751e11a9b8892","text":"河堤上的天空被洗得干干净净，晚霞一直铺到了对岸。"},
+      {"id":"f2hg3evg","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"0cc16c5832e4a8a6","text":"草叶上挂着水珠，每一颗里都映着一小片橘红色的天。"},
+      {"id":"ccsbd372","kind":"node","op":"stage.show","sig":"449be7a29cc2cdae"},
+      {"id":"j3vp5ert","kind":"node","op":"vn.say","sig":"88ec7ac987c89653","textHash":"5ac1072fefd5f10a","text":"前辈，就在这里吧。"},
+      {"id":"nbagcq3q","kind":"node","op":"vn.say","sig":"25c2af91c5176c60","textHash":"a64c336e40c7e401","text":"这是我第一次……跟别人一起看这里的晚霞。"},
+      {"id":"gsbm5z11","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"55d4af07f5bfd86a","text":"她从书包里取出一个小小的布袋，双手捧着，递到我面前。"},
+      {"id":"zh71sw65","kind":"node","op":"vn.say","sig":"88ec7ac987c89653","textHash":"538c861c7d3e7ab3","text":"前辈，这个给你。"},
+      {"id":"bqc5831j","kind":"node","op":"vn.say","sig":"571806d374ee7831","textHash":"498b7b70448e765d","text":"是我自己做的……护身符。"},
+      {"id":"b0npb3fv","kind":"node","op":"stage.scene","sig":"4a4aeff9b9e86b34"},
+      {"id":"q554cvdy","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"7d1c9e444b0cd216","text":"小小的布袋上，用有点歪的针脚绣着一颗星星。"},
+      {"id":"pmckx75x","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"b0239a3ae8b8cfe4","text":"线头还没剪干净，看得出来缝了很多次。"},
+      {"id":"p0ephpyd","kind":"node","op":"core.if","sig":"c397cba4ca99e284"},
+      {"id":"g06zk0p9","kind":"branch","sig":"facde665437426c2"},
+      {"id":"z8exmg3q","kind":"node","op":"vn.say","sig":"f4488ffb3afea9d7","textHash":"bbadb62fb2b59d1d","text":"就像那本书里写的，约好了，就一定会再见面。"},
+      {"id":"xbqjkmrj","kind":"node","op":"vn.say","sig":"d16080a040dc9d54","textHash":"642a775bc37f85eb","text":"最后一章，我想等前辈也读完了，再一起看。"},
+      {"id":"fswdzw8p","kind":"branch","sig":"0c0b628432e30a47"},
+      {"id":"pk3qj43m","kind":"node","op":"vn.say","sig":"f4488ffb3afea9d7","textHash":"423131fdc7665651","text":"夹在书里的那张纸条……其实我一直很羡慕。"},
+      {"id":"jdthrr4f","kind":"node","op":"vn.say","sig":"d16080a040dc9d54","textHash":"2a742c6811d00fed","text":"能写\"明天见\"给一个人，一定是很幸福的事。"},
+      {"id":"v2rsww3d","kind":"node","op":"vn.say","sig":"4c56563c2fd8a296","textHash":"76fb1bc6f40196e0","text":"下次，下次也一起回家吧。约好了哦。"},
+      {"id":"vwfzq7t3","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"e0c47d29d5172a40","text":"我接过护身符，握在手心里。还带着她的体温。"},
+      {"id":"sgkmtabg","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"525399547bb33e0e","text":"约好了，我说。"},
+      {"id":"h6h5m6jm","kind":"node","op":"core.call","sig":"295d9eaa14cacce8"},
+      {"id":"hrxj2dq6","kind":"node","op":"core.end","sig":"335e3f44007f2969"}
+    ],
+    "normal_end": [
+      {"id":"mstfw4d0","kind":"node","op":"audio.stop","sig":"94ef5141e641cf59"},
+      {"id":"hzwmfgc7","kind":"node","op":"stage.weather","sig":"d02359b53d994604"},
+      {"id":"swt4r4np","kind":"node","op":"stage.scene","sig":"847ae4c09e824e5f"},
+      {"id":"bs9bcqnv","kind":"node","op":"stage.show","sig":"ccb72df33c1ec6b8"},
+      {"id":"zd9pc9kj","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"ce70ccb6be89963b","text":"雨渐渐小了，我们在路口道别。"},
+      {"id":"qv511a19","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"248744709e37ac4f","text":"街灯一盏一盏亮起来，积水里倒映着它们晃动的影子。"},
+      {"id":"h448agw8","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"ce2d50f0daf32dce","text":"她把什么东西攥在手心里，犹豫了一下，又放回了口袋。"},
+      {"id":"pgj3a3h7","kind":"node","op":"vn.say","sig":"127d3e1f067ed53e","textHash":"c9b3e04ae5c8341b","text":"前辈，今天……谢谢你陪我走回来。"},
+      {"id":"cjzcqs51","kind":"node","op":"vn.say","sig":"46b0a1444a281cd8","textHash":"d3c971bbf2969f17","text":"前辈，明天见！"},
+      {"id":"e9sdksc8","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"4e0e211b16f84bf4","text":"她挥了挥手，转身跑进了小巷。"},
+      {"id":"v0p24gx4","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"ec0f3e27189a413c","text":"……明天，她会把它交给我吗？"},
+      {"id":"p6c0r643","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"f335e242fb80d415","text":"我站在路口，看着她消失的方向，过了很久才想起来要回家。"},
+      {"id":"y0gyrw86","kind":"node","op":"core.call","sig":"14d3939fa64c42be"},
+      {"id":"hqbj44cv","kind":"node","op":"core.end","sig":"5ed465638b24abbb"}
+    ],
+    "bad_end": [
+      {"id":"s7xc3kag","kind":"node","op":"audio.stop","sig":"b7cc53da721c88a4"},
+      {"id":"g2vkdt9h","kind":"node","op":"stage.weather","sig":"d02359b53d994604"},
+      {"id":"cwpxeb1y","kind":"node","op":"stage.scene","sig":"98700695ac36e738"},
+      {"id":"bwdygay9","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"91f4920fd5fc51c8","text":"那天之后，我再也没在走廊上遇到过她。"},
+      {"id":"y2389vzz","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"b832aa0a7d32bce0","text":"图书室靠窗的角落里，换了一个不认识的图书委员。"},
+      {"id":"ybwfvxbw","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"23bf659e34fb63e4","text":"偶尔经过那台自动贩卖机，橘猫还睡在老地方。"},
+      {"id":"tgk3keym","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"7d75a8c4e5b51f53","text":"没有人再跟它说晚安了。"},
+      {"id":"ntbjc2xh","kind":"node","op":"vn.say","sig":"c2df67b38a1ed671","textHash":"5a42332acff407c2","text":"我常常会想，那天她想交给我的，到底是什么。"},
+      {"id":"nqymptd4","kind":"node","op":"core.call","sig":"5e55246c5dffee48"},
+      {"id":"xn4mjsss","kind":"node","op":"core.end","sig":"b254c5cbcedcc335"}
+    ],
+    "record_ending": [
+      {"id":"mp2317ka","kind":"node","op":"core.set","sig":"ba3b6825fce515b2"}
+    ]
+  },
+  "tombstones": [
+    {"id":"qn8kg32s","label":"good_end","kind":"node","op":"audio.music","sig":"bc68a253a2166df7","prev":"f49echwa","removedIn":"0.1.0"}
+  ],
+  "labelRenames": []
+}

@@ -1,0 +1,84 @@
+// 结局。@end 后面的名字会出现在鉴赏的结局列表里。
+
+# good_end
+@stop ambient fade=3s
+@weather clear
+@scene bg/riverside_sunset with fade(2s)
+
+雨不知什么时候停了。
+河堤上的天空被洗得干干净净，晚霞一直铺到了对岸。
+草叶上挂着水珠，每一颗里都映着一小片橘红色的天。
+
+@show hina.uniform.smile at center with dissolve(0.8s)
+hina: {@voice voice/hina/end_01}前辈，就在这里吧。
+hina.shy: {@voice voice/hina/end_02}这是我第一次……{w=0.3}跟别人一起看这里的晚霞。
+
+她从书包里取出一个小小的布袋，双手捧着，递到我面前。
+
+hina:
+    {@voice voice/hina/end_03}前辈，这个给你。
+    .blush ~fidget {@voice voice/hina/end_04}是我自己做的……护身符。
+
+@scene cg/omamori with dissolve(1s)
+
+小小的布袋上，用有点歪的针脚绣着一颗星星。
+线头还没剪干净，看得出来缝了很多次。
+
+@if talked_about == "book"
+    hina.shy: {@voice voice/hina/end_05}就像那本书里写的，{w=0.3}约好了，就一定会再见面。
+    hina: {@voice voice/hina/end_06}最后一章，我想等前辈也读完了，再一起看。
+@else
+    hina.shy: {@voice voice/hina/end_07}夹在书里的那张纸条……{w=0.3}其实我一直很羡慕。
+    hina: {@voice voice/hina/end_08}能写"明天见"给一个人，一定是很幸福的事。
+
+hina.smile: {@voice voice/hina/end_09}下次，{w=0.3}下次也一起回家吧。{~nod}约好了哦。
+
+我接过护身符，握在手心里。还带着她的体温。
+约好了，我说。
+
+@call record_ending("good")
+@end good
+
+
+# normal_end
+@stop ambient fade=2s
+@weather clear
+@scene bg/street_night with fade(1.5s)
+@show hina.uniform.normal at center with dissolve(0.5s)
+
+雨渐渐小了，我们在路口道别。
+街灯一盏一盏亮起来，积水里倒映着它们晃动的影子。
+
+她把什么东西攥在手心里，犹豫了一下，又放回了口袋。
+
+hina.think: {@voice voice/hina/end_10}前辈，今天……谢谢你陪我走回来。
+hina.smile ~bounce: {@voice voice/hina/end_11}前辈，明天见！
+
+她挥了挥手，转身跑进了小巷。
+
+……明天，她会把它交给我吗？
+我站在路口，看着她消失的方向，过了很久才想起来要回家。
+
+@call record_ending("normal")
+@end normal
+
+
+# bad_end
+@stop all fade=2s
+@weather clear
+@scene black with fade(2s)
+
+那天之后，我再也没在走廊上遇到过她。
+图书室靠窗的角落里，换了一个不认识的图书委员。
+
+偶尔经过那台自动贩卖机，橘猫还睡在老地方。
+没有人再跟它说晚安了。
+
+我常常会想，那天她想交给我的，到底是什么。
+
+@call record_ending("bad")
+@end bad
+
+
+# record_ending(id)
+$ endings[id] = true

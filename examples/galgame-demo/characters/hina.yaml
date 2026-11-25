@@ -1,0 +1,15 @@
+# 日菜：隔壁班的学妹，图书委员。
+# 立绘是整张图（single）：属性按组的顺序用下划线连起来就是文件名，
+# 例如 hina.uniform.smile 对应 assets/sprites/hina/uniform_smile.webp。
+name: 日菜
+color: "#f29bb8"
+sprite:
+  type: single
+  root: sprites/hina
+  groups:
+    outfit: [uniform, wet]
+    face: [normal, smile, shy, surprised, sad, think, blush]
+motions:
+  peek: preset:peek_from_side
+  fidget: preset:sway(small)
+  shy: preset:shrink(0.97)

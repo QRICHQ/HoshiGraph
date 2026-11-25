@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "labels": {
+    "_title": [
+      {"id":"pvfjxjac","kind":"node","op":"core.if","sig":"31ece9f13c1e8302"},
+      {"id":"amg9f8sk","kind":"branch","sig":"2ccc0ac7f5258940"},
+      {"id":"kwpr6218","kind":"node","op":"stage.scene","sig":"14c50e59073bb8db"},
+      {"id":"efmkfda4","kind":"branch","sig":"0c0b628432e30a47"},
+      {"id":"e6q1197w","kind":"node","op":"stage.scene","sig":"2f37c105b38720ad"},
+      {"id":"gftertcy","kind":"node","op":"audio.music","sig":"3e0ca398bc18c2a0"}
+    ]
+  },
+  "tombstones": [
+    {"id":"ytyngb20","label":"_title","kind":"node","op":"audio.music","sig":"2f26fd4a9578df06","prev":"e6q1197w","removedIn":"0.1.0"}
+  ],
+  "labelRenames": []
+}

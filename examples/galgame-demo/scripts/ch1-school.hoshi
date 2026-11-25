@@ -1,0 +1,113 @@
+// 第一章：放学后的教室与校门。
+// 全局标签（# start）在整个项目内唯一，别的文件可以直接跳过来；
+// @state 与 @persistent 也是全局的，写在哪个文件里都可以。
+
+@state
+    affection = 0
+    took_umbrella = false
+    player = "悠"
+    talked_about = ""
+
+@persistent
+    endings = {}
+
+
+# start
+@scene black
+@music bgm/once_upon_a_time loop fade_in=2s
+
+@input player prompt="你的名字是？" default="悠"
+
+@scene bg/classroom_evening with fade(1s)
+
+放学的铃声响过很久了。
+教室里只剩下夕阳，和我。
+
+值日表上写着我的名字，所以我留下来擦黑板、倒垃圾、把歪掉的桌椅一排排摆正。
+做完这些，走廊里的脚步声早就散得一干二净。
+
+窗外传来棒球部的吆喝声，{w=0.4}远远的，像是另一个世界的事。
+我靠在窗边看了一会儿。操场上的影子被拉得很长，长到快要碰到教学楼的墙。
+
+黑板角落里还留着一行没擦干净的粉笔字，写着明天降水概率 10%。
+不知道是谁写上去的。也许是想提醒谁别忘了带伞，也许只是无聊。
+
+收拾书包的时候，我在抽屉深处摸到了一把折叠伞。
+深蓝色的伞面，伞骨有一根稍微弯了。大概是上个月下雨时塞进去，就一直忘在了这里。
+
+@choice
+    - 带上折叠伞
+        $ took_umbrella = true
+        我把伞塞进书包侧袋。{w=0.3}有备无患嘛。
+        书包一下子变得鼓鼓囊囊的，拉链差点没拉上。
+    - 不用了，天气预报说是晴天
+        我把伞推回抽屉深处。十分之一的概率，不至于吧。
+        天空晴得一丝云都没有，怎么看都不像会下雨的样子。
+
+"？？？": 那个……
+
+教室的门被拉开了一条缝。
+一个脑袋从门缝里探进来，又飞快地缩了回去。
+
+@show hina.uniform.shy at right with dissolve(0.5s)
+hina as "？？？" ~peek: {@voice voice/hina/ch1_01}请问，{$player}前辈还在吗？
+
+我认出了她。{w=0.3}是隔壁班的学妹，{ruby=ひな}日菜{/ruby}。
+图书委员会上见过几次。她总是抱着一摞书，安安静静地坐在靠窗的角落，
+轮到她发言的时候，声音小得要全场都屏住呼吸才听得清。
+
+hina.surprised ~jump: {@voice voice/hina/ch1_02}啊！真的在！
+
+她似乎没想到会被我盯着看，慌慌张张地把门又推开了一点。
+
+hina.shy: {@voice voice/hina/ch1_03}对、对不起，突然跑过来……
+hina: {@voice voice/hina/ch1_04}我问了好几个人，才知道前辈今天值日。
+
+她两只手攥着书包带子，指节都有点发白。
+
+hina:
+    .shy {@voice voice/hina/ch1_05}那个，我、我有东西想交给前辈……
+    ~fidget {@voice voice/hina/ch1_06}但是在这里有点……
+    {@voice voice/hina/ch1_07}能不能，一起走一段路？
+
+@choice
+    - 当然可以
+        $ affection += 1
+        hina.smile ~bounce: {@voice voice/hina/ch1_08}太好了！
+        hina: {@voice voice/hina/ch1_09}那我去拿书包，前辈在鞋柜那里等我一下！
+        她小跑着离开了，走廊里传来一串轻快的脚步声。
+        -> walk_home
+    - 我还有社团活动……
+        hina.sad: {@voice voice/hina/ch1_10}这样啊……{w=0.5}
+        hina.think: {@voice voice/hina/ch1_11}社团活动，要到几点呢？
+        大概七点吧，我说。
+        hina.smile: {@voice voice/hina/ch1_12}那、那我在校门口等你！
+        还没等我回答，她就鞠了一躬，跑掉了。
+        -> wait_at_gate
+
+
+# wait_at_gate
+@scene bg/school_gate_evening with fade(1s)
+
+社团活动比平时拖得更久。
+部长临时决定把下周的展览布置提前，所有人都被留下来搬展板。
+
+走出校舍的时候，天边只剩下一道橘红色的线。
+运动部的人早就走光了，校门口安静得能听见路灯的嗡嗡声。
+
+她应该早就回去了吧。{w=0.3}我这么想着，走向校门。
+说到底，那只是一句随口的话而已。
+
+@show hina.uniform.normal at left with dissolve(0.5s)
+hina.smile ~bounce: {@voice voice/hina/ch1_13}前辈！{w=0.3}这边！
+
+她真的一直在等。
+校门旁的路灯刚刚亮起，照着她冻得有点发红的指尖。
+
+hina.shy: {@voice voice/hina/ch1_14}我说过会等的嘛。
+hina: {@voice voice/hina/ch1_15}而且……我在看书，时间一下子就过去了。
+
+她举起手里那本书晃了晃。书页里夹着一张车票当书签，已经快翻到最后了。
+
+$ affection += 1
+-> walk_home

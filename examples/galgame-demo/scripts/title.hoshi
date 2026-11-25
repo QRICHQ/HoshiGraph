@@ -1,0 +1,9 @@
+// 标题演出（# _title）：在独立的 VM 中运行，只能读取 @persistent。
+// 看过 good 结局之后，标题换成另一张图。
+
+# _title
+@if "good" in endings
+    @scene bg/title_clear with fade(1s)
+@else
+    @scene bg/title with fade(1s)
+@music bgm/once_upon_a_time loop fade_in=2s

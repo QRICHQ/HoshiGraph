@@ -1,0 +1,9 @@
+/* 放学后的雨：暖色的傍晚配色，覆盖 @hoshigraph/ui-kit 的默认主题。 */
+:root {
+  --hg-accent: #f2a65a;
+  --hg-panel: rgba(36, 24, 30, 0.8);
+  --hg-panel-edge: rgba(255, 214, 170, 0.22);
+  --hg-choice-bg: rgba(40, 26, 32, 0.88);
+  --hg-choice-hover: rgba(242, 166, 90, 0.92);
+  --hg-screen-bg: rgba(24, 16, 22, 0.95);
+}
