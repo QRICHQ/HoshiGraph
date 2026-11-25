@@ -8,7 +8,12 @@ export interface GameConfig {
     splash?: { src: string; duration?: number; skippable?: boolean }[] | false
     title?: { background?: string; music?: string } | false
   }
-  gallery?: { cg?: string[]; music?: { asset: string; title: string }[] }
+  gallery?: {
+    cg?: string[]
+    music?: { asset: string; title: string }[]
+    /** Display titles keyed by `@end` name (D197); the list itself comes from the script. */
+    endings?: Record<string, string>
+  }
   migrate?: (save: SaveData, fromVersion: string) => SaveData
   id?: string
   title?: string

@@ -1,5 +1,5 @@
 /**
- * Props contracts of the system slots (05 §6.1, D169–D171, D173). The shell produces them;
+ * Props contracts of the system slots (05 §6.1, D169–D171, D173, D197). The shell produces them;
  * ui-kit's defaults and `api.ui.slot` replacements consume them. System screens run on the
  * real clock while the game clock is paused, and their own state (page, focus) is never saved.
  */
@@ -72,7 +72,7 @@ export interface SettingsProps {
 
 export interface GalleryProps {
   cg: { name: string; url: string | null; unlocked: boolean }[]
-  endings: { name: string; unlocked: boolean }[]
+  endings: (EndingInfo & { unlocked: boolean })[]
   music: { asset: string; title: string; unlocked: boolean }[]
   /** Asset of the track playing in the music room, or `null`. */
   playing: string | null
@@ -101,6 +101,22 @@ export interface BacklogProps {
   close(): void
 }
 
+/** An `@end` name with its display title from `gallery.endings` (the name itself when absent). */
+export interface EndingInfo {
+  name: string
+  title: string
+}
+/** The end screen over the final frame of a finished game (D197). */
+export interface EndingProps {
+  /** The ending reached; `null` when `@end` has no name. */
+  ending: EndingInfo | null
+  /** Every ending in gallery order; the one just reached counts as unlocked. */
+  endings: (EndingInfo & { unlocked: boolean })[]
+  /** Where `leave` goes: the title screen, or a new game when the title is disabled. */
+  next: 'title' | 'restart'
+  leave(): void
+}
+
 export interface ConfirmProps {
   message: string
   confirm(): void
@@ -115,5 +131,6 @@ export interface SystemSlotProps {
   'system.settings': SettingsProps
   'system.backlog': BacklogProps
   'system.gallery': GalleryProps
+  'system.ending': EndingProps
   'system.confirm': ConfirmProps
 }

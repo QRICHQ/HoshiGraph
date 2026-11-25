@@ -31,7 +31,12 @@ export interface GameBundle {
     splash: { src: string; duration: number; skippable: boolean }[] | false
     title: NonNullable<NonNullable<GameConfig['screens']>['title']>
   }
-  gallery: { cg: string[]; music: { asset: string; title: string }[] }
+  gallery: {
+    cg: string[]
+    music: { asset: string; title: string }[]
+    /** Display titles keyed by `@end` name (D197). */
+    endings?: Record<string, string>
+  }
   endings: string[]
   program: VmOptions['program']
   entry: string
@@ -62,7 +67,7 @@ export interface DevShell {
   viewport(): import('@hoshigraph/core').Viewport
   /** Bumped whenever the game's rendered state or the shell's screens change. */
   changes(): number
-  /** Hands error display to an overlay (or back): the shell panel then shows only the ending (D178). */
+  /** Hands error display to an overlay (or back); the ending is a system slot either way (D197). */
   externalErrors(on: boolean): void
   /** Current compile and runtime diagnostics, for an overlay attaching after they were sent. */
   issues(): import('./debug').DebugIssues

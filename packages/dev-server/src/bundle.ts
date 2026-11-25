@@ -108,7 +108,11 @@ async function buildBundle(root: string, options: BundleOptions): Promise<Genera
             })) ?? false),
       title: project.config.screens?.title ?? {},
     },
-    gallery: { cg: project.config.gallery?.cg ?? [], music: project.config.gallery?.music ?? [] },
+    gallery: {
+      cg: project.config.gallery?.cg ?? [],
+      music: project.config.gallery?.music ?? [],
+      endings: project.config.gallery?.endings ?? {},
+    },
     endings: collectEndings(program),
     program,
     entry: runtime.entry,

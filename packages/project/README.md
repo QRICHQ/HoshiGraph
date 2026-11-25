@@ -167,12 +167,13 @@ export default defineGame({
 | `aliases` | `{ 短名: 全称 }` | `{}` | 解决短名冲突（[04 §3](../../docs/04-plugin-api.md)），合法性由注册表检查（HS2144） |
 | `lint` | `{ HS41xx: 'off' \| 'info' \| 'warning' \| 'error' }` | `{}` | 改写 lint 级别（D83）；键必须是 lint 代码 |
 | `screens` | `{ splash?: [{ src, duration?, skippable? }] \| false, title?: { background?, music? } \| false }` | 游戏包中为 `{ splash: false, title: {} }` | 开屏与标题（D169）；`title: false` 直接进入游戏 |
-| `gallery` | `{ cg?: string[], music?: [{ asset, title }] }` | 游戏包中为 `{ cg: [], music: [] }` | CG 与曲目列表；结局由 IR 收集，无需配置 |
+| `gallery` | `{ cg?: string[], music?: [{ asset, title }], endings?: { 名字: 显示名 } }` | 游戏包中为 `{ cg: [], music: [], endings: {} }` | CG 与曲目列表，以及结局的显示名；结局列表由 IR 收集，`endings` 只补充显示名（D197） |
 
 - `screens` 与 `gallery` 中的素材使用 D162 逻辑名：相对 `assets/` 的路径、不写扩展名，拒绝绝对路径、URL 和 `..` 路径段；背景也可用保留颜色名。开屏 `duration` 是非负有限毫秒数，默认 3000；`skippable` 默认 `true`。
 - 已知字段类型不对：HS5004，配置整体视为加载失败（§1）。错误一次全部报出，而不是遇到第一个就停。
 - 未知的顶层字段：警告 HS5005，其余照常加载。以后的里程碑加入字段（`ai` 等）时扩充本表。
 - 入口标签不存在：HS5006，由 `compileProject` 在编译成功后报告（§7）。编译器本身没有默认入口（D82）；默认值 `start` 只在这里。
+- `gallery.endings` 中的名字没有任何 `@end` 使用：HS5007 警告，同样在编译成功后报告。
 
 ---
 
@@ -329,7 +330,7 @@ interface PluginRuntime {
 
 1. 用 `readSource` 读取全部剧本与锁文件。读取按严格 UTF-8 解码，BOM 保留在文本中交给解析器；无法读取或不是合法 UTF-8 时报 HS5101。**只要有一个文件读取失败，或者 `files.unreadable` 不为空（`scripts/` 下有目录无法列出），就不编译**（结果中没有 `compile`）：缺了一个剧本，锁文件迁移会把它的全部实体当成已删除，产生墓碑甚至删除它的锁文件，`hoshi check` 写回之后这个文件的行 ID 就全部丢失。格式化器同样不会写无法读取的文件。
 2. 调用 `compile({ files, locks, env, entry: config.entry, lint: config.lint, gameVersion: config.version })`。
-3. 编译成功（`program` 存在）而 `program.labels` 中没有入口标签时，报 HS5006（`file: 'hoshi.config.ts'`）。编译失败时不做这项检查：没有程序就无法判断标签是否存在。
+3. 编译成功（`program` 存在）而 `program.labels` 中没有入口标签时，报 HS5006（`file: 'hoshi.config.ts'`）；`gallery.endings` 的每个名字不在 `collectEndings(program)` 中时，报 HS5007 警告。编译失败时不做这两项检查：没有程序就无法判断标签和结局是否存在。
 
 `compileProject` 不写任何文件；写入是单独的阶段（§7.1）。
 
@@ -362,6 +363,7 @@ function writeLocks(
 | HS5004 | 错误 | 配置字段的值不合法 |
 | HS5005 | 警告 | 未知的配置字段 |
 | HS5006 | 错误 | 入口标签不存在 |
+| HS5007 | 警告 | `gallery.endings` 写了没有 `@end` 使用的结局名 |
 | HS5101 | 错误 | 文件无法读取或不是合法的 UTF-8 |
 | HS5102 | 警告 | 被忽略的文件：根目录下的 `*.hoshi`、被跳过的符号链接（`scripts/` 中的，或 `scripts`、`characters` 本身） |
 | HS5103 | 警告 | `plugins/` 中的项目私有插件尚不支持 |

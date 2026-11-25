@@ -6,6 +6,7 @@ import { InputBox } from './components/InputBox'
 import { QuickMenu } from './components/QuickMenu'
 import { Backlog } from './components/system/Backlog'
 import { Confirm } from './components/system/Confirm'
+import { Ending } from './components/system/Ending'
 import { Gallery } from './components/system/Gallery'
 import { SaveLoad } from './components/system/SaveLoad'
 import { Settings } from './components/system/Settings'
@@ -33,6 +34,7 @@ export const defaultSlots: SlotComponents = {
   'system.settings': Settings,
   'system.gallery': Gallery,
   'system.backlog': Backlog,
+  'system.ending': Ending,
   'system.confirm': Confirm,
 }
 

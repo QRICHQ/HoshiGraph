@@ -53,7 +53,7 @@ export function Gallery(props: GalleryProps): ReactNode {
         <ol className="hg-gallery-list">
           {props.endings.map((ending) => (
             <li key={ending.name} data-unlocked={ending.unlocked || undefined}>
-              {ending.unlocked ? ending.name : '？？？'}
+              {ending.unlocked ? ending.title : '？？？'}
             </li>
           ))}
         </ol>

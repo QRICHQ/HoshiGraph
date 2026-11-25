@@ -247,6 +247,9 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
       port: options.port ?? 5173,
       host: options.host ?? 'localhost',
       fs: { allow: [root, workspace] },
+      // `hoshi build` stages next to its output and writes `dist/` by default; its index.html
+      // must not reload a game being played in development.
+      watch: { ignored: ['**/.hoshi-build-*/**', path.join(root, 'dist/**')] },
     },
   }).catch(async (error: unknown) => {
     await debug.close()

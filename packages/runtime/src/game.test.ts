@@ -190,6 +190,44 @@ it('shows END and restarts with a restore frame', async () => {
   expect(root.textContent).not.toContain('END')
 })
 
+it.each([false, true])('shows the named ending with its display title: dev=%s', async (dev) => {
+  const game: GameBundle = {
+    ...bundle(),
+    gallery: { cg: [], music: [], endings: { good: '约好了哦' } },
+    endings: ['good', 'bad'],
+    program: program([node('one', 'p.say'), node('end', 'core.end', { ending: { lit: 'good' } })]),
+  }
+  const { root, step } = await setup(game, dev)
+  step(0)
+  root.click()
+  step(16)
+  const ending = root.querySelector('.hg-ending')
+  expect(ending?.querySelector('.hg-ending-title')?.textContent).toBe('约好了哦')
+  expect(ending?.textContent).toContain('已达成结局 1 / 2')
+  expect(ending?.querySelectorAll('li[data-current]')).toHaveLength(1)
+  // The quick menu gives way to the end screen, and Escape cannot open the menu behind it.
+  expect(root.querySelector('.hg-quickmenu')).toBeNull()
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  step(32)
+  expect(root.querySelector('.hg-menu')).toBeNull()
+  expect(root.querySelector('.hg-ending')).not.toBeNull()
+})
+it('falls back to the ending name for names on Object.prototype', async () => {
+  const game: GameBundle = {
+    ...bundle(),
+    endings: ['toString'],
+    program: program([
+      node('one', 'p.say'),
+      node('end', 'core.end', { ending: { lit: 'toString' } }),
+    ]),
+  }
+  const { root, step } = await setup(game)
+  step(0)
+  root.click()
+  step(16)
+  expect(root.querySelector('.hg-ending-title')?.textContent).toBe('toString')
+})
+
 it.each([false, true])('handles changed saves without silently resuming: dev=%s', async (dev) => {
   const { root, storage, step, button, mode, handle } = await setup(bundle(), dev)
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})

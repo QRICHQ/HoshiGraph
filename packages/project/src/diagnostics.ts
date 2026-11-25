@@ -43,6 +43,8 @@ export const DiagnosticCode = {
   ConfigUnknown: 'HS5005',
   /** Successful compilation has no configured entry label. */
   EntryMissing: 'HS5006',
+  /** `gallery.endings` names an ending no `@end` uses. */
+  EndingUnknown: 'HS5007',
   /** A source cannot be read as strict UTF-8. */
   SourceRead: 'HS5101',
   /** A misplaced script or symbolic link is ignored. */
@@ -111,6 +113,8 @@ export const DiagnosticMessages = {
   HS5005: ({ path }: { path: string }): string => `Unknown config field ${path}`,
   HS5006: ({ label }: { label: string }): string =>
     `Entry label ${label} does not exist; set entry in hoshi.config.ts`,
+  HS5007: ({ name }: { name: string }): string =>
+    `gallery.endings.${name} names an ending that no @end uses`,
   HS5101: ({ file, reason }: { file: string; reason: string }): string =>
     `Cannot read ${file}: ${reason}`,
   HS5102: ({
@@ -167,6 +171,7 @@ const severities: Record<ProjectCode, ProjectDiagnostic['severity']> = {
   HS5004: 'error',
   HS5005: 'warning',
   HS5006: 'error',
+  HS5007: 'warning',
   HS5101: 'error',
   HS5102: 'warning',
   HS5103: 'warning',

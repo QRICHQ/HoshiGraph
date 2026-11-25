@@ -42,6 +42,7 @@
 .hg-textbox,
 .hg-screen,
 .hg-title,
+.hg-ending,
 .hg-confirm-backdrop {
   pointer-events: auto;
 }
@@ -440,6 +441,83 @@
 .hg-menu-entry:hover::before,
 .hg-menu-entry:focus-visible::before {
   transform: scaleX(1);
+}
+
+/* Ending: the last frame stays visible; a veil rises from the bottom, then the title fades in. */
+.hg-ending {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    to top,
+    rgba(8, 8, 14, 0.86) 0%,
+    rgba(8, 8, 14, 0.55) 45%,
+    rgba(8, 8, 14, 0.2) 100%
+  );
+  animation: hg-screen-in 1.2s ease-out;
+}
+.hg-ending-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  text-align: center;
+  animation: hg-ending-rise 1.4s ease-out 0.6s both;
+}
+.hg-ending-mark {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: 0.6em;
+  margin-right: -0.6em;
+  color: var(--hg-accent);
+}
+.hg-ending-title {
+  margin: 0;
+  font-size: calc(var(--hg-title-size) * 0.8);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-shadow: 0 6px 32px rgba(0, 0, 0, 0.55);
+}
+.hg-ending-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  font-size: 26px;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+.hg-ending-progress ol {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hg-ending-progress li {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--hg-panel-edge);
+}
+.hg-ending-progress li[data-unlocked] {
+  background: var(--hg-text-color);
+  border-color: transparent;
+}
+.hg-ending-progress li[data-current] {
+  background: var(--hg-accent);
+  box-shadow: 0 0 12px var(--hg-accent);
+}
+.hg-ending .hg-button {
+  margin-top: 24px;
+}
+@keyframes hg-ending-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 }
 
 /* In-game menu: a translucent veil over the paused game. */

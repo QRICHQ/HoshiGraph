@@ -112,6 +112,30 @@ it('审判工程未声明入口时只有一个 HS5006', async () => {
   expect(result.compile.problems).toEqual([])
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5006'])
 })
+it('gallery.endings 写了剧本中没有的结局名时警告 HS5007', async () => {
+  const { root } = await tempProject()
+  await cp(path.join(fixtures, '01-galgame'), root, { recursive: true })
+  await symlink(
+    fileURLToPath(new URL('../node_modules', import.meta.url)),
+    path.join(root, 'node_modules'),
+    'dir',
+  )
+  const config = path.join(root, 'hoshi.config.ts')
+  await writeFile(
+    config,
+    (await readFile(config, 'utf8')).replace(
+      "title: '放学后的雨',",
+      "title: '放学后的雨',\n  gallery: { endings: { secret: '秘密' } },",
+    ),
+  )
+  const loaded = await loadProject(root)
+  expect(loaded.diagnostics).toEqual([])
+  if (!loaded.project) throw new Error('fixture did not load')
+  const result = await compileProject(loaded.project)
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ code: 'HS5007', severity: 'warning', file: 'hoshi.config.ts' }),
+  ])
+})
 it('访客数据逐字节复制但不由加载器求值', async () => {
   expect(await readFile(path.join(fixtures, '04-impostor/data/visitors.yaml'))).toEqual(
     await readFile(path.join(docs, '04-impostor/visitors.yaml')),

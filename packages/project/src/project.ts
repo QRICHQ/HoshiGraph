@@ -1,4 +1,4 @@
-import { type CompileResult, compile, createRegistry } from '@hoshigraph/script'
+import { type CompileResult, collectEndings, compile, createRegistry } from '@hoshigraph/script'
 import { loadCharacters } from './characters'
 import { loadConfig } from './config'
 import { ProjectDiagnostics } from './diagnostics'
@@ -89,5 +89,10 @@ export async function compileProject(
   })
   if (result.program && !Object.hasOwn(result.program.labels, project.config.entry))
     diagnostics.report('HS5006', { label: project.config.entry }, { file: 'hoshi.config.ts' })
+  if (result.program) {
+    const endings = new Set(collectEndings(result.program))
+    for (const name of Object.keys(project.config.gallery?.endings ?? {}))
+      if (!endings.has(name)) diagnostics.report('HS5007', { name }, { file: 'hoshi.config.ts' })
+  }
   return { compile: result, diagnostics: diagnostics.items }
 }

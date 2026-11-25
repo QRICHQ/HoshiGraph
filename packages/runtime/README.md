@@ -41,7 +41,7 @@ session 分别保存编译与运行时诊断：`diagnostics(list)` 替换编译�
 
 协议、录制适配代码仅在 `import.meta.env.DEV && dev` 下动态导入。包构建保留可供开发使用的独立 chunk；最终 Vite 生产浏览器构建会消除该导入及 chunk，已有产物检查测试。未实现断点、单步或事件日志；本包不新增 HS 诊断码。
 
-`handle.dev()`（仅开发模式）返回 `DevShell`，供调试浮层使用（D176–D179）：`viewport()` 是外壳正在使用的视口；`changes()` 在帧修订或外壳画面变化时递增，浮层据此决定是否重新请求；`externalErrors()` 把错误显示交给浮层，此后外壳面板只显示结局，编译错误不再暂停游戏，外壳捕获的异常与存储错误经 `session.report` 进入 `runtime` 列表；`dismissError()`、`newGame()`、`title()` 是错误浮层的出口。
+`handle.dev()`（仅开发模式）返回 `DevShell`，供调试浮层使用（D176–D179）：`viewport()` 是外壳正在使用的视口；`changes()` 在帧修订或外壳画面变化时递增，浮层据此决定是否重新请求；`externalErrors()` 把错误显示交给浮层，此后外壳面板不再显示，结局始终由 `system.ending` 插槽显示（D197），编译错误不再暂停游戏，挂上浮层之前收到的编译错误也随之解除暂停，外壳捕获的异常与存储错误经 `session.report` 进入 `runtime` 列表；`dismissError()`、`newGame()`、`title()` 是错误浮层的出口。
 
 ## 历史记录与播放模式（D181–D183）
 

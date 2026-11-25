@@ -7,6 +7,8 @@ import { computeViewport, type RenderFrame } from '@hoshigraph/core'
 import type {
   BacklogEntry,
   BacklogProps,
+  EndingInfo,
+  EndingProps,
   SaveSlotInfo,
   SettingsProps,
   SplashItem,
@@ -361,6 +363,12 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     },
   }
 
+  // Own keys only: an ending named like an Object.prototype member still shows its name.
+  const endingInfo = (name: string): EndingInfo => {
+    const titles = game.gallery.endings ?? {}
+    return { name, title: (Object.hasOwn(titles, name) && titles[name]) || name }
+  }
+
   /** Shell-owned slots in stacking order; the confirmation always comes last (topmost). */
   function shellSlots(): { key: string; slot: string; props: unknown }[] {
     const entries: { key: string; slot: string; props: unknown }[] = []
@@ -386,7 +394,27 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
           gallery: hasGallery ? () => open('gallery') : null,
         },
       })
-    else if (phase === 'game') entries.push({ key: 'quickmenu', slot: 'hud.quickmenu', props: {} })
+    else if (phase === 'game') {
+      const vm = session.vm()
+      // A finished game shows the end screen over its last frame instead of the quick menu (D197).
+      if (vm?.status === 'ended' && !errorText) {
+        const reached = vm.state.ended?.ending ?? null
+        const unlocked = session.unlocks().endings
+        entries.push({
+          key: 'ending',
+          slot: 'system.ending',
+          props: {
+            ending: reached === null ? null : endingInfo(reached),
+            endings: game.endings.map((name) => ({
+              ...endingInfo(name),
+              unlocked: name === reached || unlocked.includes(name),
+            })),
+            next: titleConfig === false ? 'restart' : 'title',
+            leave: leaveGame,
+          } satisfies EndingProps,
+        })
+      } else entries.push({ key: 'quickmenu', slot: 'hud.quickmenu', props: {} })
+    }
     stack.forEach((screen, depth) => {
       const key = `${screen}:${depth}`
       if (depth < stack.length - 1) return
@@ -458,7 +486,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
                 unlocked: unlocked.cg.includes(name),
               })),
               endings: game.endings.map((name) => ({
-                name,
+                ...endingInfo(name),
                 unlocked: unlocked.endings.includes(name),
               })),
               music: (game.gallery.music ?? []).map((track) => ({
@@ -499,17 +527,14 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   function renderPanel(): void {
     const vm = phase === 'game' ? session.vm() : null
     const diagnostic = vm?.diagnostic
-    // With an overlay attached, errors are shown there; the panel keeps only the ending.
+    // Player-mode error display only: an attached overlay shows errors itself, and the
+    // ending is the `system.ending` slot (D197).
     const content = externalErrors
-      ? vm?.status === 'ended'
-        ? 'END'
-        : ''
+      ? ''
       : (errorText ??
         (diagnostic
           ? `${diagnostic.code}: ${diagnostic.message}\n${game.program.files[diagnostic.src.f] ?? '<unknown>'}:offset ${diagnostic.src.s}`
-          : vm?.status === 'ended'
-            ? 'END'
-            : ''))
+          : ''))
     if (content === previousPanel) return
     previousPanel = content
     panel.replaceChildren()
@@ -630,7 +655,8 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     original.preventDefault()
     if (decision.kind === 'close') back()
     else if (decision.kind === 'menu') {
-      if (vm) open('menu')
+      // The end screen is the only way out of a finished game (D197).
+      if (vm && vm.status !== 'ended') open('menu')
     } else if (decision.kind === 'rollback') rollback()
     else if (decision.kind === 'rollforward') session.rollforward()
     else if (decision.kind === 'stopSkip') session.setPlayMode(null)
@@ -709,6 +735,8 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
         changes: () => changes,
         externalErrors(on) {
           externalErrors = on
+          // Compile errors sent before the overlay attached no longer pause the game.
+          if (on) errorText = null
           previousPanel = '\0' // force the next renderPanel() to redraw
         },
         issues: () => session.issues(),

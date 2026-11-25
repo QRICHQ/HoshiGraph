@@ -137,7 +137,7 @@ it.each([
 
 it('validates screens/gallery and materializes splash defaults', async () => {
   const { result } = await config(
-    `export default { screens: { splash: [{ src: 'logo' }, { src: 'intro', duration: 0, skippable: false }], title: { background: '#112233', music: 'music/title' } }, gallery: { cg: ['cg/one'], music: [{ asset: 'music/theme', title: 'Theme' }] } }`,
+    `export default { screens: { splash: [{ src: 'logo' }, { src: 'intro', duration: 0, skippable: false }], title: { background: '#112233', music: 'music/title' } }, gallery: { cg: ['cg/one'], music: [{ asset: 'music/theme', title: 'Theme' }], endings: { good: 'Promise' } } }`,
   )
   expect(result.diagnostics).toEqual([])
   expect(result.config?.screens).toEqual({
@@ -150,6 +150,7 @@ it('validates screens/gallery and materializes splash defaults', async () => {
   expect(result.config?.gallery).toEqual({
     cg: ['cg/one'],
     music: [{ asset: 'music/theme', title: 'Theme' }],
+    endings: { good: 'Promise' },
   })
   expect(
     (await config('export default { screens: { splash: false, title: false } }')).result.config
@@ -175,6 +176,8 @@ it.each([
   ['gallery', '{ music: [false] }'],
   ['gallery', "{ music: [{asset:'theme', title: ''}] }"],
   ['gallery', "{ music: [{asset:'theme.ogg', title: 'Theme'}] }"],
+  ['gallery', '{ endings: [] }'],
+  ['gallery', "{ endings: { good: '' } }"],
 ])('rejects invalid M2 configuration %s=%s with HS5004', async (field, value) => {
   const { result } = await config(`export default { ${field}: ${value} }`)
   expect(result.config).toBeUndefined()

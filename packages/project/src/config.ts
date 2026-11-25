@@ -116,7 +116,7 @@ export async function loadConfig(
       case 'gallery': {
         if (!expectField(value.gallery, isRecord, 'gallery', 'an object', report)) break
         const gallery: NonNullable<ProjectConfig['gallery']> = {}
-        const { cg, music } = value.gallery
+        const { cg, music, endings } = value.gallery
         if (cg !== undefined && expectField(cg, Array.isArray, 'gallery.cg', 'an array', report)) {
           gallery.cg = []
           for (const [i, asset] of cg.entries())
@@ -156,6 +156,17 @@ export async function loadConfig(
             if (asset && title)
               gallery.music.push({ asset: item.asset as string, title: item.title as string })
           }
+        }
+        if (
+          endings !== undefined &&
+          expectField(endings, isRecord, 'gallery.endings', 'an object', report)
+        ) {
+          gallery.endings = {}
+          for (const [name, title] of Object.entries(endings))
+            if (
+              expectField(title, nonempty, `gallery.endings.${name}`, 'a nonempty string', report)
+            )
+              gallery.endings[name] = title as string
         }
         config.gallery = gallery
         break
