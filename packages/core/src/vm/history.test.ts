@@ -24,7 +24,7 @@ function simple(extra: Partial<VmOptions> = {}): Vm {
     ),
   )
 }
-it('交互点回到前一个，结束后回到最近一个，前后计数与状态一致', () => {
+it('rolls back to the previous interaction or the latest one after ending and keeps counts consistent with state', () => {
   const vm = simple()
   expect(vm.history).toEqual({ back: 0, forward: 0 })
   expect(vm.rollback()).toBe(false)
@@ -48,7 +48,7 @@ it('交互点回到前一个，结束后回到最近一个，前后计数与状�
   expect(vm.history).toEqual({ back: 2, forward: 0 })
   expect(vm.rollforward()).toBe(false)
 })
-it('同一实例计时唤醒再停靠不新增记录，已离开时回到最近快照', () => {
+it('avoids duplicate records when a timer wakes and reparks an instance and restores the latest snapshot after departure', () => {
   const vm = Vm.start(
     options(program([node('a', 'p.say'), node('b', 'p.timer'), end]), {
       'p.say': say,
@@ -69,7 +69,7 @@ it('同一实例计时唤醒再停靠不新增记录，已离开时回到最近�
   expect(vm.rollback()).toBe(true)
   expect(line(vm)).toBe('a')
 })
-it('恢复全部执行流计时队列时钟随机游标和 seq，持久状态与已读不倒退', () => {
+it('restores all fibers, timers, the queue, clock, random cursor and seq while retaining persistent state and read marks', () => {
   const ir = program([
     node('bg', 'p.bg'),
     node('a', 'p.say'),
@@ -120,22 +120,25 @@ it('恢复全部执行流计时队列时钟随机游标和 seq，持久状态与
   expect(vm.state).toEqual(b)
   expect(vm.persistent.vars.count).toBe(2)
 })
-it.each([0, 1, 2, 200])('容量 %i 淘汰最旧记录，零关闭', (rollback) => {
-  const vm = simple({ rollback })
-  go(vm)
-  go(vm)
-  expect(vm.history.back).toBe(Math.max(0, Math.min(3, rollback) - 1))
-  let back = 0
-  while (vm.rollback()) back++
-  expect(back).toBe(Math.max(0, Math.min(3, rollback) - 1))
-  if (!rollback) {
-    expect(vm.rollforward()).toBe(false)
+it.each([0, 1, 2, 200])(
+  'evicts the oldest records at capacity %i and disables history at zero',
+  (rollback) => {
+    const vm = simple({ rollback })
     go(vm)
-    expect(vm.rollback()).toBe(false)
-  }
-})
+    go(vm)
+    expect(vm.history.back).toBe(Math.max(0, Math.min(3, rollback) - 1))
+    let back = 0
+    while (vm.rollback()) back++
+    expect(back).toBe(Math.max(0, Math.min(3, rollback) - 1))
+    if (!rollback) {
+      expect(vm.rollforward()).toBe(false)
+      go(vm)
+      expect(vm.rollback()).toBe(false)
+    }
+  },
+)
 it.each([-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, null, '2', false])(
-  '非法回滚容量同步拒绝：%s',
+  'synchronously rejects invalid rollback capacity %s',
   (rollback) => {
     const opts = options(program([node('a', 'p.say'), end]), { 'p.say': say })
     const save = Vm.start(opts).save()
@@ -143,7 +146,7 @@ it.each([-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, null, '2', false])
     expect(() => Vm.load({ ...opts, rollback: rollback as number }, save)).toThrow(RangeError)
   },
 )
-it('unmount 新流优先内到外，mount 旧流优先外到内；不会调用 cancel', () => {
+it('unmounts newer fibers first from the inside out and mounts older fibers first from the outside in without calling cancel', () => {
   const trace: string[] = []
   const def = (name: string, base: CommandDefinition): CommandDefinition => ({
     ...base,
@@ -189,7 +192,7 @@ it('unmount 新流优先内到外，mount 旧流优先外到内；不会调用 c
   ])
   expect(vm.diagnostic).toBeUndefined()
 })
-it('unmount 抛错跳过余下卸载，记录日志后仍恢复；mount 抛错返回 halted', () => {
+it('logs an unmount error, skips remaining unmounts and restores anyway, but returns halted on a mount error', () => {
   const trace: string[] = [],
     logs: string[] = []
   let failUnmount = false,
@@ -233,7 +236,7 @@ it('unmount 抛错跳过余下卸载，记录日志后仍恢复；mount 抛错�
   expect(vm.diagnostic?.params).toMatchObject({ callback: 'mount' })
   expect(loadVm(opts, vm.save()).status).toBe('halted')
 })
-it('执行失败停止后可回滚并清除停止诊断，失败步骤不记录离开', () => {
+it('rolls back after execution failure, clears the halt diagnostic and omits the failed departure', () => {
   let fail = false
   const vm = Vm.start(
     options(program([node('a', 'p.say'), node('b', 'p.say'), end]), {
@@ -256,39 +259,42 @@ it('执行失败停止后可回滚并清除停止诊断，失败步骤不记录�
   expect(vm.diagnostic).toBeUndefined()
   expect(vm.status).toBe('running')
 })
-it.each([true, false])('回滚后旧 mount emit 即使实例和纪元相同也过期：dev=%s', (dev) => {
-  const contexts: MountContext[] = [],
-    logs: string[] = []
-  const vm = Vm.start(
-    options(
-      program([node('a', 'p.say'), node('b', 'p.say'), end]),
-      {
-        'p.say': {
-          ...say,
-          events: { fire: {} },
-          mount: (c) => {
-            contexts.push(c)
+it.each([true, false])(
+  'rejects stale mount emits after rollback even with the same instance and epoch when dev=%s',
+  (dev) => {
+    const contexts: MountContext[] = [],
+      logs: string[] = []
+    const vm = Vm.start(
+      options(
+        program([node('a', 'p.say'), node('b', 'p.say'), end]),
+        {
+          'p.say': {
+            ...say,
+            events: { fire: {} },
+            mount: (c) => {
+              contexts.push(c)
+            },
           },
         },
-      },
-      { dev, host: { log: (e) => logs.push(e.kind) } },
-    ),
-  )
-  const old = contexts[0]
-  go(vm)
-  expect(vm.rollback()).toBe(true)
-  const before = vm.save().state
-  if (dev) expect(() => old?.emit('fire')).toThrow(expect.objectContaining({ code: 'HS6024' }))
-  else {
-    old?.emit('fire')
-    expect(logs).toContain('stale-context')
-  }
-  expect(vm.state).toBe(before)
-  contexts.at(-1)?.emit('fire')
-  expect(vm.state.queue).toHaveLength(1)
-})
+        { dev, host: { log: (e) => logs.push(e.kind) } },
+      ),
+    )
+    const old = contexts[0]
+    go(vm)
+    expect(vm.rollback()).toBe(true)
+    const before = vm.save().state
+    if (dev) expect(() => old?.emit('fire')).toThrow(expect.objectContaining({ code: 'HS6024' }))
+    else {
+      old?.emit('fire')
+      expect(logs).toContain('stale-context')
+    }
+    expect(vm.state).toBe(before)
+    contexts.at(-1)?.emit('fire')
+    expect(vm.state.queue).toHaveLength(1)
+  },
+)
 it.each(['save', 'rollback', 'rollforward'] as const)(
-  '回调中 %s 报 HS6034 且不改变状态',
+  'reports HS6034 for %s inside a callback without changing state',
   (method) => {
     let vm: Vm
     vm = Vm.start(

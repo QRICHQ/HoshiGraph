@@ -48,7 +48,7 @@ const bg: CommandDefinition = {
   wake: (c) => c.park({ saved: true }),
 }
 
-it('detach 发起方继续、as 为 null，惰性祖先不保留实例与循环，后台挂载及恢复不重跑 run', () => {
+it('resumes the detach caller with a null as result, drops instances and loops from inert ancestors and skips run on background mount and restore', () => {
   let runs = 0
   let mounts = 0
   const opts = options(
@@ -103,7 +103,7 @@ it('detach 发起方继续、as 为 null，惰性祖先不保留实例与循环�
   expect(top(restored)).toBe('say')
 })
 
-it('detach 发起方仍执行 D105 动效等待，后台不接收普通输入', () => {
+it('honors the D105 effect wait in the detach caller and keeps ordinary input out of the background fiber', () => {
   const signals: string[] = []
   const vm = Vm.start(
     options(program([node('bg', 'p.bg', {}, { result: 'r' }), node('say', 'p.say'), end]), {
@@ -131,7 +131,7 @@ it('detach 发起方仍执行 D105 动效等待，后台不接收普通输入', 
 })
 
 it.each(['wake-detach', 'background-body', 'background-item', 'background-detach'] as const)(
-  'detach 的非法返回回滚并报 HS6037：%s',
+  'rolls back an invalid detach result and reports HS6037 for %s',
   (mode) => {
     const vm = Vm.start(
       options(
@@ -169,7 +169,7 @@ it.each(['wake-detach', 'background-body', 'background-item', 'background-detach
   },
 )
 
-it('后台事件等主线下一条前台指令才运行，持锁输入交给处理器，结束同一步 handled 后锁回主线', () => {
+it('defers a background event to the next foreground instruction, routes input to the lock holder and restores the main lock in the handled step', () => {
   const signals: Signal[] = []
   const vm = Vm.start(
     options(
@@ -216,7 +216,7 @@ it('后台事件等主线下一条前台指令才运行，持锁输入交给处�
   expect(signals).toEqual([{ kind: 'handled', event: 'fire', args: [], handler: 'bg-h' }])
 })
 
-it('多个后台事件按原队列顺序依次取得锁，if 为假的前台指令之前仍交接', () => {
+it('grants the lock to background events in queue order even before a foreground instruction with a false if condition', () => {
   const vm = Vm.start(
     options(
       program([
@@ -240,7 +240,7 @@ it('多个后台事件按原队列顺序依次取得锁，if 为假的前台指�
   expect(top(vm)).toBe('last')
 })
 
-it('yieldable 停靠是交接点，让出期间发给它的事件推迟直到归还锁', () => {
+it('hands off at a yieldable park and defers its incoming events until it regains the lock', () => {
   const seen: string[] = []
   const vm = Vm.start(
     options(
@@ -277,7 +277,7 @@ it('yieldable 停靠是交接点，让出期间发给它的事件推迟直到归
   expect(top(vm)).toBe('yield')
 })
 
-it('interrupt 取消当前台词，结束后重新 run、重新分配实例并重新求值随机参数', () => {
+it('cancels the current dialogue on interrupt and reruns it with a new instance and fresh random arguments afterward', () => {
   const runs: unknown[] = []
   const cancelled: string[] = []
   const vm = Vm.start(
@@ -317,7 +317,7 @@ it('interrupt 取消当前台词，结束后重新 run、重新分配实例并�
 })
 
 it.each(['pending', 'delay', 'nonforeground'] as const)(
-  'interrupt 在 %s 不取消任何实例',
+  'keeps all instances active on interrupt at %s',
   (mode) => {
     let cancels = 0
     const bgDef: CommandDefinition = {
@@ -357,7 +357,7 @@ it.each(['pending', 'delay', 'nonforeground'] as const)(
   },
 )
 
-it('interrupt 可以打断处理器执行流，主线计时器推迟到重新持锁', () => {
+it('interrupts a handler fiber and defers the main timer until the main fiber regains the lock', () => {
   const trace: string[] = []
   const vm = Vm.start(
     options(
@@ -400,7 +400,7 @@ it('interrupt 可以打断处理器执行流，主线计时器推迟到重新持
   expect(vm.state.timers).toEqual([])
 })
 
-it('两个 detach 的同刻计时器按注册顺序，回调中新计时排在下一批', () => {
+it('delivers simultaneous timers from two detaches in registration order and schedules new callback timers in the next batch', () => {
   const trace: string[] = []
   const vm = Vm.start(
     options(
@@ -427,7 +427,7 @@ it('两个 detach 的同刻计时器按注册顺序，回调中新计时排在�
   expect(vm.state.fibers).toHaveLength(1)
 })
 
-it('后台处理器底层跳转取消叠放处理器，在主线当前调用帧跳转并正确返回', () => {
+it('cancels stacked handlers on a base-frame background handler jump and returns correctly through the current main call frame', () => {
   const trace: string[] = []
   const vm = Vm.start(
     options(
@@ -483,7 +483,7 @@ it('后台处理器底层跳转取消叠放处理器，在主线当前调用帧�
   expect(vm.state.vars.returned).toBe(true)
 })
 
-it('后台处理器内 call 帧中的跳转正常返回，不跳转主线', () => {
+it('returns normally from a jump inside a background handler call frame without redirecting the main fiber', () => {
   const vm = Vm.start(
     options(
       program(
@@ -519,7 +519,7 @@ it('后台处理器内 call 帧中的跳转正常返回，不跳转主线', () =
   expect(top(vm)).toBe('main')
 })
 
-it('resolve 到惰性目标时结束后台目标与处理器，不唤醒目标', () => {
+it('ends the background target and handler without waking an inert resolve target', () => {
   const trace: string[] = []
   const vm = Vm.start(
     options(
@@ -550,28 +550,31 @@ it('resolve 到惰性目标时结束后台目标与处理器，不唤醒目标',
   expect(top(vm)).toBe('main')
 })
 
-it.each(['break', 'continue'] as const)('后台处理器 %s 越过惰性目标报 HS6038', (control) => {
-  const vm = Vm.start(
-    options(
-      program([
-        node(
-          'for',
-          'core.for',
-          { variable: lit('i'), iterable: lit([1]) },
-          { body: [background('bg', [node('control', `core.${control}`)], true)] },
-        ),
-        node('main', 'p.say'),
-        end,
-      ]),
-      { 'p.bg': bg, 'p.say': say },
-    ),
-  )
-  fire(vm, 'bg')
-  expect(vm.diagnostic?.code).toBe('HS6038')
-})
+it.each(['break', 'continue'] as const)(
+  'reports HS6038 when background handler control %s crosses an inert target',
+  (control) => {
+    const vm = Vm.start(
+      options(
+        program([
+          node(
+            'for',
+            'core.for',
+            { variable: lit('i'), iterable: lit([1]) },
+            { body: [background('bg', [node('control', `core.${control}`)], true)] },
+          ),
+          node('main', 'p.say'),
+          end,
+        ]),
+        { 'p.bg': bg, 'p.say': say },
+      ),
+    )
+    fire(vm, 'bg')
+    expect(vm.diagnostic?.code).toBe('HS6038')
+  },
+)
 
 it.each(['end', 'reset'] as const)(
-  '%s 取消全部执行流从新到旧、每条从内到外；cancel 中 emit 随清空失效',
+  'handles %s by canceling fibers newest first and inside out and clearing emits from cancel',
   (kind) => {
     const trace: string[] = []
     let stale: MountContext | undefined
@@ -647,7 +650,7 @@ it.each(['end', 'reset'] as const)(
   },
 )
 
-it('后台处理器持锁时每个停靠点 JSON 恢复与全新运行完全一致且不重跑 run', () => {
+it('restores each park from JSON while a background handler holds the lock and matches a fresh run without repeating run', () => {
   let runs = 0
   const opts: VmOptions = options(
     program([
@@ -689,7 +692,7 @@ it('后台处理器持锁时每个停靠点 JSON 恢复与全新运行完全一�
   }
 })
 
-it('cancel 中构造 detach 即使不返回也报 HS6037，并回滚整步', () => {
+it('reports HS6037 and rolls back the step when cancel constructs a detach even without returning it', () => {
   const vm = Vm.start(
     options(
       program(

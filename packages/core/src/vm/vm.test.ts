@@ -27,13 +27,16 @@ it.each([
   ['good', [0, 0, 0, 0]],
   ['normal', [1, 1, 0, 0]],
   ['bad', [1, 0, 1, 1]],
-] as const)('夹具 01 经输入到达 %s 结局并记录持久状态', (ending, choices) => {
-  const plugin = stubs()
-  const vm = Vm.start(options(fixture(), plugin.commands))
-  complete(vm, [...choices])
-  expect(vm.persistent.vars.endings).toEqual({ [ending]: true })
-})
-it('每个停靠点 JSON 存读档均等价且恢复不重跑 run', () => {
+] as const)(
+  'reaches the %s ending in fixture 01 through input and records persistent state',
+  (ending, choices) => {
+    const plugin = stubs()
+    const vm = Vm.start(options(fixture(), plugin.commands))
+    complete(vm, [...choices])
+    expect(vm.persistent.vars.endings).toEqual({ [ending]: true })
+  },
+)
+it('resumes identically after a JSON save and load at each park without repeating run', () => {
   const ir = fixture()
   const plugin = stubs()
   const opts = options(ir, plugin.commands)
@@ -72,7 +75,7 @@ it('每个停靠点 JSON 存读档均等价且恢复不重跑 run', () => {
     expect(resumed.snapshot()).toEqual(vm.snapshot())
   }
 })
-it('相同种子与输入生成包括 id 在内的相同快照', () => {
+it('produces identical snapshots including ids for the same seed and input', () => {
   const opts = options(fixture(), stubs().commands)
   const a = Vm.start(opts)
   const b = Vm.start(opts)
@@ -80,7 +83,7 @@ it('相同种子与输入生成包括 id 在内的相同快照', () => {
   complete(b)
   expect(a.snapshot()).toEqual(b.snapshot())
 })
-it('随机非文本参数保存，文本与响应式参数重算，默认值不保存', () => {
+it('saves random non-text arguments, recomputes text and reactive arguments and omits defaults', () => {
   const observed: unknown[] = []
   const commands: Record<string, CommandDefinition> = {
     'p.cmd': {
@@ -126,7 +129,7 @@ it('随机非文本参数保存，文本与响应式参数重算，默认值不�
     { roll: saved?.roll, text: [{ text: '2' }], live: 2, defaulted: 9 },
   ])
 })
-it('run 抛错回滚变量切片随机游标，恢复从失败节点重试', () => {
+it('rolls back variables, slices and the random cursor when run throws and retries the failed node on restore', () => {
   let fail = true
   const cmd: CommandDefinition = {
     run(c) {
@@ -160,7 +163,7 @@ it('run 抛错回滚变量切片随机游标，恢复从失败节点重试', () 
   expect(resumed.state.vars.n).toBe(9)
   expect(resumed.state.rng.counter).toBe(1)
 })
-it('wake 抛错保留停靠和未消费输入，恢复后可以重试', () => {
+it('preserves the park and unconsumed input when wake throws so restore can retry', () => {
   let fail = true
   const opts = options(program([node('park', 'p.cmd'), end]), {
     'p.cmd': {
@@ -187,7 +190,7 @@ it('wake 抛错保留停靠和未消费输入，恢复后可以重试', () => {
 })
 // biome-ignore lint/suspicious/noThenProperty: Deliberately invalid callback return for C1.
 it.each([undefined, null, Promise.resolve(null), { then() {} }, { kind: 'done', value: null }])(
-  '生命周期返回值校验：%j',
+  'validates lifecycle return value %j in case %#',
   (result) => {
     const vm = Vm.start(
       options(program([node('cmd', 'p.cmd'), end]), {
@@ -199,7 +202,7 @@ it.each([undefined, null, Promise.resolve(null), { then() {} }, { kind: 'done', 
       expect(vm.diagnostic?.code).toBe(result && 'then' in result ? 'HS6033' : 'HS6022')
   },
 )
-it('另一次回调的 outcome 不可复用', () => {
+it('rejects an outcome reused from another callback', () => {
   let result: Outcome
   const vm = Vm.start(
     options(program([node('a', 'p.cmd'), node('b', 'p.cmd'), end]), {
@@ -218,11 +221,11 @@ it.each([
   (c: CommandContext) => c.park(undefined as never),
   (c: CommandContext) => c.enterItem('missing'),
   (c: CommandContext) => c.enterBody(),
-])('拒绝不可序列化停靠和不存在的子容器 %#', (run) => {
+])('rejects unserializable park data and missing child containers in case %#', (run) => {
   const vm = Vm.start(options(program([node('a', 'p.cmd'), end]), { 'p.cmd': { run } }))
   expect(vm.status).toBe('halted')
 })
-it('if 为假的插件节点不运行也不分配实例', () => {
+it('skips plugin nodes with a false if condition without allocating an instance', () => {
   const vm = Vm.start(
     options(
       program([node('a', 'missing', {}, { mods: [{ name: 'if', arg: { lit: false } }] }), end]),
@@ -238,35 +241,38 @@ it('if 为假的插件节点不运行也不分配实例', () => {
   expect(vm.status).toBe('ended')
   expect(vm.state.seq).toBe(1)
 })
-it.each([true, false])('陈旧 ctx 在 dev=%s 下拒绝更新并按需记录日志', (dev) => {
-  let captured: CommandContext | undefined
-  const logs: unknown[] = []
-  const vm = Vm.start(
-    options(
-      program([node('a', 'p.cmd'), end]),
-      {
-        'p.cmd': {
-          run(c) {
-            captured = c
-            return c.done()
+it.each([true, false])(
+  'rejects updates from stale ctx and logs as configured with dev=%s',
+  (dev) => {
+    let captured: CommandContext | undefined
+    const logs: unknown[] = []
+    const vm = Vm.start(
+      options(
+        program([node('a', 'p.cmd'), end]),
+        {
+          'p.cmd': {
+            run(c) {
+              captured = c
+              return c.done()
+            },
           },
         },
-      },
-      { dev, host: { log: (e) => logs.push(e) } },
-    ),
-  )
-  const write = (): void =>
-    captured?.update('vars', (v) => {
-      v.bad = true
-    })
-  if (dev) expect(write).toThrow('Context is no longer active')
-  else {
-    write()
-    expect(logs).toHaveLength(1)
-  }
-  expect(vm.state.vars.bad).toBeUndefined()
-})
-it('开发模式读取值不可写，生产状态不冻结', () => {
+        { dev, host: { log: (e) => logs.push(e) } },
+      ),
+    )
+    const write = (): void =>
+      captured?.update('vars', (v) => {
+        v.bad = true
+      })
+    if (dev) expect(write).toThrow('Context is no longer active')
+    else {
+      write()
+      expect(logs).toHaveLength(1)
+    }
+    expect(vm.state.vars.bad).toBeUndefined()
+  },
+)
+it('prevents writes through values read in development and leaves production state unfrozen', () => {
   const cmds = {
     'p.cmd': {
       run(c: CommandContext) {
@@ -282,7 +288,7 @@ it('开发模式读取值不可写，生产状态不冻结', () => {
   expect(Object.isFrozen(prod.state)).toBe(false)
   expect(Object.isFrozen(vm.state)).toBe(true)
 })
-it('mount 中 update 抛错，保持已提交停靠，恢复重挂载后继续', () => {
+it('rejects update during mount, keeps the committed park and continues after remount on restore', () => {
   let fail = true
   let mounts = 0
   let runs = 0
@@ -315,7 +321,7 @@ it('mount 中 update 抛错，保持已提交停靠，恢复重挂载后继续',
   restored.advance(0)
   expect(restored.status).toBe('ended')
 })
-it.each([1, 7, 100])('自跳转在自定义步数 %i 上限停止', (stepLimit) => {
+it.each([1, 7, 100])('halts a self-jump at the custom step limit %i', (stepLimit) => {
   const vm = Vm.start(
     options(program([node('jump', 'core.jump', { target: lit('start') })]), {}, { stepLimit }),
   )
@@ -325,24 +331,24 @@ it.each([1, 7, 100])('自跳转在自定义步数 %i 上限停止', (stepLimit) 
     params: { limit: stepLimit },
   })
 })
-it('未知入口与执行到的未知指令报告 HS6', () => {
+it('reports HS6 for an unknown entry or an unknown instruction reached during execution', () => {
   expect(Vm.start(options(program([end]), {}, { entry: 'missing' })).diagnostic?.code).toBe(
     'HS6018',
   )
   expect(Vm.start(options(program([node('x', 'p.missing'), end]))).diagnostic?.code).toBe('HS6019')
 })
-it('底层帧返回防御性报错', () => {
+it('reports an error on return from the bottom frame', () => {
   expect(Vm.start(options(program([node('x', 'p.done')]), { 'p.done': {} })).diagnostic?.code).toBe(
     'HS6030',
   )
 })
-it('快照拒绝非 JSON 数据', () => {
+it('rejects non-JSON snapshot data', () => {
   const opts = options(program([end]))
   expect(() => Vm.load(opts, { state: { bad: () => {} } } as unknown as SaveData)).toThrow(
     expect.objectContaining({ code: 'HS6039', params: { path: '/' } }),
   )
 })
-it.each(['mount', 'unmount', 'cancel'] as const)('拒绝 %s 的 Promise 返回', (callback) => {
+it.each(['mount', 'unmount', 'cancel'] as const)('rejects a Promise returned by %s', (callback) => {
   const def: CommandDefinition = {
     body: 'script',
     run: (c) => c.enterBody(),
@@ -357,7 +363,7 @@ it.each(['mount', 'unmount', 'cancel'] as const)('拒绝 %s 的 Promise 返回',
   expect(vm.diagnostic?.code).toBe('HS6033')
   expect(vm.status).toBe('halted')
 })
-it('注册函数能力受效果约束且随机流与内置函数共享', () => {
+it('restricts registered functions by effect and shares their random stream with built-ins', () => {
   let captured: import('../plugin/types').FunctionContext | undefined
   const p = program([
     node('p', 'p.cmd', {
@@ -403,7 +409,7 @@ it('注册函数能力受效果约束且随机流与内置函数共享', () => {
   expect(denied.diagnostic?.code).toBe('HS6025')
   expect(denied.state.vars.bad).toBeUndefined()
 })
-it('空块体立即 childDone，handlers 存在但不触发', () => {
+it('immediately delivers childDone for an empty block body without triggering its handlers', () => {
   let woke = 0
   const vm = Vm.start(
     options(
@@ -443,7 +449,7 @@ it('空块体立即 childDone，handlers 存在但不触发', () => {
   expect(vm.status).toBe('ended')
   expect(woke).toBe(1)
 })
-it('恢复跨调用帧的等待插件时按栈底到栈顶、外到内挂载', () => {
+it('mounts waiting plugins across restored call frames from bottom to top and outside in', () => {
   const mounted: string[] = []
   const commands: Record<string, CommandDefinition> = {
     'p.outer': {
@@ -493,7 +499,7 @@ it('恢复跨调用帧的等待插件时按栈底到栈顶、外到内挂载', (
 })
 
 it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, null, '10', false])(
-  'stepLimit 非正安全整数同步抛出 RangeError：%s',
+  'throws RangeError synchronously when stepLimit is not a positive safe integer for %s',
   (stepLimit) => {
     let calls = 0
     const opts = options(program([node('park', 'p.cmd'), end]), {
@@ -515,7 +521,7 @@ it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, null, '10', fal
   },
 )
 it.each([undefined, 1, Number.MAX_SAFE_INTEGER])(
-  '合法 stepLimit 可以启动和恢复：%s',
+  'starts and restores with valid stepLimit %s',
   (stepLimit) => {
     const opts = options(
       program([node('park', 'p.cmd'), end]),
@@ -528,7 +534,7 @@ it.each([undefined, 1, Number.MAX_SAFE_INTEGER])(
   },
 )
 it.each(['run', 'wake'] as const)(
-  '%s 返回 Promise 或 thenable 均报告 HS6033 并回滚',
+  'reports HS6033 and rolls back when %s returns a Promise or thenable',
   (callback) => {
     const returns = [
       () => Promise.resolve(null),
@@ -561,7 +567,7 @@ it.each(['run', 'wake'] as const)(
     }
   },
 )
-it('注册函数返回 Promise 也使用 HS6033', () => {
+it('reports HS6033 when a registered function returns a Promise', () => {
   const vm = Vm.start(
     options(
       program([node('call', 'core.set', { value: { expr: { call: 'asyncFn', args: [] } } }), end]),

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { randomGenerator } from '../test-support'
 import { fuzzyPairs, lcs, levenshtein } from './align'
 
-it('Myers 对齐与小序列动态规划参照一致，公共前后缀保留', () => {
+it('matches Myers alignment to a dynamic programming reference on small sequences and preserves common prefixes and suffixes', () => {
   const random = randomGenerator(20261027)
   for (let iteration = 0; iteration < 500; iteration++) {
     const a = Array.from({ length: Math.floor(random() * 18) }, () => Math.floor(random() * 5))
@@ -26,7 +26,7 @@ it('Myers 对齐与小序列动态规划参照一致，公共前后缀保留', (
     })
   }
 })
-it('有界码点编辑距离与完整参照一致，长度界和空串正确', () => {
+it('matches bounded code point edit distance to the full reference including length bounds and empty strings', () => {
   const random = randomGenerator(7312)
   const alphabet = ['甲', '乙', '🌟', 'a']
   for (let iteration = 0; iteration < 250; iteration++) {
@@ -58,7 +58,7 @@ it('有界码点编辑距离与完整参照一致，长度界和空串正确', (
       )
   }
 })
-it('模糊配对必须互为唯一最佳，移除已配对实体后重复，并包含恰好六成边界', () => {
+it('pairs only unique mutual best fuzzy matches, repeats after removing pairs and includes the exact 60 percent threshold', () => {
   const pairs = (a: string[], b: string[]): [number, number][] =>
     fuzzyPairs(
       a,

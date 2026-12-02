@@ -25,7 +25,7 @@ function start(command: CommandDefinition = {}, foreground = true) {
     }),
   )
 }
-it('ended 包含 @end good，自动默认回答进入完整 transcript', () => {
+it('includes @end good in the ended result and records automatic default answers in the transcript', () => {
   const ir = compiled('#start\n你好\n@end good\n')
   const result = drive(Vm.start(options(ir, stubs().commands)), scripted([]))
   expect(result).toMatchObject({ outcome: 'ended', ending: 'good' })
@@ -40,7 +40,7 @@ it('ended 包含 @end good，自动默认回答进入完整 transcript', () => {
     input: { kind: 'action', name: 'advance' },
   })
 })
-it('halted/stuck/stopped/error 携带诊断与等待位置，prompt 异常不停止 VM', () => {
+it('includes diagnostics and wait locations in halted/stuck/stopped/error results and keeps the VM running after prompt errors', () => {
   expect(
     drive(
       start({
@@ -82,7 +82,7 @@ it('halted/stuck/stopped/error 携带诊断与等待位置，prompt 异常不停
   expect(vm.status).toBe('running')
 })
 it.each([{ option: 0 }, { option: -1 }, { option: 9 }, { wait: 0 }])(
-  '非法回答 %j 停止',
+  'stops on the invalid answer %j',
   (answer) => {
     expect(drive(start(), sequence([answer]))).toMatchObject({
       outcome: 'stopped',
@@ -90,7 +90,7 @@ it.each([{ option: 0 }, { option: -1 }, { option: 9 }, { wait: 0 }])(
     })
   },
 )
-it('选项输入正确，下标越界拒绝，wait next 无下一刻时 stuck', () => {
+it('accepts valid option input, rejects out-of-range indices and returns stuck when wait next has no next tick', () => {
   const choice = {
     prompt: () => ({
       kind: 'choice',
@@ -111,7 +111,7 @@ it('选项输入正确，下标越界拒绝，wait next 无下一刻时 stuck', 
     transcript: [{ answer: { wait: 'next' } }],
   })
 })
-it('无停靠描述时自动推进到下一刻，有停靠时 wait next 和数值等待', () => {
+it('advances to the next tick without a prompt description and supports wait next and timed waits at a prompt', () => {
   const delay = Vm.start(options(program([node('delay', 'core.wait', { duration: lit(4) }), end])))
   expect(drive(delay, scripted([]))).toMatchObject({ outcome: 'ended', tick: 4, transcript: [] })
   for (const wait of ['next', 4] as const) {
@@ -123,7 +123,7 @@ it('无停靠描述时自动推进到下一刻，有停靠时 wait next 和数�
     })
   }
 })
-it('回答次数含等待，时钟限制相对起点，后台重登记定时器不会无界运行', () => {
+it('counts waits as answers and bounds recurring background timers by elapsed time from the start', () => {
   const vm = start({
     wake: (ctx, data) => ctx.park(data),
     prompt: () => ({ kind: 'say', default: { kind: 'next' } }),
@@ -154,7 +154,7 @@ it('回答次数含等待，时钟限制相对起点，后台重登记定时器�
     tick: 11,
   })
 })
-it('scripted 只在决策点取值，sequence 每次取值，空 options 仍是决策点', () => {
+it('consumes scripted answers only at decisions, consumes sequence answers every time and treats empty options as a decision', () => {
   const site: PromptSite = {
     fiber: 'f',
     instance: 'i',
@@ -202,12 +202,12 @@ it.each([
   [[{ input: { kind: 'event', target: 'i' } }], '/0/input/name'],
   [[{ input: { kind: 'event', target: 'i', name: 'x' } }], '/0/input/args'],
   [[{ input: { kind: 'x', value: Infinity } }], '/0/input/value'],
-])('parseAnswers 分支 %# 返回 HS6044 指针', (value, path) => {
+])('reports the HS6044 pointer for parseAnswers case %#', (value, path) => {
   expect(() => parseAnswers(value)).toThrow(
     expect.objectContaining({ code: 'HS6044', params: { path } }),
   )
 })
-it('parseAnswers 接受全部答案并返回独立 JSON 对象', () => {
+it('parses every answer type with parseAnswers and returns independent JSON objects', () => {
   const answers: Answer[] = [
     { option: 0 },
     { emit: { name: 'click', args: ['key'] } },
@@ -219,7 +219,7 @@ it('parseAnswers 接受全部答案并返回独立 JSON 对象', () => {
   expect(parseAnswers(answers)).not.toBe(answers)
 })
 
-it('emit 驱动与回答列表排入一次事件，保留实际 input 并可重放', () => {
+it('queues one event for an emit from the driver or answer list and records the actual input for replay', () => {
   const opts = options(
     program([
       node(
@@ -256,7 +256,7 @@ it('emit 驱动与回答列表排入一次事件，保留实际 input 并可重�
     expect(replay(recording, opts).ok).toBe(true)
   }
 })
-it('emit 被正式版忽略或开发版抛出 RuntimeError 时回答不合法', () => {
+it('rejects an emit answer when production ignores it or development throws RuntimeError', () => {
   for (const dev of [true, false]) {
     for (const emit of [
       { name: 'missing', args: [] },

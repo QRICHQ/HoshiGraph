@@ -24,8 +24,8 @@ function failure(fn: () => unknown, code: string, path?: string) {
   }
 }
 
-describe('前台 prompt 只读查询', () => {
-  it('停靠返回位置，D101 每次按当前变量重新求值文字', () => {
+describe('queries the foreground prompt without changing state', () => {
+  it('returns the park location and reevaluates D101 text against current variables on each query', () => {
     const opts = options(
       program(
         [node('one', 'p.say', { text: { text: [{ expr: { var: 'n', scope: 'state' } }] } }), end],
@@ -59,10 +59,10 @@ describe('前台 prompt 只读查询', () => {
     vm.advance(0)
     expect(JSON.stringify(vm.prompt()?.prompt?.show)).toContain('2')
   })
-  it.each([undefined, null])('没有描述 %s 返回 prompt:null', (value) => {
+  it.each([undefined, null])('returns prompt:null for the missing description %s', (value) => {
     expect(Vm.start(setup({ ...parked, prompt: () => value })).prompt()?.prompt).toBeNull()
   })
-  it('没有回调返回 prompt:null，非前台、delay、子容器等待、结束、停止返回 null', () => {
+  it('returns prompt:null without a callback and null for background, delay, child waits, ended and halted states', () => {
     expect(
       Vm.start(setup({ foreground: true, run: (ctx) => ctx.park(null) })).prompt()?.prompt,
     ).toBeNull()
@@ -104,12 +104,12 @@ describe('前台 prompt 只读查询', () => {
     [{ kind: 'x', default: { kind: 'event', target: 'i' } }, '/default/name'],
     [{ kind: 'x', default: { kind: 'event', target: 'i', name: 'n' } }, '/default/args'],
     [{ kind: 'x', show: NaN }, '/show'],
-  ])('非法描述分支 %# 抛 HS6045 和指针', (value, path) => {
+  ])('throws HS6045 with a pointer for invalid description case %#', (value, path) => {
     const vm = Vm.start(setup({ ...parked, prompt: () => value as Prompt }))
     failure(() => vm.prompt(), 'HS6045', path as string)
     expect(vm.status).toBe('running')
   })
-  it('异常、thenable、emit/update/random、重入均不改变状态或停止', () => {
+  it('preserves state and keeps running on exceptions, thenables, emit/update/random and reentry', () => {
     let vm: Vm
     const callbacks: [CommandDefinition['prompt'], string][] = [
       [
@@ -172,7 +172,7 @@ describe('前台 prompt 只读查询', () => {
   })
 })
 
-it('nextTick 从已提交的大状态读取计时器和未来队列，不复制状态', () => {
+it('reads timers and future queue entries for nextTick without copying a large committed state', () => {
   const opts = options(
     program([node('wait', 'core.wait', { duration: lit(8) }), end], { big: Array(5000).fill(0) }),
   )
@@ -188,12 +188,12 @@ it('nextTick 从已提交的大状态读取计时器和未来队列，不复制�
 })
 
 it.each([null, [], 3, { n: undefined }, { n: Infinity }])(
-  '非法设置初值 %# 抛 RangeError',
+  'throws RangeError for invalid initial settings case %#',
   (settings) => {
     expect(() => Vm.start({ ...setup(), settings: settings as JsonObject })).toThrow(RangeError)
   },
 )
-it('设置立即生效、安全自有键、不入队不计步，不属于存档或回滚', () => {
+it('applies settings immediately with safe own keys outside the queue, step count, saves and rollback', () => {
   const initial = { textSpeed: 40 },
     opts = { ...setup(), settings: initial, stepLimit: 10 }
   const vm = Vm.start(opts)
@@ -223,7 +223,7 @@ it('设置立即生效、安全自有键、不入队不计步，不属于存档�
   expect(changed.kind).toBe('changed')
   if (changed.kind === 'changed') expect(changed.restart?.().settings.textSpeed).toBe(8)
 })
-it('设置在 ended/halted 仍生效，非法形状停止', () => {
+it('applies settings even when ended or halted and halts on an invalid shape', () => {
   for (const vm of [
     Vm.start(options(program([end]))),
     Vm.start(options(program([node('bad', 'bad')]))),
@@ -243,7 +243,7 @@ it('设置在 ended/halted 仍生效，非法形状停止', () => {
     expect(vm.diagnostic?.code).toBe('HS6023')
   }
 })
-it('所有指令及函数上下文读取冻结设置', () => {
+it('exposes frozen settings to every instruction and function context', () => {
   const seen: string[] = []
   const check = (ctx: import('../plugin/types').CommandReadContext, label: string) => {
     expect(ctx.settings).toEqual({ x: 2 })
@@ -290,7 +290,7 @@ it('所有指令及函数上下文读取冻结设置', () => {
   vm.advance(0)
   expect(seen).toEqual(expect.arrayContaining(['run', 'wake', 'mount', 'prompt', 'function']))
 })
-it('每种生效操作通知一次，UI/公开 emit 共用路径，sink 异常隔离', () => {
+it('notifies once per effective operation, routes UI and public emit alike and isolates sink errors', () => {
   let ctx!: MountContext
   const operations: VmOperation[] = []
   const vm = Vm.start({
@@ -347,7 +347,7 @@ it('每种生效操作通知一次，UI/公开 emit 共用路径，sink 异常�
   expect(operations).toHaveLength(before)
 })
 
-it('waiting 查询持锁执行流最内层 park、delay、子容器，结束与停止为 null', () => {
+it("reports the lock holder's innermost park, delay or child wait and returns null when ended or halted", () => {
   const vm = Vm.start(setup()),
     state = vm.state
   expect(vm.waiting()).toEqual({
@@ -403,7 +403,7 @@ it('waiting 查询持锁执行流最内层 park、delay、子容器，结束与�
   expect(Vm.start(options(program([node('bad', 'bad')]))).waiting()).toBeNull()
 })
 
-it('公开 emit 沿活动链向外找声明，过期纪元和不等待实例拒绝', () => {
+it('routes public emit outward along the active chain and rejects stale epochs and instances that are not waiting', () => {
   const opts = options(
     program([node('parent', 'p.parent', {}, { body: [node('inner', 'p.say')] }), end]),
     {

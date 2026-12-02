@@ -8,18 +8,21 @@ function reference(text: string): string {
   return hash.toString(16).padStart(16, '0')
 }
 it.each([
-  '',
-  'hello',
-  '\0\u007f\u0080\u07ff\u0800\uffff',
-  '中文😀',
-  '\ud800',
-  '\udfff',
-  '\ud800x\udfff',
-  '𐀀􏿿',
-])('UTF-8 两肢 FNV-1a64 与 BigInt 参考实现逐位一致：%j', (text) => {
-  expect(fnv1a64(text)).toBe(reference(text))
-})
-it('原录制的规范 JSON BigInt 参考测试迁入 script，多长度与字符范围输出不变', () => {
+  ['empty input', ''],
+  ['ASCII', 'hello'],
+  ['UTF-8 encoding boundaries', '\0\u007f\u0080\u07ff\u0800\uffff'],
+  ['CJK and emoji', '中文😀'],
+  ['an isolated high surrogate', '\ud800'],
+  ['an isolated low surrogate', '\udfff'],
+  ['separated surrogate halves', '\ud800x\udfff'],
+  ['supplementary plane boundaries', '𐀀􏿿'],
+])(
+  'matches the BigInt reference bit for bit with the two-limb UTF-8 FNV-1a64 hash for %s',
+  (_name, text) => {
+    expect(fnv1a64(text)).toBe(reference(text))
+  },
+)
+it("matches the recording's canonical JSON BigInt reference in script across lengths and character ranges", () => {
   const json = canonicalJson({
     effects: [{ spec: '中文😀', at: 0, duration: 0, fiber: 'f1', instance: 'i2' }],
     read: 1,

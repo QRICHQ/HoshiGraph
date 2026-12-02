@@ -306,7 +306,7 @@ describe('hoshi run', () => {
     [...command, '--inputs', 'bad.json'],
     [...command, '--inputs', 'recording.json', '--from', 'alternate'],
     [...command, '--inputs', 'recording.json', '--record', 'other.json'],
-  ])('usage errors write only stderr: %j', async (...args) => {
+  ])('writes only to stderr for invalid %j arguments in case %#', async (...args) => {
     const root = await runProject()
     await write(root, 'bad.json', '{')
     await hoshi(root, [...command, '--record', 'recording.json'])

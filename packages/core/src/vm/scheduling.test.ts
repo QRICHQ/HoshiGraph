@@ -9,69 +9,72 @@ import { Vm } from './vm'
 
 afterEach(() => vi.restoreAllMocks())
 
-it.each([50, 200])('每批索引只遍历一次活动链，%i 个推迟事件不逐项扫描执行流或创建草稿', (count) => {
-  const ticks = 20
-  const body = Array.from({ length: count }, (_, i) =>
-    node(
-      `bg${i}`,
-      'p.bg',
-      {},
+it.each([50, 200])(
+  'traverses the active chain once per batch index without scanning fibers or creating drafts for each of %i deferred events',
+  (count) => {
+    const ticks = 20
+    const body = Array.from({ length: count }, (_, i) =>
+      node(
+        `bg${i}`,
+        'p.bg',
+        {},
+        {
+          handlers: [{ id: `h${i}`, event: 'fire', args: [], body: [], src: end.src }],
+        },
+      ),
+    )
+    body.push(node('ticker', 'p.ticker'), node('say', 'p.say'), end)
+    let wakes = 0
+    const opts = options(
+      program(body),
       {
-        handlers: [{ id: `h${i}`, event: 'fire', args: [], body: [], src: end.src }],
-      },
-    ),
-  )
-  body.push(node('ticker', 'p.ticker'), node('say', 'p.say'), end)
-  let wakes = 0
-  const opts = options(
-    program(body),
-    {
-      'p.bg': {
-        events: { fire: {} },
-        run: (c) => c.detach(null, { wakeAfter: 0 }),
-        wake(c, d) {
-          c.emit('fire')
-          return c.park(d)
+        'p.bg': {
+          events: { fire: {} },
+          run: (c) => c.detach(null, { wakeAfter: 0 }),
+          wake(c, d) {
+            c.emit('fire')
+            return c.park(d)
+          },
         },
-      },
-      'p.ticker': {
-        run: (c) => c.detach(null, { wakeAfter: 1 }),
-        wake(c, d) {
-          wakes++
-          return c.park(d, { wakeAfter: 1 })
+        'p.ticker': {
+          run: (c) => c.detach(null, { wakeAfter: 1 }),
+          wake(c, d) {
+            wakes++
+            return c.park(d, { wakeAfter: 1 })
+          },
         },
+        'p.say': { foreground: true, run: (c) => c.park(null) },
       },
-      'p.say': { foreground: true, run: (c) => c.park(null) },
-    },
-    { dev: false },
-  )
-  const vm = Vm.start(opts)
-  vm.advance(0)
-  expect(vm.state.queue).toHaveLength(count)
-  const original = fibers.indexSites
-  let plain = true
-  const builds = vi.spyOn(fibers, 'indexSites').mockImplementation((options, state) => {
-    plain &&= !isDraft(state)
-    return original(options, state)
-  })
-  const lookup = vi.spyOn(fibers, 'instanceSite')
-  const locate = vi.spyOn(path, 'locate')
-  vm.advance(ticks)
-  expect(vm.diagnostic).toBeUndefined()
-  expect(wakes).toBe(ticks)
-  expect(vm.state.queue).toHaveLength(count)
-  expect(plain).toBe(true)
-  // One batch for each timer, one for the deferred-only set after it, plus the initial scan.
-  expect(builds.mock.calls.length).toBeGreaterThanOrEqual(ticks)
-  expect(builds.mock.calls.length).toBeLessThanOrEqual(2 * ticks + 1)
-  expect(lookup).not.toHaveBeenCalled()
-  // Each index locates N backgrounds + ticker + main exactly once; other lookups are per step.
-  expect(locate.mock.calls.length).toBeLessThanOrEqual(
-    builds.mock.calls.length * (count + 2) + ticks * 10 + 10,
-  )
-})
+      { dev: false },
+    )
+    const vm = Vm.start(opts)
+    vm.advance(0)
+    expect(vm.state.queue).toHaveLength(count)
+    const original = fibers.indexSites
+    let plain = true
+    const builds = vi.spyOn(fibers, 'indexSites').mockImplementation((options, state) => {
+      plain &&= !isDraft(state)
+      return original(options, state)
+    })
+    const lookup = vi.spyOn(fibers, 'instanceSite')
+    const locate = vi.spyOn(path, 'locate')
+    vm.advance(ticks)
+    expect(vm.diagnostic).toBeUndefined()
+    expect(wakes).toBe(ticks)
+    expect(vm.state.queue).toHaveLength(count)
+    expect(plain).toBe(true)
+    // One batch for each timer, one for the deferred-only set after it, plus the initial scan.
+    expect(builds.mock.calls.length).toBeGreaterThanOrEqual(ticks)
+    expect(builds.mock.calls.length).toBeLessThanOrEqual(2 * ticks + 1)
+    expect(lookup).not.toHaveBeenCalled()
+    // Each index locates N backgrounds + ticker + main exactly once; other lookups are per step.
+    expect(locate.mock.calls.length).toBeLessThanOrEqual(
+      builds.mock.calls.length * (count + 2) + ticks * 10 + 10,
+    )
+  },
+)
 
-it('没有事件的纯计算循环不构建调度索引', () => {
+it('skips building a scheduling index for a computation loop with no events', () => {
   const builds = vi.spyOn(fibers, 'indexSites')
   const vm = Vm.start(
     options(
@@ -102,7 +105,7 @@ it('没有事件的纯计算循环不构建调度索引', () => {
   expect(builds).not.toHaveBeenCalled()
 })
 
-it('无实例的普通与惰性 handler 活动记录都不 busy', () => {
+it('treats ordinary and inert handler activations without instances as idle', () => {
   const vm = Vm.start(
     options(program([node('say', 'p.say'), end]), { 'p.say': { run: (c) => c.park(null) } }),
   )
@@ -118,7 +121,7 @@ it('无实例的普通与惰性 handler 活动记录都不 busy', () => {
 })
 
 it.each([true, false])(
-  '已提交状态上的匹配函数保留只读能力、重入保护及回调有效期：dev=%s',
+  'preserves read-only access, reentry protection and context lifetime when matching committed state with dev=%s',
   (dev) => {
     let vm: Vm | undefined
     let captured: FunctionContext | undefined

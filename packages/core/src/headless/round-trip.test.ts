@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { roundTrip } from '../index'
 import { end, node, options, program } from '../vm/test-support'
 
-it('每个询问点保存 JSON 往返后结果相同，load 没有额外 run，at 只选指定点', () => {
+it('round-trips JSON saves at each prompt with identical results and no extra run on load and filters by at', () => {
   let mounts = 0,
     runs = 0
   const opts = options(
@@ -33,7 +33,7 @@ it('每个询问点保存 JSON 往返后结果相同，load 没有额外 run，a
   expect(mounts).toBe(7)
   expect(roundTrip(opts, [], { at: [] })).toEqual({ ok: true, points: 0, failures: [] })
 })
-it('把进度藏在闭包而不是状态的插件报告 differs', () => {
+it('reports differs for a plugin that stores progress in a closure', () => {
   let hidden = 0
   const opts = options(
     program([node('one', 'p.say'), node('two', 'p.say'), end], { progress: 0 }),
@@ -58,7 +58,7 @@ it('把进度藏在闭包而不是状态的插件报告 differs', () => {
     { at: 1, reason: 'differs' },
   ])
 })
-it('持久状态、已读记录、设置随 saving VM 带入 load', () => {
+it('carries persistent state, read marks and settings from the saving VM through load', () => {
   const opts = options(
     program([node('one', 'p.say'), node('two', 'p.say'), end]),
     {

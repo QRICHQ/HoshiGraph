@@ -19,7 +19,7 @@ async function ambiguous(): Promise<string> {
 type Ambiguities = { id: string; line: number; candidates: { id: string }[] }[]
 
 describe('hoshi fmt', () => {
-  it('只写入有变化的文件，--check 不写入并以 1 退出', async () => {
+  it('writes only changed files and exits with 1 without writing in --check mode', async () => {
     const root = await project({ 'scripts/a.hoshi': '# start\n＠end\n', 'scripts/b.hoshi': clean })
     const checked = await hoshi(root, ['fmt', '--check'])
     expect(checked).toEqual({
@@ -39,7 +39,7 @@ describe('hoshi fmt', () => {
       stdout: '2 files already formatted\n',
     })
   })
-  it('配置损坏时照常格式化：不执行配置、不加载插件', async () => {
+  it('formats files with a broken config without executing it or loading plugins', async () => {
     const root = await project({
       'hoshi.config.ts': 'export default {',
       'scripts/a.hoshi': '# start\n＠end\n',
@@ -47,7 +47,7 @@ describe('hoshi fmt', () => {
     expect((await hoshi(root, ['fmt'])).code).toBe(0)
     expect(await read(root, 'scripts/a.hoshi')).toBe('# start\n@end\n')
   })
-  it('路径参数缩小范围，相对当前目录；不匹配或在项目外是用法错误', async () => {
+  it('limits formatting to paths relative to the current directory and rejects unmatched or external paths as usage errors', async () => {
     const root = await project({
       'scripts/ch1/a.hoshi': '# a\n＠end\n',
       'scripts/ch2/b.hoshi': '# b\n＠end\n',
@@ -71,7 +71,7 @@ describe('hoshi fmt', () => {
       'error: ../.. is outside the project\n',
     )
   })
-  it('无法读取的文件不格式化也不写入', async () => {
+  it('skips formatting and writing unreadable files', async () => {
     const bad = new Uint8Array([0x23, 0x20, 0xc3, 0x28])
     const root = await project({ 'scripts/bad.hoshi': bad })
     const result = json(await hoshi(root, ['fmt', '--json']))
@@ -85,7 +85,7 @@ describe('hoshi fmt', () => {
 })
 
 describe('hoshi check', () => {
-  it('首次检查写入锁文件；--frozen 报告 HS5302 且不写入', async () => {
+  it('writes the first lockfile and reports HS5302 without writing under --frozen', async () => {
     const root = await project({ 'scripts/main.hoshi': clean })
     const frozen = await hoshi(root, ['check', '--frozen', '--json'])
     expect(frozen.code).toBe(1)
@@ -113,7 +113,7 @@ describe('hoshi check', () => {
       stdout: 'No problems in 1 file\n',
     })
   })
-  it('有错误时以 1 退出且不写锁；项目诊断排在编译诊断之前', async () => {
+  it('exits with 1 on errors, leaves the lockfile untouched and lists project diagnostics before compiler diagnostics', async () => {
     const root = await project({
       'hoshi.config.ts': "export default { plugins: ['@hoshigraph/plugin-std-vn'], extra: 1 }",
       'scripts/main.hoshi': '# start\n@bogus\n@end\n',
@@ -144,7 +144,7 @@ describe('hoshi check', () => {
     })
     expect(await readdir(path.join(root, 'scripts'))).toEqual(['main.hoshi'])
   })
-  it('人类可读的输出：路径相对当前目录，下划线按显示宽度对齐', async () => {
+  it('prints paths relative to the current directory and aligns underlines by display width', async () => {
     const root = await project({ 'scripts/main.hoshi': '# start\n放学后的教室{bogus}。\n@end\n' })
     const result = await hoshi(path.join(root, 'scripts'), ['check'])
     expect(result).toMatchObject({ code: 1, stderr: '' })
@@ -160,7 +160,7 @@ describe('hoshi check', () => {
       ].join('\n'),
     )
   })
-  it('配置加载失败时路径仍相对当前目录', async () => {
+  it('prints paths relative to the current directory even when config loading fails', async () => {
     const root = await project({
       'hoshi.config.ts': 'export default {',
       'scripts/main.hoshi': clean,
@@ -169,7 +169,7 @@ describe('hoshi check', () => {
     expect(result.code).toBe(1)
     expect(result.stdout).toContain('  --> ../hoshi.config.ts\n')
   })
-  it('锁文件诊断按写入前的文本定位：冲突标记的位置不随重写改变', async () => {
+  it('locates conflict markers in the original lockfile text even after a rewrite', async () => {
     const root = await project({ 'scripts/main.hoshi': clean })
     await hoshi(root, ['check'])
     const lock = await read(root, 'scripts/main.hoshi.lock')
@@ -182,12 +182,12 @@ describe('hoshi check', () => {
     expect(written).toMatchObject({ ok: true, diagnostics: [{ code: 'HS3002', ...position }] })
     expect(await read(root, 'scripts/main.hoshi.lock')).toBe(lock)
   })
-  it('找不到项目时报告 HS5001', async () => {
+  it('reports HS5001 when no project is found', async () => {
     const result = await hoshi(path.parse(process.cwd()).root, ['check', '--json'])
     expect(result.code).toBe(1)
     expect(json(result)).toMatchObject({ ok: false, diagnostics: [{ code: 'HS5001' }], locks: [] })
   })
-  it('压测样例项目原地检查：没有问题，锁文件已是最新', async () => {
+  it('checks the stress fixture project in place with no diagnostics or lockfile changes', async () => {
     const fixture = fileURLToPath(
       new URL('../../project/src/__fixtures__/projects/01-galgame/', import.meta.url),
     )
@@ -200,7 +200,7 @@ describe('hoshi check', () => {
 })
 
 describe('hoshi ids resolve', () => {
-  it('--json 只列出歧义，行号从 1 开始', async () => {
+  it('lists only ambiguities with one-based line numbers under --json', async () => {
     const root = await ambiguous()
     const result = json(await hoshi(root, ['ids', 'resolve', '--json']))
     expect(result).toMatchObject({
@@ -217,7 +217,7 @@ describe('hoshi ids resolve', () => {
       [5, 2],
     ])
   })
-  it('带参数选择候选：复活旧 ID，另一条歧义随之只剩一个候选；new 清除候选', async () => {
+  it('revives the selected ID, narrows the other ambiguity to one candidate and clears candidates with new', async () => {
     const root = await ambiguous()
     const [first, second] = json(await hoshi(root, ['ids', 'resolve', '--json']))
       .ambiguities as Ambiguities
@@ -240,7 +240,7 @@ describe('hoshi ids resolve', () => {
     expect(json(await hoshi(root, ['ids', 'resolve', '--json'])).ambiguities).toEqual([])
     expect(await hoshi(root, ['check', '--frozen'])).toMatchObject({ code: 0 })
   })
-  it('无效的选择报告 HS3103 且不写入', async () => {
+  it('reports HS3103 without writing for an invalid selection', async () => {
     const root = await ambiguous()
     await hoshi(root, ['check'])
     const lock = await read(root, 'scripts/main.hoshi.lock')
@@ -254,7 +254,7 @@ describe('hoshi ids resolve', () => {
     ])
     expect(await read(root, 'scripts/main.hoshi.lock')).toBe(lock)
   })
-  it('交互：无效输入重新询问，每个回答立即生效，后面的问题是最新的', async () => {
+  it('prompts again on invalid input and uses each answer to update the remaining questions', async () => {
     const root = await ambiguous()
     const result = await hoshi(root, ['ids', 'resolve'], ['x', '1', '1'])
     expect(result.code).toBe(0)
@@ -267,13 +267,13 @@ describe('hoshi ids resolve', () => {
     )
     expect(json(await hoshi(root, ['ids', 'resolve', '--json'])).ambiguities).toEqual([])
   })
-  it('交互：跳过与输入结束都保留已做的选择', async () => {
+  it('preserves earlier selections when the user skips a question or input ends', async () => {
     const root = await ambiguous()
     const result = await hoshi(root, ['ids', 'resolve'], ['s'])
     expect(result.stdout.endsWith('Resolved 0, skipped 1\n')).toBe(true)
     expect(json(await hoshi(root, ['ids', 'resolve', '--json'])).ambiguities).toHaveLength(2)
   })
-  it('项目错误照常报告并以 1 退出', async () => {
+  it('reports project errors and exits with 1', async () => {
     const root = await project({
       'hoshi.config.ts':
         "export default { plugins: ['@hoshigraph/plugin-std-vn'], entry: { label: 'missing' } }",
@@ -287,7 +287,7 @@ describe('hoshi ids resolve', () => {
       ambiguities: [],
     })
   })
-  it('标准输入不是终端时列出歧义并以 2 退出', async () => {
+  it('lists ambiguities and exits with 2 when stdin is not a terminal', async () => {
     const root = await ambiguous()
     const result = await hoshi(root, ['ids', 'resolve'])
     expect(result.code).toBe(2)
@@ -296,7 +296,7 @@ describe('hoshi ids resolve', () => {
       'error: hoshi ids resolve needs a terminal to ask; run hoshi ids resolve <id> <candidate|new>\n',
     )
   })
-  it('没有歧义时直接结束', async () => {
+  it('finishes immediately when there are no ambiguities', async () => {
     const root = await project({ 'scripts/main.hoshi': clean })
     expect(await hoshi(root, ['ids', 'resolve'])).toEqual({
       code: 0,
@@ -307,7 +307,7 @@ describe('hoshi ids resolve', () => {
 })
 
 describe('main', () => {
-  it('未知命令、未知选项与缺少参数是用法错误', async () => {
+  it('treats unknown commands, unknown options and missing arguments as usage errors', async () => {
     const root = await project({})
     expect(await hoshi(root, ['unknown-command'])).toEqual({
       code: 2,
@@ -322,7 +322,7 @@ describe('main', () => {
   })
 })
 
-it('显示宽度：全角占两列，组合符号与 BOM 不占列，Tab 按四列', () => {
+it('counts fullwidth characters as two columns, combining marks and BOM as zero and tabs as four', () => {
   expect(width('ab')).toBe(2)
   expect(width('灯泡，')).toBe(6)
   expect(width('　')).toBe(2)

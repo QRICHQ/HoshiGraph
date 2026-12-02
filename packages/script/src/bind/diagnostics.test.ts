@@ -96,17 +96,20 @@ const sourceCases: [string, string, BindEnvironment?][] = [
   ['HS2401', '# start\n-> helper [reset]\n# helper\ntext'],
   ['HS2402', '# _title\n@end'],
 ]
-it.each(sourceCases)('源诊断 %s 有独立用例和非空文件区间', (code, text, env) => {
-  const result = compile({ files: [{ path: 'test.hoshi', text }], env: env ?? testEnvironment() })
-  expect(result.problems).toEqual([])
-  const diagnostic = result.diagnostics.find((d) => d.code === code)
-  expect(diagnostic, JSON.stringify(result.diagnostics)).toBeDefined()
-  expect(diagnostic?.file).toBe('test.hoshi')
-  expect(diagnostic?.range.start).toBeGreaterThanOrEqual(0)
-  expect(diagnostic?.range.end).toBeGreaterThan(diagnostic?.range.start ?? 0)
-  expect(diagnostic?.range.end).toBeLessThanOrEqual(text.length)
-  expect(diagnostic?.severity).toBe(code === 'HS2302' ? 'info' : 'error')
-})
+it.each(sourceCases)(
+  'locates source diagnostic %s in a nonempty file range for its dedicated case',
+  (code, text, env) => {
+    const result = compile({ files: [{ path: 'test.hoshi', text }], env: env ?? testEnvironment() })
+    expect(result.problems).toEqual([])
+    const diagnostic = result.diagnostics.find((d) => d.code === code)
+    expect(diagnostic, JSON.stringify(result.diagnostics)).toBeDefined()
+    expect(diagnostic?.file).toBe('test.hoshi')
+    expect(diagnostic?.range.start).toBeGreaterThanOrEqual(0)
+    expect(diagnostic?.range.end).toBeGreaterThan(diagnostic?.range.start ?? 0)
+    expect(diagnostic?.range.end).toBeLessThanOrEqual(text.length)
+    expect(diagnostic?.severity).toBe(code === 'HS2302' ? 'info' : 'error')
+  },
+)
 const problemCases: [string, PluginSchemas[], Record<string, string>?][] = [
   [
     'HS2140',
@@ -148,7 +151,7 @@ const problemCases: [string, PluginSchemas[], Record<string, string>?][] = [
   ],
 ]
 it.each(problemCases)(
-  '注册表问题 %s 独立返回，无伪造源码位置并阻止 program',
+  'returns registry problem %s separately without a fabricated source location and omits program',
   (code, plugins, aliases) => {
     const registry = createRegistry(plugins, aliases)
     expect(registry.problems).toHaveLength(1)
@@ -165,7 +168,7 @@ it.each(problemCases)(
     expect(result.program).toBeUndefined()
   },
 )
-it('所有 HS2xxx 代码都有独立的源码或注册问题测试', () => {
+it('covers every HS2xxx code with a dedicated source or registry problem case', () => {
   const codes = [...sourceCases, ...problemCases].map(([code]) => code).sort()
   expect(new Set(codes).size).toBe(codes.length)
   expect(codes).toEqual(
@@ -174,7 +177,7 @@ it('所有 HS2xxx 代码都有独立的源码或注册问题测试', () => {
       .sort(),
   )
 })
-it('参数化消息由集中定义生成，不含 CST 内部节点名', () => {
+it('generates parameterized messages from central definitions without exposing internal CST node names', () => {
   const result = compile({
     files: [{ path: 'test.hoshi', text: '# start\n@end a ending=b' }],
     env: testEnvironment(),
@@ -190,7 +193,7 @@ it('参数化消息由集中定义生成，不含 CST 内部节点名', () => {
       .every((d) => !/PropertyLine|ListItem|CommandLine|RawBlock/.test(d.message)),
   ).toBe(true)
 })
-it('标签实参类型错误归属标签参数诊断', () => {
+it('uses the label parameter diagnostic for invalid label argument types', () => {
   const result = compile({
     files: [{ path: 'test.hoshi', text: '# start\ntext{color=red}x{/color}' }],
     env: testEnvironment(),

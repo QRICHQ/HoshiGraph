@@ -23,7 +23,7 @@ async function fixture() {
     return { ...assembled.options, seed: 42, dev: true }
   }
 }
-it('样例 01 深度优先枚举全部 30 路线、原 21 条均在其中、每条新运行准备重放两次并逐询问点读档一致', async () => {
+it('enumerates all 30 fixture 01 routes depth first including the original 21, replays each fresh recording twice and resumes identically at every prompt', async () => {
   const fresh = await fixture(),
     opts = await fresh(),
     routes = enumerateRoutes(opts)
@@ -56,7 +56,7 @@ it('样例 01 深度优先枚举全部 30 路线、原 21 条均在其中、每�
     expect(report, JSON.stringify(route.answers)).toMatchObject({ ok: true, failures: [] })
   }
 }, 30000)
-it('第 3 个决策点回滚两次前滚一次、另一选项走到结局，录制可重放', async () => {
+it('rolls back twice and forward once at the third decision, reaches an ending via the other option and replays the recording', async () => {
   const fresh = await fixture(),
     rec = Recorder.start(await fresh()),
     vm = rec.vm

@@ -72,7 +72,7 @@ it.each<[ArgSchema, string, unknown]>([
       ],
     },
   ],
-])('统一参数强制类型：%j %s', (schema, value, expected) => {
+])('applies schema %j to coerce the argument %s', (schema, value, expected) => {
   // Named lists avoid the CST's reserved trailing modifier syntax.
   const source = `# start\n@value value=${value}`
   expect(firstNode(compiled(source, environment(schema))).args.value).toEqual(expected)
@@ -97,14 +97,14 @@ it.each<[ArgSchema, string]>([
   [{ type: 'list', of: { type: 'number' } }, '[a]'],
   [{ type: 'expr' }, 'true'],
   [{ type: 'any' }, '"{b}tag{/b}"'],
-])('不符合声明的参数类型报错：%j %s', (schema, value) => {
+])('rejects invalid arguments for schema %j and input %s', (schema, value) => {
   const result = compile({
     files: [{ path: 'a', text: `# start\n@value value=${value}` }],
     env: environment(schema),
   })
   expect(result.diagnostics.some((d) => d.code === 'HS2104')).toBe(true)
 })
-it('所有参数类型接受表达式，只有 reactive schema 添加订阅标记', () => {
+it('accepts expressions for all argument types and adds a subscription marker only for reactive schemas', () => {
   const types: ArgSchema['type'][] = [
     'text',
     'string',
@@ -149,12 +149,12 @@ it('@scene rejects a quoted color', () => {
   })
   expect(result.diagnostics.map((d) => d.code)).toContain('HS2104')
 })
-it('transition 的裸名字与零参数调用形式统一', () => {
+it('normalizes bare transition names and zero-argument transition calls identically', () => {
   expect(firstNode(compiled('# start\n@scene a with fade')).args).toEqual(
     firstNode(compiled('# start\n@scene a with fade()')).args,
   )
 })
-it('match 接受字面量与末尾通配，拒绝调用、动态值和提前出现的通配', () => {
+it('accepts match literals and a final wildcard and rejects calls, dynamic values and early wildcards', () => {
   const program = compiled('# start\n@match 1\n    - "a"\n    - 2\n    - true\n    - *')
   expect(firstNode(program).items?.map((i) => i.label)).toEqual([
     { lit: 'a' },
@@ -174,7 +174,7 @@ it('match 接受字面量与末尾通配，拒绝调用、动态值和提前出�
     expect(result.diagnostics.some((d) => d.code === code)).toBe(true)
   }
 })
-it('扩展修饰符、标签、函数、动作和转场都记录插件版本', () => {
+it('records plugin versions for extension modifiers, tags, functions, actions and transitions', () => {
   const env = testEnvironment([
     {
       id: 'custom',
@@ -205,14 +205,14 @@ it.each([
   ['{b=1}x{/b}', 'HS2306'],
   ['{unknown}', 'HS2301'],
   ['{b}x', 'HS2305'],
-])('文本标签严格按栈配对并验证参数：%s', (text, code) => {
+])('matches text tags in stack order and validates their arguments for %s', (text, code) => {
   const result = compile({
     files: [{ path: 'a', text: `# start\n${text}` }],
     env: testEnvironment(),
   })
   expect(result.diagnostics.some((d) => d.code === code)).toBe(true)
 })
-it('原始块必须恰好一个围栏块，clauses 不接受台词，none 可以只有注释', () => {
+it('requires exactly one fence for raw blocks, rejects dialogue in clauses and permits comment-only none bodies', () => {
   const env = testEnvironment([{ id: 'raw', version: '1', commands: { raw: { body: 'raw' } } }])
   for (const source of [
     '@raw',
@@ -228,13 +228,16 @@ it('原始块必须恰好一个围栏块，clauses 不接受台词，none 可以
   compiled('# start\n@end\n    // only a comment\n')
 })
 
-it.each(['0.5', '0.5s', '500ms'])('duration 将秒数值和单位时长统一为整数毫秒：%s', (value) => {
-  expect(firstNode(compiled(`# start\n@wait ${value}`)).args.duration).toEqual({ lit: 500 })
-  expect(firstNode(compiled(`# start\ntext{w=${value}}`)).args.text).toEqual({
-    text: [{ text: 'text' }, { tag: 'w', arg: { lit: 500 } }],
-  })
-})
-it('duration 只舍入一次浮点误差，并阻止秒转换溢出进入 IR', () => {
+it.each(['0.5', '0.5s', '500ms'])(
+  'normalizes seconds and unit-suffixed durations to integer milliseconds for %s',
+  (value) => {
+    expect(firstNode(compiled(`# start\n@wait ${value}`)).args.duration).toEqual({ lit: 500 })
+    expect(firstNode(compiled(`# start\ntext{w=${value}}`)).args.text).toEqual({
+      text: [{ text: 'text' }, { tag: 'w', arg: { lit: 500 } }],
+    })
+  },
+)
+it('rounds duration once for floating-point error and rejects seconds conversion overflow before emitting IR', () => {
   expect(firstNode(compiled('# start\n@wait 0.0015')).args.duration).toEqual({ lit: 2 })
   for (const suffix of ['', 's']) {
     const result = compile({

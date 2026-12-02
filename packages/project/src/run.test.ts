@@ -22,17 +22,20 @@ it.each([
   ['{id:"game"}', { id: 'game', version: '0.0.0' }],
   ['{id:"game",version:"1.2.3"}', { id: 'game', version: '1.2.3' }],
   ['{version:"1.2.3"}', undefined],
-] as const)('游戏身份从配置生成且缺少 id 时不提供：%s', async (config, game) => {
-  const loaded = await project(config)
-  const ir = program([])
-  const result = await runtimeOptions(loaded, ir)
-  expect(result.diagnostics).toEqual([])
-  expect(result.options?.game).toEqual(game)
-  if (!game) expect(result.options).not.toHaveProperty('game')
-  expect(result.options?.program).toBe(ir)
-  expect(result.options?.commands).toBe(loaded.runtime.commands)
-})
-it('内容哈希稳定且取决于 IR，插件版本包含只有 schema 的插件，迁移函数透传', async () => {
+] as const)(
+  'derives game identity from config and omits it when id is missing for %s',
+  async (config, game) => {
+    const loaded = await project(config)
+    const ir = program([])
+    const result = await runtimeOptions(loaded, ir)
+    expect(result.diagnostics).toEqual([])
+    expect(result.options?.game).toEqual(game)
+    if (!game) expect(result.options).not.toHaveProperty('game')
+    expect(result.options?.program).toBe(ir)
+    expect(result.options?.commands).toBe(loaded.runtime.commands)
+  },
+)
+it('hashes IR deterministically, includes schema-only plugin versions and passes through the migration function', async () => {
   const { root } = await tempProject()
   await plugin(root, 'schemas', { version: '2.0.0' })
   await plugin(root, 'runtime', { runtime: `export default {id:'runtime',setup(){}}` })
@@ -60,7 +63,7 @@ it('内容哈希稳定且取决于 IR，插件版本包含只有 schema 的插�
     first.options?.content?.ir,
   )
 })
-it('数据读取 YAML 并保持声明顺序，映射特殊键安全，别名可共享普通数据', async () => {
+it('reads YAML data in declaration order, handles special mapping keys safely and permits shared plain data through aliases', async () => {
   const loaded = await project()
   await write(
     loaded.location.root,
@@ -96,7 +99,7 @@ it.each([
   ['a: &a [*a]', 'HS5108'],
   ['a: !!set {b: null}', 'HS5108'],
   ['a: !!omap [{b: 1}]', 'HS5108'],
-] as const)('数据错误返回诊断且没有 options：%s → %s', async (text, code) => {
+] as const)('reports data errors without returning options for %s with %s', async (text, code) => {
   const loaded = await project()
   if (text !== undefined) await write(loaded.location.root, 'data/bad.yaml', text)
   const result = await runtimeOptions(loaded, { ...program([]), data: { bad: 'bad.yaml' } })
@@ -104,7 +107,7 @@ it.each([
   expect(result.diagnostics).toMatchObject([{ code, file: 'data/bad.yaml' }])
   if (code === 'HS5108') expect(result.diagnostics[0]?.message).toContain('at /')
 })
-it('别名映射键解析后重复时报 HS5108', async () => {
+it('reports HS5108 for duplicate mapping keys after alias resolution', async () => {
   const loaded = await project()
   await write(loaded.location.root, 'data/alias.yaml', '? &key a\n: 1\n? *key\n: 2\n')
   const result = await runtimeOptions(loaded, { ...program([]), data: { alias: 'alias.yaml' } })
@@ -113,7 +116,7 @@ it('别名映射键解析后重复时报 HS5108', async () => {
   ])
   expect(result.options).toBeUndefined()
 })
-it('多个数据文件的诊断按声明顺序收集并包含 JSON 指针路径', async () => {
+it('collects data file diagnostics in declaration order with JSON pointer paths', async () => {
   const loaded = await project()
   await write(loaded.location.root, 'data/first.yaml', '"a/b":\n  "~x": [.inf]')
   const result = await runtimeOptions(loaded, {
@@ -123,7 +126,7 @@ it('多个数据文件的诊断按声明顺序收集并包含 JSON 指针路径'
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5108', 'HS5101'])
   expect(result.diagnostics[0]?.message).toContain('/a~1b/~0x/0')
 })
-it('04 访客工程的数字映射键转为字符串，数据完整加载', async () => {
+it('loads all fixture 04 visitor data and converts numeric mapping keys to strings', async () => {
   const loaded = await loadProject(
     fileURLToPath(new URL('./__fixtures__/projects/04-impostor', import.meta.url)),
   )
@@ -136,7 +139,7 @@ it('04 访客工程的数字映射键转为字符串，数据完整加载', asyn
   expect(result.options?.data?.visitors).toHaveProperty('nights.1.0.id', 'tanaka')
   expect(result.options?.data?.visitors).toHaveProperty('residents.302', '田中')
 })
-it('临时项目的 @data 经过真实编译与运行准备读取', async () => {
+it('reads @data from a temporary project through compilation and runtime preparation', async () => {
   const loaded = await project()
   await write(
     loaded.location.root,
@@ -153,7 +156,7 @@ it('临时项目的 @data 经过真实编译与运行准备读取', async () => 
   expect(result.options?.data).toEqual({ visitors: { nights: { '1': ['tanaka'] } } })
 })
 
-it('有限数字映射键使用求值器的转文字规则，负零和指数形式一致', async () => {
+it('stringifies finite numeric mapping keys like the evaluator including negative zero and exponential notation', async () => {
   const loaded = await project()
   await write(
     loaded.location.root,
@@ -171,7 +174,7 @@ it('有限数字映射键使用求值器的转文字规则，负零和指数形�
   })
 })
 it.each(['1: first\n"1": second', '"1": first\n1: second', '-0: first\n"0": second'])(
-  '映射键转为字符串后冲突时报 HS5108 且不返回 options：%s',
+  'reports HS5108 without returning options when keys collide after string conversion for %s',
   async (text) => {
     const loaded = await project()
     await write(loaded.location.root, 'data/collision.yaml', text)
@@ -184,7 +187,7 @@ it.each(['1: first\n"1": second', '"1": first\n1: second', '-0: first\n"0": seco
   },
 )
 
-it('样例 04 数据哈希稳定，复制后修改数据表改变哈希，没有数据表使用空对象哈希', async () => {
+it('hashes fixture 04 data consistently, changes the hash for edited tables and hashes an empty object when no tables exist', async () => {
   const loaded = await loadProject(
     fileURLToPath(new URL('./__fixtures__/projects/04-impostor', import.meta.url)),
   )

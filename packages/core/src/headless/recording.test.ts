@@ -31,7 +31,7 @@ function recording(): Recording {
   rec.vm.advance(0)
   return rec.recording()
 }
-it('操作条目一一对应，相邻 advance 合并，中间 input 分隔，快照重复读取独立', () => {
+it('records each operation, merges advances only between inputs and returns independent snapshots on repeated reads', () => {
   const rec = Recorder.start(setup())
   rec.vm.advance(1)
   rec.vm.advance(2)
@@ -63,7 +63,7 @@ it('操作条目一一对应，相邻 advance 合并，中间 input 分隔，快
   expect(rec.recording().initial.settings).toEqual({})
   expect(replay(JSON.parse(JSON.stringify(rec.recording())), setup()).ok).toBe(true)
 })
-it('哈希延迟计算，1000 帧推进仅一次条目哈希，重复读取不重算', () => {
+it('hashes lazily, computes one entry hash for 1000 frames and reuses it on repeated reads', () => {
   const spy = vi.spyOn(hashing, 'stateHash')
   const rec = Recorder.start(setup())
   expect(spy).toHaveBeenCalledTimes(0)
@@ -79,7 +79,7 @@ it('哈希延迟计算，1000 帧推进仅一次条目哈希，重复读取不�
   expect(spy).toHaveBeenCalledTimes(3)
   spy.mockRestore()
 })
-it('动效归属 start 和各条目，调用方 effect/log/operation 均收到通知，抛出也不阻断录制', () => {
+it('attributes effects to start and individual entries and keeps recording when effect/log/operation observers throw', () => {
   const effects: EffectRecord[] = [],
     ops: VmOperation[] = [],
     logs: unknown[] = []
@@ -112,7 +112,7 @@ it('动效归属 start 和各条目，调用方 effect/log/operation 均收到�
   prod.vm.emit('gone', 'x')
   expect(logs).toMatchObject([{ kind: 'stale-context' }])
 })
-it('从 resumed 和 restart 创建录制保留原始存档及标志并可重放', () => {
+it('preserves the original save and flags in replayable recordings from resumed and restart', () => {
   const opts = setup(),
     save = JSON.parse(JSON.stringify(Vm.start(opts).save()))
   save.extra = 'kept'
@@ -134,7 +134,7 @@ it('从 resumed 和 restart 创建录制保留原始存档及标志并可重放'
     expect(replay(rec.recording(), changedOptions).ok).toBe(true)
   }
 })
-it('结构哈希遵循标量、数组和排序键的定义，共享子树按身份缓存', () => {
+it('hashes scalars, arrays and sorted object keys structurally and caches shared subtrees by identity', () => {
   const opts = setup()
   opts.program.state.big = Array.from({ length: 5000 }, (_, n) => n)
   const vm = Vm.start(opts),
@@ -165,7 +165,7 @@ it('结构哈希遵循标量、数组和排序键的定义，共享子树按身�
   expect(hashing.stateHash(a)).toBe(hashing.stateHash(b))
   expect(hashing.stateHash({ ...b, settings: { b: [3, 2], a: 1 } })).not.toBe(hashing.stateHash(a))
 })
-it('已读取录制后再合并推进使用新动效数组，缓存不会掩盖后续动效', () => {
+it('uses a new effect array when merging advances after a read so cached effects stay current', () => {
   const opts = options(program([node('timer', 'p.timer'), end]), {
     'p.timer': {
       run: (ctx) => ctx.park(null, { wakeAfter: 1 }),
@@ -188,7 +188,7 @@ it('已读取录制后再合并推进使用新动效数组，缓存不会掩盖�
   expect(replay(second, opts).ok).toBe(true)
 })
 
-describe('录制结构校验 HS6043 指针', () => {
+describe('reports HS6043 pointers for invalid recording structures', () => {
   const paths = [
     '/format',
     '/runtime',
@@ -213,7 +213,7 @@ describe('录制结构校验 HS6043 指针', () => {
     '/entries/0/input',
     '/entries/1/to',
   ]
-  it.each(paths)('缺失必需键 %s', (path) => {
+  it.each(paths)('reports the missing required key %s', (path) => {
     const file = recording() as unknown as Record<string, unknown>
     const keys = path.slice(1).split('/'),
       key = keys.pop() as string
@@ -247,7 +247,7 @@ describe('录制结构校验 HS6043 指针', () => {
     ['/entries/0/input', []],
     ['/entries/1/to', -1],
     ['/entries/0/hash', 2],
-  ])('错误类型 %s', (path, value) => {
+  ])('reports the wrong type at %s', (path, value) => {
     const file = recording() as unknown as Record<string, unknown>
     const keys = String(path).slice(1).split('/'),
       key = keys.pop() as string
@@ -258,7 +258,7 @@ describe('录制结构校验 HS6043 指针', () => {
       expect.objectContaining({ code: 'HS6043', params: { path } }),
     )
   })
-  it.each(['', '/options', '/initial', '/entries/0'])('拒绝未知键 %s', (parent) => {
+  it.each(['', '/options', '/initial', '/entries/0'])('rejects unknown keys at %s', (parent) => {
     const file = recording() as unknown as Record<string, unknown>
     let obj = file
     for (const key of parent.split('/').filter(Boolean)) obj = obj[key] as Record<string, unknown>
@@ -267,7 +267,7 @@ describe('录制结构校验 HS6043 指针', () => {
       expect.objectContaining({ code: 'HS6043', params: { path: `${parent}/a~1b~0c` } }),
     )
   })
-  it('game/content 未知键及必需字段，输入事件形状、非 JSON 和数组元素', () => {
+  it('validates unknown and required game/content keys, input event shapes, JSON values and array elements', () => {
     const cases: [string, (r: Recording) => void][] = [
       [
         '/game/id',
@@ -351,7 +351,7 @@ describe('录制结构校验 HS6043 指针', () => {
     }
   })
 })
-it('同一 changed 结果多次 restart 的录制相互独立，迁移只在 load 时执行一次', () => {
+it('records repeated restarts from one changed result independently and runs migrations only once at load', () => {
   const old = { ...setup(), game: { id: 'g', version: '1' } }
   const save = Vm.start(old).save()
   let migrations = 0

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { compileProject, loadProject } from './project'
 import { plugin, tempProject, write } from './test-support'
 
-it('编译失败时不额外报告入口缺失', async () => {
+it('omits the missing entry diagnostic when compilation fails', async () => {
   const { root } = await tempProject()
   await write(root, 'hoshi.config.ts', 'export default {}')
   await write(root, 'scripts/main.hoshi', '# elsewhere\n@unknown\n')
@@ -16,7 +16,7 @@ it('编译失败时不额外报告入口缺失', async () => {
   )
   expect(result.diagnostics).toEqual([])
 })
-it('部分角色和插件失败仍返回工程，别名合法性交给注册表', async () => {
+it('returns a project after individual character and plugin failures and leaves alias validation to the registry', async () => {
   const { root } = await tempProject()
   await write(
     root,
@@ -33,7 +33,7 @@ it('部分角色和插件失败仍返回工程，别名合法性交给注册表'
   expect(loaded.project?.characters).toEqual({ good: { groups: {}, definition: {} } })
   expect(loaded.project?.env.registry.problems.map((problem) => problem.code)).toEqual(['HS2144'])
 })
-it('配置中的 lint 等级通过编译阶段生效', async () => {
+it('applies configured lint levels during compilation', async () => {
   const { root } = await tempProject()
   await write(root, 'hoshi.config.ts', "export default {plugins:['vn'],lint:{HS4101:'error'}}")
   await plugin(root, 'vn', {
@@ -48,7 +48,7 @@ it('配置中的 lint 等级通过编译阶段生效', async () => {
   expect(result.compile.diagnostics).toMatchObject([{ code: 'HS4101', severity: 'error' }])
   expect(result.compile.program).toBeUndefined()
 })
-it('锁文件被读入，删除指令以配置版本生成墓碑且不写磁盘', async () => {
+it('reads the lockfile and creates tombstones for removed instructions at the configured version without writing to disk', async () => {
   const { root } = await tempProject()
   await write(root, 'hoshi.config.ts', "export default {version:'2.0.0'}")
   await write(root, 'scripts/main.hoshi', '# start\n@wait 1s\n@end\n')

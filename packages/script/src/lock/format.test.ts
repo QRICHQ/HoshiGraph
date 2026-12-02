@@ -12,7 +12,7 @@ const small: LockFile = {
   tombstones: [],
   labelRenames: [],
 }
-it('锁格式固定键顺序、缩进和结尾，解析序列化严格往返', () => {
+it('round-trips locks with fixed key order, indentation and file ending', () => {
   const golden =
     '{\n  "version": 1,\n  "labels": {\n    "start": [\n      {"id":"abcdefgh","kind":"node","op":"core.end","sig":"0123456789abcdef"}\n    ]\n  },\n  "tombstones": [],\n  "labelRenames": []\n}\n'
   expect(serialize(small)).toBe(golden)
@@ -27,7 +27,7 @@ it.each([
   ['shape', '{"version":1,"labels":[]}'],
   ['id', serialize(small).replace('abcdefgh', '12345678')],
   ['version', serialize(small).replace('"version": 1', '"version": 2')],
-])('HS3001 的 %s 变体阻止程序和锁输出', (reason, text) => {
+])('blocks program and lock output for HS3001 variant %s', (reason, text) => {
   const result = compile({
     files: [{ path: 'a.hoshi', text: '# start\n@end' }],
     env: testEnvironment(),
@@ -44,21 +44,24 @@ it.each([
     reason === 'id' ? '12345678' : reason === 'version' ? '"version"' : '',
   )
 })
-it.each([false, true])('冲突拆分包含公共上下文并忽略 diff3 基线：%s', (diff3) => {
-  const a = serialize(small)
-  const b = a.replace('abcdefgh', 'bcdefghj')
-  const text = `<<<<<<< ours\n${a}${diff3 ? '||||||| base\nnot JSON and ignored\n' : ''}=======\n${b}>>>>>>> theirs\n`
-  const result = parse(text, 'a.lock')
-  expect(result.diagnostics).toMatchObject([
-    { code: 'HS3002', severity: 'warning', file: 'a.lock' },
-  ])
-  expect(result.lock?.labels.start?.map((e) => e.id)).toEqual(['abcdefgh', 'bcdefghj'])
-  const common = a
-    .replace('      {', '<<<<<<< ours\n      {')
-    .replace('\n    ]', `\n=======\n${b.split('\n')[4]}\n>>>>>>> theirs\n    ]`)
-  expect(parse(common).lock?.labels.start).toHaveLength(2)
-})
-it('任一冲突侧损坏或冲突标记不完整都会报错', () => {
+it.each([false, true])(
+  'includes shared context when splitting conflicts and ignores the diff3 base with diff3=%s',
+  (diff3) => {
+    const a = serialize(small)
+    const b = a.replace('abcdefgh', 'bcdefghj')
+    const text = `<<<<<<< ours\n${a}${diff3 ? '||||||| base\nnot JSON and ignored\n' : ''}=======\n${b}>>>>>>> theirs\n`
+    const result = parse(text, 'a.lock')
+    expect(result.diagnostics).toMatchObject([
+      { code: 'HS3002', severity: 'warning', file: 'a.lock' },
+    ])
+    expect(result.lock?.labels.start?.map((e) => e.id)).toEqual(['abcdefgh', 'bcdefghj'])
+    const common = a
+      .replace('      {', '<<<<<<< ours\n      {')
+      .replace('\n    ]', `\n=======\n${b.split('\n')[4]}\n>>>>>>> theirs\n    ]`)
+    expect(parse(common).lock?.labels.start).toHaveLength(2)
+  },
+)
+it('reports errors for a corrupt conflict side or incomplete conflict markers', () => {
   for (const text of [
     `<<<<<<< ours\n${serialize(small)}=======\nbroken\n>>>>>>> theirs`,
     `<<<<<<< ours\n${serialize(small)}`,
@@ -66,7 +69,7 @@ it('任一冲突侧损坏或冲突标记不完整都会报错', () => {
   ])
     expect(parse(text).diagnostics[0]?.code).toBe('HS3001')
 })
-it('合并以共同 ID 为锚、ours 优先，墓碑与改名取并集', () => {
+it('anchors merges on shared IDs, prefers ours and takes the union of tombstones and renames', () => {
   const entry = small.labels.start?.[0]
   if (!entry) throw new Error('fixture')
   const a: LockFile = {
@@ -90,7 +93,7 @@ it('合并以共同 ID 为锚、ours 优先，墓碑与改名取并集', () => {
   expect(merge(a, b).labels.start).toEqual([a.labels.start?.[0], b.labels.start?.[0], entry])
   expect(merge(a, b).labelRenames).toHaveLength(2)
 })
-it('分支各增加一句，合并后仍与源码匹配的所有 ID 保留', () => {
+it('preserves every ID that still matches the source after both branches add a line', () => {
   const base = compiledLocks('# start\n开头的原句\n最后的原句')
   const locks = applyLocks([], base.locks)
   const ours = applyLocks(
@@ -113,7 +116,7 @@ it('分支各增加一句，合并后仍与源码匹配的所有 ID 保留', () 
     new Set([...lockEntries(ours), ...lockEntries(theirs)].map((e) => e.id)),
   )
 })
-it('一方删除、另一方保留的行合并后不产生重复 ID 警告', () => {
+it('merges a line deleted on one branch and retained on the other without a duplicate ID warning', () => {
   const base = applyLocks([], compiledLocks('# start\n第一句\n要删的那句').locks)
   const ours = applyLocks(base, compiledLocks('# start\n第一句', base).locks)
   const theirs = applyLocks(base, compiledLocks('# start\n第一句\n要删的那句呀', base).locks)
@@ -128,7 +131,7 @@ it('一方删除、另一方保留的行合并后不产生重复 ID 警告', () 
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS3002'])
   expect(result.program?.labels.start?.body[1]?.id).toBe(kept)
 })
-it('重复 ID 保留首次出现并指向后续条目所在行', () => {
+it('keeps the first duplicate ID and points to the line of each later entry', () => {
   const first = compiledLocks('# start\n你好世界')
   const locks = applyLocks([], first.locks)
   const lock = JSON.parse(locks[0]?.text ?? '') as LockFile
@@ -141,7 +144,7 @@ it('重复 ID 保留首次出现并指向后续条目所在行', () => {
   expect(diagnostic?.range.start).toBeGreaterThan(text.indexOf(entry.id))
   expect(lockEntries(applyLocks(locks, result.locks))).toHaveLength(1)
 })
-it('源码编译失败也不输出锁文件；空锁删除', () => {
+it('omits lock output after source compilation fails and deletes empty locks', () => {
   const first = compiledLocks('# start\n你好世界')
   const result = compile({
     files: [{ path: 'test.hoshi', text: '# start\n@missing' }],
@@ -156,11 +159,11 @@ it('源码编译失败也不输出锁文件；空锁删除', () => {
 })
 
 it.each([
-  { oursDeleted: true, text: '我们今天一起去学校' },
-  { oursDeleted: false, text: '我们今天一起去学校' },
-  { oursDeleted: true, text: '我们明天一起去学校' },
-  { oursDeleted: false, text: '我们明天一起去学校' },
-])('合并删除与保留或编辑分支不产生重复 ID 警告：%j', ({ oursDeleted, text }) => {
+  { name: 'our deletion and their unchanged line', oursDeleted: true, text: '我们今天一起去学校' },
+  { name: 'their deletion and our unchanged line', oursDeleted: false, text: '我们今天一起去学校' },
+  { name: 'our deletion and their edit', oursDeleted: true, text: '我们明天一起去学校' },
+  { name: 'their deletion and our edit', oursDeleted: false, text: '我们明天一起去学校' },
+])('merges $name without a duplicate ID warning', ({ oursDeleted, text }) => {
   const original = compiledLocks('# start\n我们今天一起去学校')
   const base = applyLocks([], original.locks)
   const deleted = applyLocks(base, compiledLocks('# start', base, 'old').locks)

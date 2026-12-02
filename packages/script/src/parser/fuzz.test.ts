@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { LineIndex, parse, print } from '../index'
 import { mutatedSources, validRanges } from '../test-support'
 
-it('种子化 fuzz：2500 次字符及行变异，永不抛出且无损', () => {
+it('parses 2500 seeded character and line mutations losslessly without throwing', () => {
   const seed = 0x48534849
   let iteration = 0
   for (const text of mutatedSources(seed, 2500)) {
@@ -18,7 +18,7 @@ it('种子化 fuzz：2500 次字符及行变异，永不抛出且无损', () => 
   }
 }, 30000)
 
-it('任意 UTF-16、半截输入与深嵌套保持原样', () => {
+it('preserves arbitrary UTF-16, truncated input and deeply nested structures', () => {
   for (const text of [
     '\u0000\uFFFF\uD800\uDC00',
     '@',
@@ -36,7 +36,7 @@ it('任意 UTF-16、半截输入与深嵌套保持原样', () => {
     validRanges(text)
 })
 
-it('纯乱码 fuzz 与长行没有隐藏的调用参数栈限制', () => {
+it('handles random garbage and long lines without hitting a call argument stack limit', () => {
   let seed = 0x12345678
   const random = (): number => {
     seed ^= seed << 13

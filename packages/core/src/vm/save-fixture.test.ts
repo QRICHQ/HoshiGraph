@@ -57,70 +57,73 @@ function finish(vm: Vm, timeout = false): void {
   until(vm, (vm) => vm.status === 'ended', timeout)
 }
 
-it.each([false, true])('C1 样例 01 每个停靠点全新读档再走到结局，超时路径=%s', (timeout) => {
-  const { program } = build(source)
-  const plugin = stubs()
-  const effects: EffectRecord[] = [],
-    logs: unknown[] = []
-  const opts = options(program, plugin.commands, {
-    host: { effect: (e) => effects.push(e), log: (e) => logs.push(e) },
-  })
-  const vm = Vm.start(opts)
-  irOf.set(vm, program)
-  const points: {
-    save: SaveData
-    persistent: PersistentState
-    read: readonly string[]
-    effects: number
-    logs: number
-    runs: Record<string, number>
-  }[] = []
-  for (let i = 0; vm.status === 'running' && i < 200; i++) {
-    points.push({
-      save: JSON.parse(JSON.stringify(vm.save())),
-      persistent: JSON.parse(JSON.stringify(vm.persistent)),
-      read: vm.readIds(),
-      effects: effects.length,
-      logs: logs.length,
-      runs: { ...plugin.runs },
+it.each([false, true])(
+  'loads a fresh save at every park in C1 fixture 01 and reaches the ending with timeout=%s',
+  (timeout) => {
+    const { program } = build(source)
+    const plugin = stubs()
+    const effects: EffectRecord[] = [],
+      logs: unknown[] = []
+    const opts = options(program, plugin.commands, {
+      host: { effect: (e) => effects.push(e), log: (e) => logs.push(e) },
     })
-    step(vm, timeout)
-  }
-  expect(vm.status).toBe('ended')
-  expect(points.length).toBeGreaterThan(20)
-  for (const point of points) {
-    const restoredPlugin = stubs(),
-      restoredEffects: EffectRecord[] = [],
-      restoredLogs: unknown[] = []
-    const result = Vm.load(
-      {
-        ...opts,
-        commands: restoredPlugin.commands,
-        persistent: point.persistent,
-        read: point.read,
-        host: { effect: (e) => restoredEffects.push(e), log: (e) => restoredLogs.push(e) },
-      },
-      point.save,
-    )
-    expect(result.kind).toBe('resumed')
-    if (result.kind !== 'resumed') throw Error(JSON.stringify(result.report))
-    expect(restoredPlugin.runs).toEqual({})
-    const waits = point.save.state.fibers
-      .flatMap((f) => f.frames.flatMap((f) => f.path))
-      .filter((a) => a.instance && ['park', 'child'].includes(a.wait?.kind ?? ''))
-    expect(restoredPlugin.mounts).toHaveLength(waits.length)
-    irOf.set(result.vm, program)
-    finish(result.vm, timeout)
-    expect(result.vm.state).toEqual(vm.state)
-    expect(result.vm.persistent).toEqual(vm.persistent)
-    expect(result.vm.readIds()).toEqual(vm.readIds())
-    expect(restoredEffects).toEqual(effects.slice(point.effects))
-    expect(restoredLogs).toEqual(logs.slice(point.logs))
-    for (const [op, runs] of Object.entries(plugin.runs))
-      expect((point.runs[op] ?? 0) + (restoredPlugin.runs[op] ?? 0)).toBe(runs)
-  }
-})
-it('C5.2 样例 01 只改台词保持 id，挂载显示新文字并继续结局', () => {
+    const vm = Vm.start(opts)
+    irOf.set(vm, program)
+    const points: {
+      save: SaveData
+      persistent: PersistentState
+      read: readonly string[]
+      effects: number
+      logs: number
+      runs: Record<string, number>
+    }[] = []
+    for (let i = 0; vm.status === 'running' && i < 200; i++) {
+      points.push({
+        save: JSON.parse(JSON.stringify(vm.save())),
+        persistent: JSON.parse(JSON.stringify(vm.persistent)),
+        read: vm.readIds(),
+        effects: effects.length,
+        logs: logs.length,
+        runs: { ...plugin.runs },
+      })
+      step(vm, timeout)
+    }
+    expect(vm.status).toBe('ended')
+    expect(points.length).toBeGreaterThan(20)
+    for (const point of points) {
+      const restoredPlugin = stubs(),
+        restoredEffects: EffectRecord[] = [],
+        restoredLogs: unknown[] = []
+      const result = Vm.load(
+        {
+          ...opts,
+          commands: restoredPlugin.commands,
+          persistent: point.persistent,
+          read: point.read,
+          host: { effect: (e) => restoredEffects.push(e), log: (e) => restoredLogs.push(e) },
+        },
+        point.save,
+      )
+      expect(result.kind).toBe('resumed')
+      if (result.kind !== 'resumed') throw Error(JSON.stringify(result.report))
+      expect(restoredPlugin.runs).toEqual({})
+      const waits = point.save.state.fibers
+        .flatMap((f) => f.frames.flatMap((f) => f.path))
+        .filter((a) => a.instance && ['park', 'child'].includes(a.wait?.kind ?? ''))
+      expect(restoredPlugin.mounts).toHaveLength(waits.length)
+      irOf.set(result.vm, program)
+      finish(result.vm, timeout)
+      expect(result.vm.state).toEqual(vm.state)
+      expect(result.vm.persistent).toEqual(vm.persistent)
+      expect(result.vm.readIds()).toEqual(vm.readIds())
+      expect(restoredEffects).toEqual(effects.slice(point.effects))
+      expect(restoredLogs).toEqual(logs.slice(point.logs))
+      for (const [op, runs] of Object.entries(plugin.runs))
+        expect((point.runs[op] ?? 0) + (restoredPlugin.runs[op] ?? 0)).toBe(runs)
+    }
+  },
+)
+it('preserves the id after a dialogue edit in C5.2 fixture 01, mounts the new text and reaches the ending', () => {
   const original = build(source)
   const text = '我们并肩走在回家的路上。'
   const changed = build(source.replace(text, '我们仍旧并肩走在回家的路上。'), original.locks)
@@ -158,7 +161,7 @@ it('C5.2 样例 01 只改台词保持 id，挂载显示新文字并继续结局'
   irOf.set(result.vm, changed.program)
   finish(result.vm)
 })
-it('C5.2 样例 01 六秒改八秒报告节点缺失，重启保留下层帧', () => {
+it('reports a missing node after changing six seconds to eight in C5.2 fixture 01 and preserves lower frames on restart', () => {
   const text = `${source}\n# wrapper\n@call walk_home\n@end\n`
   const original = build(text)
   const changed = build(text.replace('@choice timeout=6s', '@choice timeout=8s'), original.locks)
@@ -188,7 +191,7 @@ it('C5.2 样例 01 六秒改八秒报告节点缺失，重启保留下层帧', (
   expect(result.restart().state).toEqual(restarted.state)
   finish(restarted)
 })
-it('C5.2 删除所在段落不能重启；删除当前列表项报告容器', () => {
+it('disables restart when the current label is deleted and reports the container when the current item is deleted in C5.2', () => {
   const original = build(
     '# start\n@call sub\n@end\n# sub\n@choice\n    - 第一项\n        第一项台词\n    - 第二项\n        第二项台词',
   )
@@ -217,7 +220,7 @@ it('C5.2 删除所在段落不能重启；删除当前列表项报告容器', ()
   expect(result.report.issues).toMatchObject([{ label: 'sub', reason: 'container', depth: 0 }])
 })
 
-it('C5.2 台词文字不变而说话人改变，经旧锁保留 id 并报告新旧签名', () => {
+it('retains the id from the old lock and reports both signatures when only the dialogue speaker changes in C5.2', () => {
   const original = build(source)
   const changed = build(
     source.replace('我们并肩走在回家的路上。', 'hina: 我们并肩走在回家的路上。'),

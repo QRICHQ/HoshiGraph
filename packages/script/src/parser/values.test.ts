@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { DiagnosticCode, parse, print } from '../index'
 import { clean, cleanResult, cleanReviewed, descendants, find, nodes } from '../test-support'
 
-it('通用参数的所有值形式及固定介词', () => {
+it('parses all generic argument value forms and reserved prepositions', () => {
   const root = clean(
     '@custom 日本語.foo bgm/night .local -40 1.3 1s 500ms 0.5s #f9a #ff99aa "第 {$night} 夜" fade(1s, -2) * $(a + 1) attrs=[smile, blush] at center with fade(1s) to right on hina as result from "x.yaml" in 0.8s',
   )
@@ -14,7 +14,7 @@ it('通用参数的所有值形式及固定介词', () => {
   expect(descendants(root, 'ModifierGroup')).toHaveLength(0)
 })
 
-it('行尾修饰符与紧贴等号的列表值互不混淆', () => {
+it('distinguishes trailing modifiers from list values adjacent to an equals sign', () => {
   const root = clean(
     '@say attrs=[smile] motions=[jump] [once] [if a and b] // 备注\n- 文本 \\[literal] [once]\n-> x [reset]',
   )
@@ -24,12 +24,12 @@ it('行尾修饰符与紧贴等号的列表值互不混淆', () => {
   expect(print(descendants(root, 'ListItem')[0] ?? root)).toContain('\\[literal]')
 })
 
-it('列表文本中的括号和撇号不改变尾部修饰符分类', () => {
+it('keeps trailing modifier classification stable around parentheses and apostrophes in list text', () => {
   const root = cleanResult('- I\'m (thinking [once]\n- {$f("//")} text [if a[0] == 1]').root
   expect(nodes(root, 'ModifierGroup')).toHaveLength(2)
 })
 
-it('通用列表位置值与标签参数允许的空白', () => {
+it('accepts permitted whitespace in generic list positional values and label parameters', () => {
   const root = cleanResult(
     '@cmd [a, 2, f(3)] next\n# foo (a, b)\n-> $(a ? "one" : "two") [reset]',
   ).root
@@ -54,7 +54,7 @@ it.each([
   "@cmd 'missing",
   "@cmd 'escaped\\'quote'",
   "@cmd 'a // b' [once] // tail",
-])('R6：单引号只生成 HS1011 与 Error：%s', (text) => {
+])('produces only HS1011 and an Error node for single quotes under R6 for %s', (text) => {
   const result = parse(text)
   expect(print(result)).toBe(text)
   expect(result.diagnostics.map((item) => item.code)).toEqual([DiagnosticCode.UnexpectedSyntax])
@@ -64,7 +64,7 @@ it.each([
   expect(descendants(result.root, 'Error').some((error) => print(error).includes("'"))).toBe(true)
 })
 
-it('所有介词使用关键字，标志和路径仍使用值', () => {
+it('classifies all prepositions as keywords and keeps flags and paths as values', () => {
   const root = cleanReviewed(
     '@cmd at center with fade(1s) to right on hina as result from file in 1s loop within in.path',
   )
@@ -82,7 +82,7 @@ it('所有介词使用关键字，标志和路径仍使用值', () => {
   find(root, 'Path', 'in.path')
 })
 
-it('match 的直接列表项解析值并保留修饰符和尾注释', () => {
+it('parses direct match items as values and preserves modifiers and trailing comments', () => {
   const root = cleanReviewed(
     '@match result\n    - "a // b" [if ready] // note\n        -> a\n    - 3\n    - *\n    - kind.name\n    - fade(1s)\n    - $(x + 1)\n    - -2',
   )
@@ -105,7 +105,7 @@ it('match 的直接列表项解析值并保留修饰符和尾注释', () => {
   expect(items[0]?.children().at(-1)?.kind).toBe('Block')
 })
 
-it('match 值语法只依赖直接所有者，非法值保留错误', () => {
+it('uses only the immediate owner for match value syntax and preserves errors for invalid values', () => {
   const root = cleanReviewed(
     '@match result\n    - *\n        - "nested text"\n    @choice\n        - "choice text"',
   )

@@ -26,7 +26,7 @@ const official = [
 })
 const samples = ['01-galgame', '02-trial', '03-escape-room', '04-impostor']
 for (const sample of samples) {
-  it(`${sample}：剧本与文档逐字节一致，角色和插件匹配，诊断符合预期且 IR 和锁不漂移`, async () => {
+  it(`matches ${sample} scripts byte for byte with the docs, loads matching characters and plugins and keeps diagnostics, IR and locks as expected`, async () => {
     const root = path.join(fixtures, sample)
     const scriptNames = (await readdir(path.join(docs, sample)))
       .filter((name) => name.endsWith('.hoshi'))
@@ -83,14 +83,14 @@ for (const sample of samples) {
     expect(result.compile.locks).toEqual([])
   })
 }
-it('三个官方插件及六个玩法桩均被真实工程加载覆盖', async () => {
+it('loads all three official plugins and all six gameplay stubs through real projects', async () => {
   const ids = new Set<string>()
   for (const sample of samples)
     for (const plugin of (await loadProject(path.join(fixtures, sample))).project?.plugins ?? [])
       ids.add(plugin.id)
   expect([...ids].sort()).toEqual(samplePlugins.map((plugin) => plugin.id).sort())
 })
-it('审判工程未声明入口时只有一个 HS5006', async () => {
+it('reports exactly one HS5006 when the trial project declares no entry', async () => {
   const { root } = await tempProject()
   await cp(path.join(fixtures, '02-trial'), root, { recursive: true })
   await symlink(
@@ -112,7 +112,7 @@ it('审判工程未声明入口时只有一个 HS5006', async () => {
   expect(result.compile.problems).toEqual([])
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5006'])
 })
-it('gallery.endings 写了剧本中没有的结局名时警告 HS5007', async () => {
+it('warns with HS5007 when gallery.endings names an ending absent from the script', async () => {
   const { root } = await tempProject()
   await cp(path.join(fixtures, '01-galgame'), root, { recursive: true })
   await symlink(
@@ -136,13 +136,13 @@ it('gallery.endings 写了剧本中没有的结局名时警告 HS5007', async ()
     expect.objectContaining({ code: 'HS5007', severity: 'warning', file: 'hoshi.config.ts' }),
   ])
 })
-it('访客数据逐字节复制但不由加载器求值', async () => {
+it('copies visitor data byte for byte without evaluating it in the loader', async () => {
   expect(await readFile(path.join(fixtures, '04-impostor/data/visitors.yaml'))).toEqual(
     await readFile(path.join(docs, '04-impostor/visitors.yaml')),
   )
 })
 
-it('访客剧本损坏时不生成编译结果或删除锁文件的更新', async () => {
+it('omits compilation results and lock deletion updates when the visitor script is broken', async () => {
   const { root } = await tempProject()
   await cp(path.join(fixtures, '04-impostor'), root, { recursive: true })
   await symlink(

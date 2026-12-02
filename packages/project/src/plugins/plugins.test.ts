@@ -7,7 +7,7 @@ import { loadProject } from '../project'
 import { plugin, tempProject, write } from '../test-support'
 import { loadPlugins } from './index'
 
-it('定位普通与 scoped 包，忽略 exports 对 package.json 的隐藏', async () => {
+it('locates unscoped and scoped packages even when exports hides package.json', async () => {
   const { root } = await tempProject()
   await plugin(root, 'plain', { json: { exports: { '.': './hidden.js' } } })
   await plugin(root, '@scope/scoped', { json: { exports: {} } })
@@ -18,7 +18,7 @@ it('定位普通与 scoped 包，忽略 exports 对 package.json 的隐藏', asy
     ['scoped', '@scope/scoped', path.join(root, 'node_modules/@scope/scoped')],
   ])
 })
-it('从父目录 node_modules 定位且诊断路径可以含 ../', async () => {
+it('locates packages in a parent node_modules and allows ../ in diagnostic paths', async () => {
   const { root } = await tempProject()
   await mkdir(path.join(root, 'nested/project'), { recursive: true })
   await plugin(root, 'parent', { manifest: { engine: '>=99' } })
@@ -28,13 +28,13 @@ it('从父目录 node_modules 定位且诊断路径可以含 ../', async () => {
     { code: 'HS5205', file: '../../node_modules/parent/package.json' },
   ])
 })
-it('同名包使用最近的 node_modules', async () => {
+it('resolves duplicate package names from the nearest node_modules', async () => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', { version: '1.0.0' })
   await plugin(path.join(root, 'child'), 'pkg', { version: '2.0.0' })
   expect((await loadPlugins(path.join(root, 'child'), ['pkg'])).plugins[0]?.version).toBe('2.0.0')
 })
-it('工作区符号链接保留找到的包目录而不 realpath', async () => {
+it('preserves the discovered directory of a symlinked workspace package without resolving its real path', async () => {
   const { root } = await tempProject()
   await plugin(root, 'real')
   await symlink(path.join(root, 'node_modules/real'), path.join(root, 'node_modules/linked'), 'dir')
@@ -42,7 +42,7 @@ it('工作区符号链接保留找到的包目录而不 realpath', async () => {
   expect(result.diagnostics).toEqual([])
   expect(result.plugins[0]?.dir).toBe(path.join(root, 'node_modules/linked'))
 })
-it('找不到包报告 HS5201', async () => {
+it('reports HS5201 when a package cannot be found', async () => {
   const { root } = await tempProject()
   expect(await loadPlugins(root, ['missing'])).toEqual({
     plugins: [],
@@ -68,26 +68,29 @@ it('找不到包报告 HS5201', async () => {
   })
 })
 it.each([
-  ['缺少 hoshigraph', { json: { hoshigraph: undefined } }],
-  ['hoshigraph 不是映射', { json: { hoshigraph: [] } }],
-  ['kit 不能作为插件', { manifest: { kind: 'kit' } }],
-  ['缺少 id', { manifest: { id: undefined } }],
-  ['空 id', { manifest: { id: '' } }],
-  ['缺少 engine', { manifest: { engine: undefined } }],
-  ['非法 engine', { manifest: { engine: 'not semver' } }],
-  ['engine 不是字符串', { manifest: { engine: 1 } }],
-  ['非法版本', { version: 'banana' }],
-  ['缺少版本', { json: { version: undefined } }],
-  ['runtime 不是字符串', { manifest: { runtime: 1 } }],
-  ['runtime 为空', { manifest: { runtime: '' } }],
-  ['runtime 越出包', { manifest: { runtime: '../outside.js' } }],
-  ['runtime 越出到同前缀目录', { manifest: { runtime: '../pkg-other/runtime.js' } }],
-  ['runtime 是绝对路径', { manifest: { runtime: '/tmp/outside.js' } }],
-  ['依赖不是映射', { manifest: { dependsOn: [] } }],
-  ['依赖范围非法', { manifest: { dependsOn: { x: 'banana' } } }],
-  ['可选依赖不是映射', { manifest: { optionalDependsOn: 3 } }],
-  ['可选范围不是字符串', { manifest: { optionalDependsOn: { x: 2 } } }],
-] as const)('清单校验：%s', async (_label, options) => {
+  ['a missing hoshigraph field', { json: { hoshigraph: undefined } }],
+  ['a non-mapping hoshigraph field', { json: { hoshigraph: [] } }],
+  ['a kit declared as a plugin', { manifest: { kind: 'kit' } }],
+  ['a missing id', { manifest: { id: undefined } }],
+  ['an empty id', { manifest: { id: '' } }],
+  ['a missing engine', { manifest: { engine: undefined } }],
+  ['an invalid engine range', { manifest: { engine: 'not semver' } }],
+  ['a non-string engine', { manifest: { engine: 1 } }],
+  ['an invalid version', { version: 'banana' }],
+  ['a missing version', { json: { version: undefined } }],
+  ['a non-string runtime', { manifest: { runtime: 1 } }],
+  ['an empty runtime', { manifest: { runtime: '' } }],
+  ['a runtime outside the package', { manifest: { runtime: '../outside.js' } }],
+  [
+    'a runtime in a sibling directory with the same prefix',
+    { manifest: { runtime: '../pkg-other/runtime.js' } },
+  ],
+  ['an absolute runtime path', { manifest: { runtime: '/tmp/outside.js' } }],
+  ['a non-mapping dependency field', { manifest: { dependsOn: [] } }],
+  ['an invalid dependency range', { manifest: { dependsOn: { x: 'banana' } } }],
+  ['a non-mapping optional dependency field', { manifest: { optionalDependsOn: 3 } }],
+  ['a non-string optional dependency range', { manifest: { optionalDependsOn: { x: 2 } } }],
+] as const)('reports HS5202 for %s', async (_label, options) => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', options)
   const result = await loadPlugins(root, ['pkg'])
@@ -98,7 +101,7 @@ it.each([
     file: 'node_modules/pkg/package.json',
   })
 })
-it('清单 JSON 错误和非法 UTF-8 都归于 HS5202', async () => {
+it('reports HS5202 for invalid manifest JSON or invalid UTF-8', async () => {
   const { root } = await tempProject()
   await write(root, 'node_modules/json/package.json', '{')
   await write(root, 'node_modules/bytes/package.json', new Uint8Array([0xff]))
@@ -106,7 +109,7 @@ it('清单 JSON 错误和非法 UTF-8 都归于 HS5202', async () => {
   expect(result.plugins).toEqual([])
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5202', 'HS5202'])
 })
-it('所有清单字段错误收集完才返回，不执行 runtime', async () => {
+it('collects all manifest field errors before returning without executing the runtime', async () => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', {
     version: 'bad',
@@ -117,7 +120,7 @@ it('所有清单字段错误收集完才返回，不执行 runtime', async () =>
   expect(result.diagnostics.map((d) => d.code)).toEqual(Array(5).fill('HS5202'))
   expect(result.plugins).toEqual([])
 })
-it('无 runtime 插件只有 id 和 version，未知清单字段被忽略', async () => {
+it('exposes only id and version for a plugin without a runtime and ignores unknown manifest fields', async () => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', { manifest: { future: { anything: true } } })
   const result = await loadPlugins(root, ['pkg'])
@@ -125,7 +128,7 @@ it('无 runtime 插件只有 id 和 version，未知清单字段被忽略', asyn
   expect(result.plugins[0]?.schemas).toEqual({ id: 'pkg', version: '1.0.0' })
   expect(result.plugins[0]).not.toHaveProperty('definition')
 })
-it('runtime 成功加载并收集 schema，运行时保留回调而移除定义', async () => {
+it('loads the runtime and collects its schema, keeping callbacks and dropping definitions at runtime', async () => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', {
     runtime: `export default {id:'pkg', setup(api){api.command('speak',{args:{text:{type:'text'}},run(){}});api.fn('count',{minArgs:0,call(){return 1}})}}`,
@@ -142,18 +145,26 @@ it('runtime 成功加载并收集 schema，运行时保留回调而移除定义'
   expect(result.runtime.commands['pkg.speak']?.run).toBeTypeOf('function')
 })
 it.each([
-  ['导入执行抛出', 'throw new Error("import failure")', 'HS5203'],
-  ['没有默认导出', 'export const named = {}', 'HS5204'],
-  ['默认值非对象', 'export default null', 'HS5204'],
-  ['缺少 setup', "export default {id:'pkg'}", 'HS5204'],
-  ['id 不一致', "export default {id:'other',setup(){throw new Error('must not run')}}", 'HS5204'],
-  ['setup 抛出', "export default {id:'pkg',setup(){throw new Error('setup failure')}}", 'HS5204'],
+  ['an exception during import', 'throw new Error("import failure")', 'HS5203'],
+  ['a missing default export', 'export const named = {}', 'HS5204'],
+  ['a non-object default export', 'export default null', 'HS5204'],
+  ['a missing setup', "export default {id:'pkg'}", 'HS5204'],
   [
-    '重复注册',
+    'a mismatched id',
+    "export default {id:'other',setup(){throw new Error('must not run')}}",
+    'HS5204',
+  ],
+  [
+    'an exception in setup',
+    "export default {id:'pkg',setup(){throw new Error('setup failure')}}",
+    'HS5204',
+  ],
+  [
+    'a duplicate registration',
     "export default {id:'pkg',setup(api){api.command('x',{});api.command('x',{})}}",
     'HS5204',
   ],
-] as const)('runtime 失败按阶段诊断：%s', async (_label, runtime, code) => {
+] as const)('reports the plugin loading stage for %s', async (_label, runtime, code) => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', { runtime })
   const result = await loadPlugins(root, ['pkg'])
@@ -161,12 +172,12 @@ it.each([
   expect(result.diagnostics).toHaveLength(1)
   expect(result.diagnostics[0]).toMatchObject({ code, file: 'node_modules/pkg/package.json' })
 })
-it('缺失 runtime 文件报告导入失败', async () => {
+it('reports an import failure for a missing runtime file', async () => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', { manifest: { runtime: './missing.js' } })
   expect((await loadPlugins(root, ['pkg'])).diagnostics.map((d) => d.code)).toEqual(['HS5203'])
 })
-it('异步 setup 报 HS5204，拒绝的 Promise 不产生未处理拒绝', async () => {
+it('reports HS5204 for async setup and consumes rejected Promises', async () => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', {
     runtime:
@@ -192,7 +203,7 @@ it('异步 setup 报 HS5204，拒绝的 Promise 不产生未处理拒绝', async
     process.off('unhandledRejection', handler)
   }
 })
-it('引擎不兼容报告当前版本且 schema 仍进入环境', async () => {
+it('reports the current version for an incompatible engine and still includes the schema in the environment', async () => {
   const { root } = await tempProject()
   await write(root, 'hoshi.config.ts', "export default {plugins:['pkg']}")
   await plugin(root, 'pkg', {
@@ -208,7 +219,7 @@ it('引擎不兼容报告当前版本且 schema 仍进入环境', async () => {
   ])
   expect(loaded.project?.env.registry.commands.has('pkg.speak')).toBe(true)
 })
-it('必需依赖缺失或加载失败报告 HS5206 并保留依赖者', async () => {
+it('reports HS5206 for a missing or failed required dependency and keeps the dependent plugin', async () => {
   const { root } = await tempProject()
   await plugin(root, 'owner', { manifest: { dependsOn: { missing: '^1', broken: '^1' } } })
   await plugin(root, 'broken', { manifest: { engine: 'bad' } })
@@ -217,7 +228,7 @@ it('必需依赖缺失或加载失败报告 HS5206 并保留依赖者', async ()
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5202', 'HS5206', 'HS5206'])
 })
 it.each(['dependsOn', 'optionalDependsOn'] as const)(
-  '%s 版本不符报告 HS5207，双方仍然加载',
+  'reports HS5207 for a %s version mismatch and loads both plugins',
   async (field) => {
     const { root } = await tempProject()
     await plugin(root, 'owner', { manifest: { [field]: { dependency: '^2' } } })
@@ -229,7 +240,7 @@ it.each(['dependsOn', 'optionalDependsOn'] as const)(
     ])
   },
 )
-it('缺少可选依赖不诊断，预发布依赖版本参与范围比较', async () => {
+it('allows missing optional dependencies and compares prerelease dependency versions against the range', async () => {
   const { root } = await tempProject()
   await plugin(root, 'owner', {
     manifest: { dependsOn: { beta: '^1.0.0' }, optionalDependsOn: { missing: '^1' } },
@@ -239,7 +250,7 @@ it('缺少可选依赖不诊断，预发布依赖版本参与范围比较', asyn
   expect(result.diagnostics).toEqual([])
   expect(result.plugins.map((p) => p.id)).toEqual(['beta', 'owner'])
 })
-it('Kahn 每轮按 id 码元选择，必需和存在的可选依赖都参与排序', async () => {
+it('selects ids in code-unit order at each Kahn step and orders both required and present optional dependencies', async () => {
   const { root } = await tempProject()
   await plugin(root, 'a', { manifest: { dependsOn: { z: '*' } } })
   await plugin(root, 'b')
@@ -255,7 +266,7 @@ it('Kahn 每轮按 id 码元选择，必需和存在的可选依赖都参与排�
     expect(result.plugins.map((p) => p.id)).toEqual(['b', 'c', 'z', 'a'])
   }
 })
-it('依赖环报告闭合路径，可排序插件优先，其余按 id 排在最后', async () => {
+it('reports a closed dependency cycle and places remaining plugins in id order after the sortable plugins', async () => {
   const { root } = await tempProject()
   await plugin(root, 'a', { manifest: { dependsOn: { b: '*' } } })
   await plugin(root, 'b', { manifest: { optionalDependsOn: { a: '*' } } })
@@ -272,7 +283,7 @@ it('依赖环报告闭合路径，可排序插件优先，其余按 id 排在最
     ])
   }
 })
-it('自环单独报告且独立环都被发现', async () => {
+it('reports self-cycles separately and finds independent cycles', async () => {
   const { root } = await tempProject()
   await plugin(root, 'a', { manifest: { dependsOn: { a: '*' } } })
   await plugin(root, 'b', { manifest: { dependsOn: { c: '*' } } })
@@ -283,7 +294,7 @@ it('自环单独报告且独立环都被发现', async () => {
     'Plugin dependency cycle: b -> c -> b',
   ])
 })
-it('重复 id 报 HS5209，后者不导入，依赖图和版本采用配置中第一个', async () => {
+it('reports HS5209 for a duplicate id, skips the later import and uses the first configured package for dependencies and versions', async () => {
   const { root } = await tempProject()
   await plugin(root, 'one', {
     id: 'shared',
@@ -308,7 +319,7 @@ it('重复 id 报 HS5209，后者不导入，依赖图和版本采用配置中�
   expect(registry.commands.has('first')).toBe(true)
   expect(registry.commands.has('second')).toBe(false)
 })
-it('id 语法交给注册表，清单不重复报告', async () => {
+it('leaves id syntax validation to the registry without duplicating the diagnostic in the manifest', async () => {
   const { root } = await tempProject()
   await plugin(root, 'pkg', { id: 'std-vn' })
   const result = await loadPlugins(root, ['pkg'])
@@ -318,7 +329,7 @@ it('id 语法交给注册表，清单不重复报告', async () => {
   ])
 })
 
-it('缺失插件诊断保留调用者提供的包名来源文件', async () => {
+it('preserves the caller-supplied package name source file in missing plugin diagnostics', async () => {
   const { root } = await tempProject()
   const result = await loadPlugins(root, ['missing'], 'node_modules/a-kit/package.json')
   expect(result.diagnostics).toMatchObject([
@@ -326,7 +337,7 @@ it('缺失插件诊断保留调用者提供的包名来源文件', async () => {
   ])
 })
 
-it('消费者在配置中靠前仍按依赖顺序 setup 并取得服务，setup 只执行一次', async () => {
+it('runs setup once in dependency order and supplies the service even when the consumer is configured first', async () => {
   const { root } = await tempProject()
   await plugin(root, 'consumer', {
     manifest: { dependsOn: { provider: '*' } },
@@ -344,7 +355,7 @@ it('消费者在配置中靠前仍按依赖顺序 setup 并取得服务，setup 
 it.each([
   'throw new Error("import")',
   'export default {id:"dependency",setup(){throw new Error("setup")}}',
-])('依赖加载失败诊断在 HS5206 之前：%s', async (runtime) => {
+])('reports the dependency load failure before HS5206 for %s', async (runtime) => {
   const { root } = await tempProject()
   await plugin(root, 'owner', { manifest: { dependsOn: { dependency: '*' } } })
   await plugin(root, 'dependency', { runtime })
@@ -355,7 +366,7 @@ it.each([
     'HS5206',
   ])
 })
-it('环中的插件保留 schema，互相使用服务产生 HS5210，排序错误先报告', async () => {
+it('keeps schemas for plugins in a cycle and reports ordering errors before HS5210 for mutual service use', async () => {
   const { root } = await tempProject()
   for (const [id, dep] of [
     ['a', 'b'],
@@ -371,7 +382,7 @@ it('环中的插件保留 schema，互相使用服务产生 HS5210，排序错�
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5208', 'HS5210'])
   expect(createRegistry(result.plugins.map((p) => p.schemas)).commands.has('a.command')).toBe(true)
 })
-it('所有服务问题都成为 HS5210 并保留插件，问题与未提供声明的顺序固定', async () => {
+it('reports all service problems as HS5210 in stable order including missing providers and retains the plugin', async () => {
   const { root } = await tempProject()
   await plugin(root, 'a', {
     manifest: { provides: ['s'] },
@@ -401,7 +412,7 @@ it('所有服务问题都成为 HS5210 并保留插件，问题与未提供声�
   )
 })
 it.each([null, 's', {}, ['s', 's'], ['bad-name'], [1]])(
-  'provides 清单非法时报 HS5202：%j',
+  'reports HS5202 for invalid manifest provides value %j in case %#',
   async (provides) => {
     const { root } = await tempProject()
     await plugin(root, 'p', {
@@ -416,16 +427,19 @@ it.each([null, 's', {}, ['s', 's'], ['bad-name'], [1]])(
 it.each([
   ['run:3', 'run must be a function'],
   ["prompt(){return {kind:'test'}}", 'prompt requires foreground to be true'],
-])('注册不合法的原因进入 HS5204 英文消息：%s', async (definition, reason) => {
-  const { root } = await tempProject()
-  await plugin(root, 'p', {
-    runtime: `export default {id:'p',setup(api){api.command('c',{${definition}})}}`,
-  })
-  const result = await loadPlugins(root, ['p'])
-  expect(result.diagnostics).toMatchObject([
-    {
-      code: 'HS5204',
-      message: `Plugin p has an invalid definition: invalid command registration c: ${reason}`,
-    },
-  ])
-})
+])(
+  'includes the reason for invalid registration in the English HS5204 message for %s',
+  async (definition, reason) => {
+    const { root } = await tempProject()
+    await plugin(root, 'p', {
+      runtime: `export default {id:'p',setup(api){api.command('c',{${definition}})}}`,
+    })
+    const result = await loadPlugins(root, ['p'])
+    expect(result.diagnostics).toMatchObject([
+      {
+        code: 'HS5204',
+        message: `Plugin p has an invalid definition: invalid command registration c: ${reason}`,
+      },
+    ])
+  },
+)

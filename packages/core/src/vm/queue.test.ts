@@ -9,32 +9,35 @@ it.each([
   [false, true, 0],
   [true, false, 10],
   [undefined, undefined, 0],
-] as const)('wait 标志覆盖 schema，wait=%s waits=%s', (wait, waits, expected) => {
-  const commands = {
-    'p.fx': {
-      waits,
-      run(c: import('../plugin/types').CommandContext) {
-        c.effect({ name: 'fx' }, { duration: 10 })
-        return c.done()
+] as const)(
+  'overrides schema waits with the wait flag for wait=%s and waits=%s',
+  (wait, waits, expected) => {
+    const commands = {
+      'p.fx': {
+        waits,
+        run(c: import('../plugin/types').CommandContext) {
+          c.effect({ name: 'fx' }, { duration: 10 })
+          return c.done()
+        },
       },
-    },
-  }
-  const vm = Vm.start(
-    options(
-      program([node('fx', 'p.fx', {}, { wait }), set('after', 'x', { lit: 1 }), end], { x: 0 }),
-      commands,
-    ),
-  )
-  expect(vm.state.vars.x).toBe(expected ? 0 : 1)
-  if (expected) {
-    vm.advance(9)
-    expect(vm.state.vars.x).toBe(0)
-    vm.advance(1)
-  }
-  expect(vm.status).toBe('ended')
-  expect(vm.state.clock.tick).toBe(expected)
-})
-it('park 自己决定等待，不受 wait 标志影响', () => {
+    }
+    const vm = Vm.start(
+      options(
+        program([node('fx', 'p.fx', {}, { wait }), set('after', 'x', { lit: 1 }), end], { x: 0 }),
+        commands,
+      ),
+    )
+    expect(vm.state.vars.x).toBe(expected ? 0 : 1)
+    if (expected) {
+      vm.advance(9)
+      expect(vm.state.vars.x).toBe(0)
+      vm.advance(1)
+    }
+    expect(vm.status).toBe('ended')
+    expect(vm.state.clock.tick).toBe(expected)
+  },
+)
+it('lets park control its own wait independently of the wait flag', () => {
   const vm = Vm.start(
     options(program([node('p', 'p.cmd', {}, { wait: true }), end]), {
       'p.cmd': {
@@ -51,7 +54,7 @@ it('park 自己决定等待，不受 wait 标志影响', () => {
   expect(vm.status).toBe('running')
   expect(vm.state.fibers[0]?.frames[0]?.path[0]?.wait?.kind).toBe('park')
 })
-it('wait 时长和不带时长的 effects 屏障', () => {
+it('waits for an explicit duration or uses an effects barrier when the duration is omitted', () => {
   const vm = Vm.start(
     options(
       program([
@@ -77,7 +80,7 @@ it('wait 时长和不带时长的 effects 屏障', () => {
   expect(vm.status).toBe('ended')
   expect(vm.state.clock.tick).toBe(10)
 })
-it('parallel 重叠动效并等待块内最长时长，忽略之前更长动效', () => {
+it('overlaps parallel effects and waits for the longest effect in the block regardless of earlier longer effects', () => {
   const starts: number[] = []
   const commands: Record<string, CommandDefinition> = {
     'p.fx': {
@@ -111,7 +114,7 @@ it('parallel 重叠动效并等待块内最长时长，忽略之前更长动效'
   expect(vm.status).toBe('ended')
   expect(vm.state.clock.tick).toBe(20)
 })
-it('parallel 中调用标签的动效也计入最长时长，存读档保留等待', () => {
+it('includes effects from called labels in the parallel wait and preserves it across save and load', () => {
   const commands: Record<string, CommandDefinition> = {
     'p.fx': {
       waits: true,
@@ -136,7 +139,7 @@ it('parallel 中调用标签的动效也计入最长时长，存读档保留等�
   restored.advance(10)
   expect(restored.status).toBe('ended')
 })
-it('同刻输入先于定时器，已经离开的实例计时事件被记录丢弃', () => {
+it('delivers same-tick input before timers and logs dropped timer events for instances that have left', () => {
   const log: VmLogEntry[] = []
   const signals: string[] = []
   const vm = Vm.start(
@@ -160,7 +163,7 @@ it('同刻输入先于定时器，已经离开的实例计时事件被记录丢�
   expect(log.map((e) => e.kind)).toEqual(['dropped-timer'])
   expect(vm.status).toBe('ended')
 })
-it('同刻计时器按注册顺序处理，新计时追加而不抢先', () => {
+it('processes same-tick timers in registration order and appends newly scheduled timers', () => {
   const trace: string[] = []
   const vm = Vm.start(
     options(program([node('park', 'p.cmd'), end]), {
@@ -178,7 +181,7 @@ it('同刻计时器按注册顺序处理，新计时追加而不抢先', () => {
   vm.advance(5)
   expect(trace).toEqual(['input:0', 'timer:1'])
 })
-it('长空闲跨度仅访问到期事件，与逐刻推进相同', () => {
+it('visits only due events over long idle spans and matches tick-by-tick advancement', () => {
   let wakes = 0
   const opts = options(program([node('park', 'p.cmd'), end]), {
     'p.cmd': {
@@ -199,7 +202,7 @@ it('长空闲跨度仅访问到期事件，与逐刻推进相同', () => {
   expect(fast.state.clock.tick).toBe(1_000_001_000)
   expect(wakes).toBe(2)
 })
-it('零时长动效和 advance(0) 不产生多余延迟', () => {
+it('avoids extra delays for zero-duration effects and advance(0)', () => {
   const vm = Vm.start(
     options(
       program([
@@ -222,7 +225,7 @@ it('零时长动效和 advance(0) 不产生多余延迟', () => {
   expect(vm.state.timers).toEqual([])
   expect(vm.state.clock.tick).toBe(0)
 })
-it('未停靠时的输入被丢弃并记录', () => {
+it('drops and logs input when no instance is parked', () => {
   const log: VmLogEntry[] = []
   const vm = Vm.start(
     options(
@@ -236,7 +239,7 @@ it('未停靠时的输入被丢弃并记录', () => {
   expect(log[0]?.kind).toBe('dropped-input')
   expect(vm.status).toBe('running')
 })
-it('失败事务不发出动效，宿主 sink 抛错不影响逻辑', () => {
+it('discards effects from failed transactions and isolates host sink errors from VM logic', () => {
   const effects: unknown[] = []
   const bad = Vm.start(
     options(
@@ -277,7 +280,7 @@ it('失败事务不发出动效，宿主 sink 抛错不影响逻辑', () => {
   )
   expect(good.status).toBe('ended')
 })
-it.each([-1, 1.5, Infinity, NaN])('非法逻辑时长报错：%s', (ms) => {
+it.each([-1, 1.5, Infinity, NaN])('rejects invalid logical duration %s', (ms) => {
   const vm = Vm.start(
     options(program([node('p', 'p.cmd'), end]), {
       'p.cmd': { run: (c) => c.park(null, { wakeAfter: ms }) },
@@ -285,7 +288,7 @@ it.each([-1, 1.5, Infinity, NaN])('非法逻辑时长报错：%s', (ms) => {
   )
   expect(vm.diagnostic?.code).toBe('HS6027')
 })
-it('嵌套 parallel 不在外层块体中提前等待', () => {
+it('defers the wait for nested parallel effects until the outer block finishes', () => {
   const times: number[] = []
   const commands: Record<string, CommandDefinition> = {
     'p.fx': {
@@ -321,7 +324,7 @@ it('嵌套 parallel 不在外层块体中提前等待', () => {
   expect(vm.status).toBe('ended')
   expect(vm.state.clock.tick).toBe(10)
 })
-it('同一刻跨多次 advance 的步数不会重置', () => {
+it('retains the same-tick step count across multiple advance calls', () => {
   const vm = Vm.start(
     options(
       program([node('p', 'p.cmd'), end]),
@@ -335,7 +338,7 @@ it('同一刻跨多次 advance 的步数不会重置', () => {
   }
   expect(vm.diagnostic?.code).toBe('HS6026')
 })
-it('零时长 timer 无限自唤醒仍受同刻步数限制', () => {
+it('bounds repeated zero-duration timer wakes by the same-tick step limit', () => {
   const vm = Vm.start(
     options(
       program([node('p', 'p.cmd'), end]),

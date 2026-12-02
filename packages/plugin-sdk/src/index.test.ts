@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { defineCommand, defineGame, definePlugin, plainText, sliceOf, type TextRun } from './index'
 import { runHeadless } from './testing'
 
-it('定义辅助函数保留对象身份和推导字段', () => {
+it('preserves object identity and inferred fields through definition helpers', () => {
   const command = { body: 'none' as const }
   const plugin = { id: 'x', setup() {} }
   const game = { title: '游戏', lint: { HS4101: 'off' as const } }
@@ -11,7 +11,7 @@ it('定义辅助函数保留对象身份和推导字段', () => {
   expect(defineGame(game)).toBe(game)
 })
 
-it('纯文字保留文本、换行和 ruby 正文，忽略其余片段', () => {
+it('extracts text, line breaks and ruby base text while skipping other segments', () => {
   const runs: TextRun[] = [
     { text: 'A😀' },
     { tag: 'br' },
@@ -32,7 +32,7 @@ it('纯文字保留文本、换行和 ruby 正文，忽略其余片段', () => {
   expect(plainText(undefined)).toBe('')
 })
 
-it('纯文字提取运行时求值后的插值', () => {
+it('extracts interpolated text after runtime evaluation', () => {
   let text = ''
   const game = runHeadless({
     script:
@@ -55,48 +55,51 @@ it('纯文字提取运行时求值后的插值', () => {
   expect(text).toBe('Count: 2\n字')
 })
 
-it.each([false, true])('切片类型包装保留只读快照和所有权检查：跨插件=%s', (foreign) => {
-  const state = sliceOf<{ values: number[] }>('owner')
-  const game = runHeadless({
-    script: `# start\n@${foreign ? 'other' : 'owner'}.change\n@end`,
-    plugins: [
-      definePlugin({
-        id: 'owner',
-        setup(api) {
-          api.slice('owner', { initial: { values: [1] } })
-          api.command('change', {
-            run(ctx) {
-              const before = state.read(ctx)
-              expect(before).toBe(ctx.slice('owner'))
-              expect(Object.isFrozen(before.values)).toBe(true)
-              state.update(ctx, (draft) => {
-                draft.values.push(2)
-              })
-              expect(before.values).toEqual([1])
-              expect(state.read(ctx).values).toEqual([1, 2])
-            },
-          })
-        },
-      }),
-      definePlugin({
-        id: 'other',
-        setup(api) {
-          api.command('change', {
-            run(ctx) {
-              expect(state.read(ctx).values).toEqual([1])
-              state.update(ctx, (draft) => {
-                draft.values.push(3)
-              })
-            },
-          })
-        },
-      }),
-    ],
-  })
-  expect(game.state.slices.owner).toEqual({ values: foreign ? [1] : [1, 2] })
-  expect(game.status).toBe(foreign ? 'halted' : 'ended')
-  expect(game.vm.diagnostic?.code).toBe(foreign ? 'HS6041' : undefined)
-})
+it.each([false, true])(
+  'preserves read-only snapshots and ownership checks through the typed slice wrapper with cross-plugin access=%s',
+  (foreign) => {
+    const state = sliceOf<{ values: number[] }>('owner')
+    const game = runHeadless({
+      script: `# start\n@${foreign ? 'other' : 'owner'}.change\n@end`,
+      plugins: [
+        definePlugin({
+          id: 'owner',
+          setup(api) {
+            api.slice('owner', { initial: { values: [1] } })
+            api.command('change', {
+              run(ctx) {
+                const before = state.read(ctx)
+                expect(before).toBe(ctx.slice('owner'))
+                expect(Object.isFrozen(before.values)).toBe(true)
+                state.update(ctx, (draft) => {
+                  draft.values.push(2)
+                })
+                expect(before.values).toEqual([1])
+                expect(state.read(ctx).values).toEqual([1, 2])
+              },
+            })
+          },
+        }),
+        definePlugin({
+          id: 'other',
+          setup(api) {
+            api.command('change', {
+              run(ctx) {
+                expect(state.read(ctx).values).toEqual([1])
+                state.update(ctx, (draft) => {
+                  draft.values.push(3)
+                })
+              },
+            })
+          },
+        }),
+      ],
+    })
+    expect(game.state.slices.owner).toEqual({ values: foreign ? [1] : [1, 2] })
+    expect(game.status).toBe(foreign ? 'halted' : 'ended')
+    expect(game.vm.diagnostic?.code).toBe(foreign ? 'HS6041' : undefined)
+  },
+)
 
 it('types slot components with their declared props for plugin authors', () => {
   const component = (_props: { title: string }) => null

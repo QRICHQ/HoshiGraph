@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { isJsonValue, jsonErrorPath } from '../index'
 
-it('JSON 谓词与指针共用遍历，允许共享引用并拒绝循环', () => {
+it('shares traversal between the JSON predicate and pointer check, accepting shared references and rejecting cycles', () => {
   const shared = { value: [null, true, 1, '中文'] }
   expect(jsonErrorPath([shared, shared])).toBeNull()
   expect(isJsonValue([shared, shared])).toBe(true)
@@ -20,11 +20,14 @@ it.each([
   [Object.assign([1], { extra: 2 }), ''],
   [Object.defineProperty({}, 'hidden', { value: 1 }), '/hidden'],
   [{ [Symbol('key')]: 1 }, ''],
-])('非法 JSON %# 给出相同检查结果与首个指针', (value, path) => {
-  expect(jsonErrorPath(value)).toBe(path)
-  expect(isJsonValue(value)).toBe(false)
-})
-it('不执行访问器或 toJSON，代理检查抛错也转换为非法 JSON', () => {
+])(
+  'returns consistent validation results and the first pointer for invalid JSON case %#',
+  (value, path) => {
+    expect(jsonErrorPath(value)).toBe(path)
+    expect(isJsonValue(value)).toBe(false)
+  },
+)
+it('rejects JSON without invoking accessors or toJSON and treats proxy inspection errors as invalid JSON', () => {
   const getter = vi.fn(() => 1),
     hook = vi.fn(() => ({}))
   const value = { nested: Object.defineProperty({}, 'x', { get: getter, enumerable: true }) }

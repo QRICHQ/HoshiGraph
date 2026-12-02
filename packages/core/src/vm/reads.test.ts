@@ -4,59 +4,62 @@ import type { JsonObject } from './state'
 import { end, lit, loadVm, node, options, program, set } from './test-support'
 import { Vm } from './vm'
 
-it.each([1500, 3000])('循环读取 %i 行 data 时遍历次数只随表大小增长', (size) => {
-  for (const dev of [false, true]) {
-    let enumerations = 0
-    const table = Array.from(
-      { length: size },
-      (_, value) =>
-        new Proxy(
-          { value },
-          {
-            ownKeys(target) {
-              enumerations++
-              return Reflect.ownKeys(target)
+it.each([1500, 3000])(
+  'scales traversal with table size when reading %i data rows in a loop',
+  (size) => {
+    for (const dev of [false, true]) {
+      let enumerations = 0
+      const table = Array.from(
+        { length: size },
+        (_, value) =>
+          new Proxy(
+            { value },
+            {
+              ownKeys(target) {
+                enumerations++
+                return Reflect.ownKeys(target)
+              },
             },
-          },
-        ),
-    )
-    const ir = program(
-      [
-        node(
-          'loop',
-          'core.for',
-          { variable: lit('i'), iterable: lit(table.map((_, i) => i)) },
-          {
-            body: [
-              set(
-                'read',
-                'total',
-                {
-                  member: {
-                    index: { var: 'table', scope: 'data' },
-                    at: { var: 'i', scope: 'local' },
+          ),
+      )
+      const ir = program(
+        [
+          node(
+            'loop',
+            'core.for',
+            { variable: lit('i'), iterable: lit(table.map((_, i) => i)) },
+            {
+              body: [
+                set(
+                  'read',
+                  'total',
+                  {
+                    member: {
+                      index: { var: 'table', scope: 'data' },
+                      at: { var: 'i', scope: 'local' },
+                    },
+                    name: 'value',
                   },
-                  name: 'value',
-                },
-                '+=',
-              ),
-            ],
-          },
-        ),
-        end,
-      ],
-      { total: 0 },
-    )
-    const vm = Vm.start(options(ir, {}, { dev, data: { table } }))
-    expect(vm.diagnostic).toBeUndefined()
-    expect(vm.status).toBe('ended')
-    expect(vm.state.vars.total).toBe((size * (size - 1)) / 2)
-    // Includes the one-time freeze. A per-read copy or full freeze walk exceeds this by orders of magnitude.
-    expect(enumerations).toBeLessThanOrEqual(dev ? size * 8 : 0)
-    expect(Object.isFrozen(table)).toBe(dev)
-  }
-})
-it('data 在启动和恢复构造时冻结一次，读取保持对象身份', () => {
+                  '+=',
+                ),
+              ],
+            },
+          ),
+          end,
+        ],
+        { total: 0 },
+      )
+      const vm = Vm.start(options(ir, {}, { dev, data: { table } }))
+      expect(vm.diagnostic).toBeUndefined()
+      expect(vm.status).toBe('ended')
+      expect(vm.state.vars.total).toBe((size * (size - 1)) / 2)
+      // Includes the one-time freeze. A per-read copy or full freeze walk exceeds this by orders of magnitude.
+      expect(enumerations).toBeLessThanOrEqual(dev ? size * 8 : 0)
+      expect(Object.isFrozen(table)).toBe(dev)
+    }
+  },
+)
+it('freezes data once on start or restore and preserves object identity across reads', () => {
   const table = [{ value: 1 }]
   const opts = options(
     program([node('park', 'p.cmd', { table: { expr: { var: 'table', scope: 'data' } } }), end]),
@@ -78,7 +81,7 @@ it('data 在启动和恢复构造时冻结一次，读取保持对象身份', ()
   loadVm({ ...opts, data: restoredData }, vm.save())
   expect(Object.isFrozen(restoredData.table[0])).toBe(true)
 })
-it('读取未改变量保持共享，修改后的视图不是 draft 且不能修改工作副本', () => {
+it('shares unchanged variables and returns updated views that expose neither drafts nor mutable working state', () => {
   let shared: unknown
   const vm = Vm.start(
     options(program([node('park', 'p.cmd'), end], { nested: { n: 1 } }), {
@@ -112,7 +115,7 @@ it('读取未改变量保持共享，修改后的视图不是 draft 且不能修
   expect(vm.state.vars.nested).toEqual({ n: 3 })
   expect(shared).toEqual({ n: 1 })
 })
-it('保存的对象参数在 wake 中也不泄漏嵌套 draft', () => {
+it('keeps nested drafts out of saved object arguments passed to wake', () => {
   const vm = Vm.start(
     options(program([node('park', 'p.cmd', { object: lit({ nested: [1] }) }), end]), {
       'p.cmd': {

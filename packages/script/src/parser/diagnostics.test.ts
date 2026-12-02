@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { applyFixes, DiagnosticCode, LineIndex, parse, print } from '../index'
 import { clean, cleanResult, cleanReviewed, descendants, nodes, validRanges } from '../test-support'
 
-it('错误行不吞下一行', () => {
+it('recovers from an erroneous line without consuming the next one', () => {
   const root = parse('@bad name="broken\n@end\n$ a = (1 +\n-> next')
   expect(root.diagnostics.length).toBeGreaterThan(0)
   expect(descendants(root.root, 'CommandLine')).toHaveLength(2)
@@ -20,7 +20,7 @@ it.each([
   '－ choice',
   '@cmd\n\ttext',
   '@cmd\n　text',
-])('诊断与 fix：%s', (text) => {
+])('reports the diagnostic and fix for %s', (text) => {
   const result = parse(text)
   validRanges(text)
   const fixes = result.diagnostics.flatMap((item) => (item.fix ? [item.fix] : []))
@@ -34,7 +34,7 @@ it.each([
   )
 })
 
-it('全角标签头同一行只报一次，fix 修复所有全角符号', () => {
+it('reports a fullwidth label header once per line and fixes every fullwidth symbol', () => {
   const text = '＃ start\n＃＃ local\n#＃ next'
   const result = parse(text)
   expect(print(result)).toBe(text)
@@ -61,32 +61,35 @@ it.each([
   '@cmd key = value',
   'text {~123}',
   '@cmd a=1 ???',
-])('语法错误保留剩余部分：%s', (text) => {
+])('preserves the rest of the input after the syntax error in %s', (text) => {
   const result = parse(text)
   expect(print(result)).toBe(text)
   if (text === '$ x = a.toString + b') expect(result.diagnostics).toEqual([])
   else expect(result.diagnostics.length).toBeGreaterThan(0)
 })
 
-it('行尾垃圾明确进入 Error 节点', () => {
+it('places trailing garbage in an Error node', () => {
   const result = parse('@cmd a=1 ???\n@end')
   expect(nodes(result.root, 'Error').some((item) => print(item).includes('??'))).toBe(true)
   expect(nodes(result.root, 'CommandLine')).toHaveLength(2)
 })
 
-it.each(['\n', '\r\n', '\r'])('R4：缩进诊断按行去重且保留回退原因（%j）', (newline) => {
-  const text = ['@if a', '        x', '    y', ''].join(newline)
-  const result = parse(text)
-  expect(print(result)).toBe(text)
-  expect(result.diagnostics).toHaveLength(1)
-  expect(result.diagnostics[0]).toMatchObject({
-    code: DiagnosticCode.InconsistentIndent,
-    message: 'Inconsistent indentation; recovered to the nearest shallower level',
-    range: { start: text.indexOf('    y'), end: text.indexOf('y') },
-  })
-})
+it.each(['\n', '\r\n', '\r'])(
+  'deduplicates indentation diagnostics per line and preserves the dedent reason under R4 for %j',
+  (newline) => {
+    const text = ['@if a', '        x', '    y', ''].join(newline)
+    const result = parse(text)
+    expect(print(result)).toBe(text)
+    expect(result.diagnostics).toHaveLength(1)
+    expect(result.diagnostics[0]).toMatchObject({
+      code: DiagnosticCode.InconsistentIndent,
+      message: 'Inconsistent indentation; recovered to the nearest shallower level',
+      range: { start: text.indexOf('    y'), end: text.indexOf('y') },
+    })
+  },
+)
 
-it('R4：同一行的 Tab、全角空格和全角标签符号合并修复', () => {
+it('combines fixes for a tab, fullwidth space and fullwidth label marker on one line under R4', () => {
   const text = '@cmd\n\t　\ttext\n＃ global\n＃＃ local'
   const result = parse(text)
   expect(result.diagnostics.map((item) => item.code)).toEqual([
@@ -111,17 +114,20 @@ it.each([
   ['$ x = a ?? b && c && d', '&&'],
   ['@cmd value=$(a ?? b and c)', 'and'],
   ['文内 {$a ?? b || c}', '||'],
-])('R4：HS1014 覆盖导致混用的运算符：%s', (text, operator) => {
-  const result = parse(text)
-  expect(print(result)).toBe(text)
-  expect(result.diagnostics).toHaveLength(1)
-  expect(result.diagnostics[0]).toMatchObject({
-    code: DiagnosticCode.MixedCoalescing,
-    range: { start: text.indexOf(operator), end: text.indexOf(operator) + operator.length },
-  })
-})
+])(
+  'locates HS1014 at the first operator that violates the R4 mixing rule in case %#',
+  (text, operator) => {
+    const result = parse(text)
+    expect(print(result)).toBe(text)
+    expect(result.diagnostics).toHaveLength(1)
+    expect(result.diagnostics[0]).toMatchObject({
+      code: DiagnosticCode.MixedCoalescing,
+      range: { start: text.indexOf(operator), end: text.indexOf(operator) + operator.length },
+    })
+  },
+)
 
-it('R4：全部诊断代码都具有非空区间，半截行和空插值同样适用', () => {
+it('gives every diagnostic code a nonempty range including truncated lines and empty interpolations under R4', () => {
   const inputs = [
     '＠cmd',
     '@cmd\n\ttext',

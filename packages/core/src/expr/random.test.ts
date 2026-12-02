@@ -3,7 +3,7 @@ import { RuntimeError } from '../diagnostics'
 import { mix64, SeededRandom, sampleInteger } from './random'
 
 const gamma = 0x9e3779b97f4a7c15n
-it('标准 SplitMix64 混合器匹配全部参考向量及高位浮点数', () => {
+it('matches the SplitMix64 reference vectors and derives floats from the high bits', () => {
   expect(mix64(gamma)).toBe(0xe220a8397b1dcdafn)
   const expected = [
     6457827717110365317n,
@@ -20,7 +20,7 @@ it('标准 SplitMix64 混合器匹配全部参考向量及高位浮点数', () =
   expect(rng.state).toEqual({ seed: 1234567, counter: 5 })
   expect(mix64(gamma + (1n << 64n))).toBe(mix64(gamma))
 })
-it('种子与计数器完整恢复同一随机流，外部状态副本不能修改游标', () => {
+it('restores the random stream from its seed and counter and isolates the cursor from external state copies', () => {
   const first = new SeededRandom({ seed: Number.MAX_SAFE_INTEGER, counter: 43 })
   const second = new SeededRandom(first.state)
   const snapshot = first.state
@@ -33,7 +33,7 @@ it('种子与计数器完整恢复同一随机流，外部状态副本不能修�
   expect(first.state).toEqual(second.state)
   expect(first.state.counter).toBe(343)
 })
-it('掷骰覆盖且仅包含一到六，每次普通抽取推进计数', () => {
+it('rolls every value from one to six and advances the counter on each ordinary draw', () => {
   const rng = new SeededRandom({ seed: 0, counter: 0 })
   const values = new Set(Array.from({ length: 6000 }, () => rng.int(1, 6)))
   expect([...values].sort()).toEqual([1, 2, 3, 4, 5, 6])
@@ -42,7 +42,7 @@ it('掷骰覆盖且仅包含一到六，每次普通抽取推进计数', () => {
   expect(rng.pick(['only'])).toBe('only')
   expect(rng.state.counter).toBe(6002)
 })
-it('极限整数范围用 BigInt 计算宽度，拒绝区间可消耗多个抽取', () => {
+it('uses BigInt for extreme integer range widths and allows rejection sampling to consume multiple draws', () => {
   const m = Number.MAX_SAFE_INTEGER
   const rng = new SeededRandom({ seed: 1, counter: 0 })
   for (let i = 0; i < 1000; i++) {
@@ -76,12 +76,12 @@ it.each([
   [0, Infinity],
   [NaN, 1],
   [-(2 ** 53), 0],
-])('非法随机范围 %j 不推进计数', (a, b) => {
+])('rejects the invalid random range %j without advancing the counter', (a, b) => {
   const rng = new SeededRandom({ seed: 0, counter: 0 })
   expect(() => rng.int(a, b)).toThrow(expect.objectContaining({ code: 'HS6014' }))
   expect(rng.state.counter).toBe(0)
 })
-it('拒绝非法种子、计数与计数耗尽，空列表不推进计数', () => {
+it('rejects invalid seeds, invalid counters and exhausted counters and skips draws for empty lists', () => {
   for (const n of [-1, 1.5, Infinity, NaN, 2 ** 53]) {
     expect(() => new SeededRandom({ seed: n, counter: 0 })).toThrow(RuntimeError)
     expect(() => new SeededRandom({ seed: 0, counter: n })).toThrow(RuntimeError)
@@ -96,11 +96,11 @@ it('拒绝非法种子、计数与计数耗尽，空列表不推进计数', () =
 })
 
 it.each([
-  ['main', 'edabc', 'bdcea', 'e', -11],
-  ['logic.生成:3', 'eabcd', 'edbac', 'd', 50],
+  ['the main stream', 'main', 'edabc', 'bdcea', 'e', -11],
+  ['a named Unicode stream', 'logic.生成:3', 'eabcd', 'edbac', 'd', 50],
 ] as const)(
   'matches fixed draw vectors and counts for %s',
-  (name, shuffled, sampled, weighted, integer) => {
+  (_name, name, shuffled, sampled, weighted, integer) => {
     const root = new SeededRandom({ seed: 1234567, counter: 0 })
     const rng = root.stream(name)
     const list = Object.freeze([...'abcde'])

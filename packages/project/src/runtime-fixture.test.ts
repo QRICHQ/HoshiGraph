@@ -25,7 +25,7 @@ function parked(vm: Vm, index: Map<string, IRNode>) {
   return { frame, act, node: act ? index.get(act.node) : undefined }
 }
 
-it('样例 01 枚举全部选项路径及 walk_home 超时路径，宿主加载与手工注册官方插件每一步状态、动效、日志一致', async () => {
+it('matches state, effects and logs at every step across host-loaded and manually registered official plugins on all fixture 01 choice paths and the walk_home timeout', async () => {
   const loaded = await loadProject(
     fileURLToPath(new URL('./__fixtures__/projects/01-galgame', import.meta.url)),
   )

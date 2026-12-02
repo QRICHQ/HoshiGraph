@@ -65,7 +65,7 @@ function synthetic(ir: IRProgram, id: string, target: string, instance: string):
     ],
   }
 }
-it('后台签名变更整流丢弃，处理器目标失活级联至不动点，剩余锁序不变', () => {
+it('drops an entire background fiber on signature change, removes handlers until all targets are live and preserves remaining lock order', () => {
   const text = '# start\n@bg "clock" n=1\n主线\n@end\n# handler\n处理器\n@end'
   const old = build(text),
     next = build(text.replace('n=1', 'n=2'), old.locks)
@@ -110,7 +110,7 @@ it('后台签名变更整流丢弃，处理器目标失活级联至不动点，�
   expect(restarted.state.timers).toEqual([])
   expect(save).toEqual(before)
 })
-it('后台处理器持锁且有 call 帧，其中一帧失败就整体丢弃', () => {
+it('drops the lock-holding background handler if any of its call frames fails validation', () => {
   const text =
     '# start\n@bg "clock" n=1\n    @on fire [interrupt]\n        @call sub\n主线\n@end\n# sub\n处理器台词'
   const old = build(text),
@@ -131,7 +131,7 @@ it('后台处理器持锁且有 call 帧，其中一帧失败就整体丢弃', (
   if (result.kind !== 'changed' || !result.restart) throw Error('restart')
   expect(result.restart().state.foreground).toHaveLength(1)
 })
-it('主线内联处理器中重启清理死亡实例和延时计时器，队列与 blocks 原样保留', () => {
+it('clears dead instances and delay timers on restart inside a main inline handler and preserves the queue and blocks', () => {
   const text =
     '# start\n@choice timeout=6s\n    - 继续\n        选项台词\n    @on timeout\n        处理器台词\n@end'
   const old = build(text),
@@ -169,7 +169,7 @@ it('主线内联处理器中重启清理死亡实例和延时计时器，队列�
   restarted.advance(1000)
   expect(logs).toContain('dropped-event')
 })
-it('主线重启杀死目标后级联清理处理器；空路径可精确解析', () => {
+it('removes dependent handlers after a main restart kills their target and resolves an empty path exactly', () => {
   const text = '# start\n原台词\n@end\n# handler\n处理器\n@end'
   const old = build(text),
     next = build(text.replace('原台词', 'hina: 原台词'), old.locks)

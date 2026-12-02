@@ -40,7 +40,7 @@ function handler(id: string, body: IRNode[] = [], event = 'fire'): IRHandler {
 const say: CommandDefinition = { foreground: true, run: (c) => c.park(null), wake: (c) => c.done() }
 
 it.each(['click', 'timeout'] as const)(
-  '点击与超时同刻优先点击；超时后点击送入处理体台词：%s',
+  'prioritizes a click at the timeout tick and routes a later click to the handler dialogue for %s',
   (path) => {
     const plugin = stubs()
     const ir = compiled(
@@ -68,7 +68,7 @@ it.each(['click', 'timeout'] as const)(
 )
 
 it.each(['timeout', 'click'] as const)(
-  '压测夹具 01 walk_home 六秒选项走到 rain_event 和结局：%s',
+  'reaches rain_event and the ending through the six-second walk_home choice in stress fixture 01 for %s',
   (path) => {
     const ir = fixture()
     const plugin = stubs()
@@ -126,7 +126,7 @@ it.each(['timeout', 'click'] as const)(
   },
 )
 
-it('被 call 的段落中嵌套内联处理器跳出，cancel 与提交后 unmount 由内到外，下层帧及返回正确', () => {
+it('cancels inside out on a jump from nested inline handlers, unmounts inside out after commit and returns to the caller', () => {
   const trace: string[] = []
   const blockB = node(
     'B',
@@ -182,7 +182,7 @@ it('被 call 的段落中嵌套内联处理器跳出，cancel 与提交后 unmou
 })
 
 it.each([true, false])(
-  'reset 后旧 mount emit、计时器、排队事件与后台实例全部失效：dev=%s',
+  'invalidates old mount emits, timers, queued events and background instances on reset with dev=%s',
   (dev) => {
     let captured: MountContext | undefined
     let oldWakes = 0
@@ -235,7 +235,7 @@ it.each([true, false])(
   },
 )
 
-it('同一个块多次实例化的处理器 once 与列表项 once 跨实例保留，旧 UI emit 不投给新实例', () => {
+it('preserves handler and item once marks across block instances and rejects stale UI emits for the new instance', () => {
   const contexts: MountContext[] = []
   const available: unknown[] = []
   const h = { ...handler('once'), mods: [{ name: 'once' }] }
@@ -306,7 +306,7 @@ it('同一个块多次实例化的处理器 once 与列表项 once 跨实例保�
   expect(vm.status).toBe('ended')
 })
 
-it('同刻顺序是输入、计时器、emit；批次中新 emit 不抢先当前批次计时器', () => {
+it('delivers input, timers and emits in that order at the same tick and defers new emits until the current timers finish', () => {
   const trace: string[] = []
   const vm = Vm.start(
     options(
@@ -340,7 +340,7 @@ it('同刻顺序是输入、计时器、emit；批次中新 emit 不抢先当前
   expect(trace).toEqual(['input', 'timer', 'handled'])
 })
 
-it('投递取消回调抛错会回滚 once、计时器、变量与队列，unmount 不泄漏', () => {
+it('rolls back once marks, timers, variables and the queue without unmounting when delivery cancellation throws', () => {
   let unmounts = 0
   const vm = Vm.start(
     options(
@@ -384,7 +384,7 @@ it('投递取消回调抛错会回滚 once、计时器、变量与队列，unmou
   expect(unmounts).toBe(0)
 })
 
-it('完整超时及后台处理器流程每个停靠点 JSON 往返后继续等价且 run 不重复', () => {
+it('resumes the full timeout and background handler flow identically after a JSON round trip at each park without repeating run', () => {
   const plugin = stubs()
   const ir = compiled(
     '@state\n    n = 0\n# start\n@choice timeout=5s\n    - 点击\n        点击路径\n    @on timeout\n        超时一句\n        超时二句\n主线继续\n@end',
@@ -447,7 +447,7 @@ it('完整超时及后台处理器流程每个停靠点 JSON 往返后继续等�
   }
 })
 
-it('恢复在 yieldable 交接点时仍按输入、计时器、emit 投递，不能提前执行后台处理体', () => {
+it('restores a yieldable handoff with input, timers and emits delivered in order before the background handler body', () => {
   const trace: string[] = []
   const opts = options(
     program([

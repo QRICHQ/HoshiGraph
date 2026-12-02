@@ -8,13 +8,13 @@ async function config(source: string) {
   await write(location.root, 'hoshi.config.ts', source)
   return { location, result: await loadConfig(location) }
 }
-it('最小配置补齐所有默认值', async () => {
+it('fills all defaults for a minimal config', async () => {
   expect((await config('export default {}')).result).toEqual({
     config: { entry: 'start', plugins: [], aliases: {}, lint: {} },
     diagnostics: [],
   })
 })
-it('完整配置转换入口和 lint 并保留字段', async () => {
+it('converts entry and lint settings and preserves fields in a complete config', async () => {
   const { result } = await config(
     `export default { id: 'game', title: '游戏', version: 'release-one', entry: {label:'intro'}, plugins: ['@scope/a', 'b'], aliases: { short:'a.long' }, lint: {HS4101:'off',HS4102:'error',HS4103:'info',HS4104:'warning'} }`,
   )
@@ -53,7 +53,7 @@ it.each([
   ['lint', "'off'"],
   ['lint', "{HS9999:'off'}"],
   ['lint', "{HS4101:'fatal'}"],
-])('字段 %s = %s 非法时不返回配置', async (field, value) => {
+])('returns no config for invalid field %s = %s', async (field, value) => {
   const { result } = await config(`export default { ${field}: ${value} }`)
   expect(result.config).toBeUndefined()
   expect(result.diagnostics).toHaveLength(1)
@@ -63,7 +63,7 @@ it.each([
     file: 'hoshi.config.ts',
   })
 })
-it('所有字段错误一次报告，路径包含下标和点分段', async () => {
+it('reports all field errors together with indices and dotted segments in paths', async () => {
   const { result } = await config(
     `export default {id:1,title:2,version:3,entry:{label:4},plugins:['ok','ok','./bad'],aliases:{a:5},lint:{HS9999:'off',HS4101:0}}`,
   )
@@ -82,7 +82,7 @@ it('所有字段错误一次报告，路径包含下标和点分段', async () =
   ])
     expect(result.diagnostics.some((d) => d.message.includes(`field ${field}:`))).toBe(true)
 })
-it('未知顶层字段仅警告', async () => {
+it('warns only for an unknown top-level field', async () => {
   const { result } = await config('export default { future: true }')
   expect(result.config).toBeDefined()
   expect(result.diagnostics).toMatchObject([{ code: 'HS5005', severity: 'warning' }])
@@ -94,12 +94,12 @@ it.each([
   'export default 1',
   'export default () => ({})',
   'export default Promise.resolve({})',
-])('默认导出必须直接是对象：%s', async (source) => {
+])('requires the default export itself to be an object for %s', async (source) => {
   const { result } = await config(source)
   expect(result.config).toBeUndefined()
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5003'])
 })
-it('执行异常只保留首行并剥离工程绝对路径', async () => {
+it('keeps only the first line of an execution error and strips the absolute project path', async () => {
   const location = await tempProject()
   await write(
     location.root,
@@ -111,7 +111,7 @@ it('执行异常只保留首行并剥离工程绝对路径', async () => {
     { code: 'HS5002', message: 'hoshi.config.ts failed to load: ./broken.ts: bad' },
   ])
 })
-it('缺失相对导入报告 HS5002 且不泄漏临时路径', async () => {
+it('reports HS5002 for a missing relative import without leaking temporary paths', async () => {
   const { result, location } = await config(`import './t'; export default {}`)
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5002'])
   expect(result.diagnostics[0]?.message).not.toContain(location.root)
@@ -122,18 +122,21 @@ it.each([
   'export default {plugins:["not-installed"],title:3}',
   'export default null',
   'throw new Error("broken")',
-])('配置失败仍发现文件，但不加载角色或插件：%s', async (source) => {
-  const location = await tempProject()
-  await write(location.root, 'hoshi.config.ts', source)
-  await write(location.root, 'outside.hoshi', '# start')
-  await write(location.root, 'characters/broken.yaml', '[')
-  const result = await loadProject(location.root)
-  expect(result.project).toBeUndefined()
-  expect(result.diagnostics.some((d) => d.code === 'HS5102')).toBe(true)
-  expect(result.diagnostics.some((d) => d.code.startsWith('HS52') || d.code === 'HS5104')).toBe(
-    false,
-  )
-})
+])(
+  'discovers files after a config failure without loading characters or plugins for %s',
+  async (source) => {
+    const location = await tempProject()
+    await write(location.root, 'hoshi.config.ts', source)
+    await write(location.root, 'outside.hoshi', '# start')
+    await write(location.root, 'characters/broken.yaml', '[')
+    const result = await loadProject(location.root)
+    expect(result.project).toBeUndefined()
+    expect(result.diagnostics.some((d) => d.code === 'HS5102')).toBe(true)
+    expect(result.diagnostics.some((d) => d.code.startsWith('HS52') || d.code === 'HS5104')).toBe(
+      false,
+    )
+  },
+)
 
 it('validates screens/gallery and materializes splash defaults', async () => {
   const { result } = await config(

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { tempProject, write } from './test-support'
 import { writeLocks, writeSource } from './write'
 
-it('原子替换保留权限位且不留临时文件', async () => {
+it('preserves permission bits on atomic replacement and leaves no temporary file', async () => {
   const { root } = await tempProject()
   await write(root, 'scripts/main.hoshi', 'old')
   await chmod(path.join(root, 'scripts/main.hoshi'), 0o640)
@@ -13,14 +13,14 @@ it('原子替换保留权限位且不留临时文件', async () => {
   expect((await stat(path.join(root, 'scripts/main.hoshi'))).mode & 0o777).toBe(0o640)
   expect(await readdir(path.join(root, 'scripts'))).toEqual(['main.hoshi'])
 })
-it('null 删除文件，文件不存在不算错误', async () => {
+it('deletes a file for null and tolerates a missing file', async () => {
   const { root } = await tempProject()
   await write(root, 'scripts/main.hoshi.lock', '{}')
   expect(await writeSource(root, 'scripts/main.hoshi.lock', null)).toEqual([])
   expect(await writeSource(root, 'scripts/main.hoshi.lock', null)).toEqual([])
   expect(await readdir(path.join(root, 'scripts'))).toEqual([])
 })
-it('写入失败报告 HS5301', async () => {
+it('reports HS5301 on write failure', async () => {
   const { root } = await tempProject()
   expect(await writeSource(root, 'missing/main.hoshi', 'x')).toEqual([
     {
@@ -31,7 +31,7 @@ it('写入失败报告 HS5301', async () => {
     },
   ])
 })
-it('frozen 不写入，每个需要更新的锁文件报告 HS5302', async () => {
+it('reports HS5302 for each lockfile needing an update without writing in frozen mode', async () => {
   const { root } = await tempProject()
   await write(root, 'scripts/a.hoshi.lock', 'old')
   const updates = [

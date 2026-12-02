@@ -25,23 +25,26 @@ function check(body: string): ReturnType<typeof compile> {
   })
 }
 it.each([
-  '$ x = give("x")',
-  '@if give("x")\n    @end',
-  '$ give(take("x"))',
-  '$ len([give("x")])',
-  '$ x = {a: give("x")}',
-  '$ x = false ? give("x") : 0',
-  '$ x[give("x")] = 1',
-  '@end [if give("x")]',
-  '文字 {$give("x")}',
-  '@once $(give("x"))',
-])('写函数在非调用语句根位置报告对应的位置诊断：%s', (body) => {
-  const result = check(body)
-  expect(
-    result.diagnostics.filter((d) => d.code === (body.startsWith('文字') ? 'HS2220' : 'HS2218')),
-  ).toHaveLength(1)
-  expect(result.program).toBeUndefined()
-})
+  ['an assignment value', '$ x = give("x")'],
+  ['an if condition', '@if give("x")\n    @end'],
+  ['a nested write call', '$ give(take("x"))'],
+  ['an array argument', '$ len([give("x")])'],
+  ['an object field', '$ x = {a: give("x")}'],
+  ['a ternary branch', '$ x = false ? give("x") : 0'],
+  ['an assignment subscript', '$ x[give("x")] = 1'],
+  ['an if modifier', '@end [if give("x")]'],
+  ['text interpolation', '文字 {$give("x")}'],
+  ['a command argument', '@once $(give("x"))'],
+])(
+  'reports the position-specific diagnostic for a write function outside a call statement root in %s',
+  (_name, body) => {
+    const result = check(body)
+    expect(
+      result.diagnostics.filter((d) => d.code === (body.startsWith('文字') ? 'HS2220' : 'HS2218')),
+    ).toHaveLength(1)
+    expect(result.program).toBeUndefined()
+  },
+)
 it.each([
   '@reactive $(random())',
   '@reactive $(randint(1, 6))',
@@ -51,30 +54,30 @@ it.each([
   '@reactive $(len([random()]))',
   '@reactive $(false ? random() : 1)',
   '@reactive $({x: take("x")})',
-])('响应式参数中的随机或写调用报 HS2219：%s', (body) => {
+])('reports HS2219 for random or write calls in reactive arguments for %s', (body) => {
   const result = check(body)
   expect(result.diagnostics.filter((d) => d.code === 'HS2219')).toHaveLength(1)
   expect(result.program).toBeUndefined()
 })
 it.each([
-  '$ give("铜钥匙")',
-  '$ take("x")',
-  '$ give(randint(1, 6))',
-  '$ x = random()',
-  '@if random() > 0\n    @end',
-  '@once $(draw())',
-  '@reactive $(readValue())',
-  '@reactive $(readExplicit())',
-  '@reactive $(len([1]))',
-  '$ readValue()',
-])('合法函数效果位置仍可编译：%s', (body) => {
+  ['a root give call', '$ give("铜钥匙")'],
+  ['a root take call', '$ take("x")'],
+  ['a random write argument', '$ give(randint(1, 6))'],
+  ['a random assignment', '$ x = random()'],
+  ['a random condition', '@if random() > 0\n    @end'],
+  ['a random nonreactive argument', '@once $(draw())'],
+  ['an implicit read in a reactive argument', '@reactive $(readValue())'],
+  ['an explicit read in a reactive argument', '@reactive $(readExplicit())'],
+  ['a built-in read in a reactive argument', '@reactive $(len([1]))'],
+  ['a standalone read call', '$ readValue()'],
+])('compiles valid function effect positions for %s', (_name, body) => {
   const result = check(body)
   expect(result.diagnostics).toEqual([])
   expect(result.problems).toEqual([])
   expect(result.program).toBeDefined()
 })
 it.each(['invalid', '', null, 1, false, {}, []])(
-  '非法 effect %j 通过注册表 HS2145 阻止编译',
+  'blocks compilation with registry diagnostic HS2145 for invalid effect %j',
   (effect) => {
     const registry = createRegistry([
       { id: 'bad', version: '1', functions: { f: { minArgs: 0, effect } as FunctionSchema } },
@@ -94,7 +97,7 @@ it.each(['invalid', '', null, 1, false, {}, []])(
     expect(result.problems).toEqual(registry.problems)
   },
 )
-it('只验证 effect，省略与三个合法效果均不产生注册表问题', () => {
+it('validates only effect and accepts an omitted effect or any of the three valid effects', () => {
   for (const effect of [undefined, 'read', 'random', 'write'] as const) {
     expect(
       createRegistry([
@@ -105,13 +108,13 @@ it('只验证 effect，省略与三个合法效果均不产生注册表问题', 
 })
 
 it.each([
-  '文字 {$CALL}',
-  '文字 {w=$(CALL)}',
-  '文字 {~nod($(CALL))}',
-  '文字 {@flash $(CALL) 0.1s}',
-  '@choice\n    - 选择 {$CALL}\n        @end',
-  '@say $(CALL)',
-])('所有文本位置只允许 read：%s', (template) => {
+  ['interpolation', '文字 {$CALL}'],
+  ['a wait tag', '文字 {w=$(CALL)}'],
+  ['an inline motion', '文字 {~nod($(CALL))}'],
+  ['an inline command', '文字 {@flash $(CALL) 0.1s}'],
+  ['choice text', '@choice\n    - 选择 {$CALL}\n        @end'],
+  ['a say argument', '@say $(CALL)'],
+])('allows only read effects in all text positions for %s', (_name, template) => {
   for (const call of ['random()', 'randint(1, 2)', 'give("x")']) {
     const result = check(template.replace('CALL', call))
     expect(result.diagnostics.filter((d) => d.code === 'HS2220')).toHaveLength(1)
@@ -123,7 +126,7 @@ it.each([
   expect(valid.program).toBeDefined()
 })
 
-it('插件 len 遮蔽内置函数报告 HS2148 并跳过注册，自有键之外的名字不受影响', () => {
+it("reports HS2148 and skips a plugin len that shadows a built-in while allowing names outside the built-ins' own keys", () => {
   const registry = createRegistry([
     {
       id: 'p',

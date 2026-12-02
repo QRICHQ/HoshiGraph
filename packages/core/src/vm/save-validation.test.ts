@@ -53,7 +53,7 @@ it.each([
   ['/state/timers/0/at', '10'],
   ['/state/timers/0/fiber', null],
   ['/state/queue', null],
-] as const)('非法存档字段 %s 报 HS6039 与精确路径', (path, value) => {
+] as const)('reports HS6039 with the exact path for invalid save field %s', (path, value) => {
   const save = saved()
   change(save, path, value)
   expect(() => Vm.load(opts, save)).toThrow(
@@ -68,14 +68,14 @@ it.each([
     { kind: 'child', slot: { handler: 'h' }, event: { target: 'i', name: 'use', args: 1 } },
     `${act}/wait/event/args`,
   ],
-] as const)('子容器与内联事件完整校验 %#', (wait, path) => {
+] as const)('validates child containers and inline events in case %#', (wait, path) => {
   const save = saved()
   change(save, `${act}/wait`, wait)
   expect(() => Vm.load(opts, save)).toThrow(
     expect.objectContaining({ code: 'HS6039', params: { path } }),
   )
 })
-it('处理器元数据、循环、块状态和事件队列拒绝非法字段', () => {
+it('rejects invalid fields in handler metadata, loops, block state and the event queue', () => {
   const cases: [string, unknown, string][] = [
     ['/state/blocks', { 'a/b~': { once: false } }, '/state/blocks/a~1b~0/once'],
     [`${act}/loop`, { items: [], index: -1 }, `${act}/loop/index`],
@@ -99,7 +99,7 @@ it('处理器元数据、循环、块状态和事件队列拒绝非法字段', (
     )
   }
 })
-it('JSON 校验拒绝循环、函数及访问器且不执行访问器', () => {
+it('rejects cycles, functions and accessors during JSON validation without invoking accessors', () => {
   const getter = vi.fn(() => 1)
   for (const value of [
     () => {},
@@ -114,7 +114,7 @@ it('JSON 校验拒绝循环、函数及访问器且不执行访问器', () => {
   expect(() => Vm.load(opts, save)).toThrow(expect.objectContaining({ code: 'HS6039' }))
   expect(getter).not.toHaveBeenCalled()
 })
-it('信封共享提交状态，忽略外壳字段；运行、结束、出错均可存档', () => {
+it('shares committed state with the save envelope, ignores shell fields and allows saves while running, ended or halted', () => {
   const vm = Vm.start(opts)
   const save = vm.save()
   expectTypeOf(save).toEqualTypeOf<ReadonlyJson<SaveData>>()
@@ -131,7 +131,7 @@ it('信封共享提交状态，忽略外壳字段；运行、结束、出错均�
   expect(halted.status).toBe('halted')
   expect(halted.save().state).toBe(halted.state)
 })
-it('其他游戏先于迁移被拒绝，诊断包含身份', () => {
+it('rejects saves from another game before migration and includes game identity in the diagnostic', () => {
   const migrate = vi.fn((save: SaveData) => save)
   const save = { ...saved(), game: { id: 'old', version: '1' } }
   expect(() => Vm.load({ ...opts, game: { id: 'new', version: '2' }, migrate }, save)).toThrow(
@@ -140,7 +140,7 @@ it('其他游戏先于迁移被拒绝，诊断包含身份', () => {
   expect(migrate).not.toHaveBeenCalled()
 })
 it.each(['different', 'same', 'unknown-save', 'unknown-host'] as const)(
-  '迁移版本条件与先迁移后补齐：%s',
+  'checks migration version conditions and migrates before filling missing values for %s',
   (mode) => {
     const save = saved()
     save.game = mode === 'unknown-save' ? null : { id: 'g', version: '1' }
@@ -170,7 +170,7 @@ it.each(['different', 'same', 'unknown-save', 'unknown-host'] as const)(
       expect(result.vm.state.vars).toEqual({ kept: mode === 'different' ? 9 : 0, added: [1] })
   },
 )
-it('迁移异常与非法返回有指定诊断', () => {
+it('reports the specified diagnostics for migration exceptions and invalid results', () => {
   const save = { ...saved(), game: { id: 'g', version: '1' } }
   const current = { ...opts, game: { id: 'g', version: '2' } }
   expect(() =>
@@ -190,7 +190,7 @@ it('迁移异常与非法返回有指定诊断', () => {
     Vm.load({ ...current, migrate: (s) => ({ ...s, format: 2 }) as unknown as SaveData }, save),
   ).toThrow(expect.objectContaining({ code: 'HS6039', params: { path: 'migrate/format' } }))
 })
-it('状态补齐丢弃、持久保留、切片补齐与报告排序；热更新开关纯函数', () => {
+it('reconciles state and slices, retains persistent values, sorts the report and evaluates the hot reload flag without side effects', () => {
   const save = saved()
   save.state.vars = { zOld: 1, aOld: 2, kept: 'old type' }
   save.state.slices = { zUnknown: 1, aUnknown: 2 }
@@ -227,7 +227,7 @@ it('状态补齐丢弃、持久保留、切片补齐与报告排序；热更新�
   })
   expect(save).toEqual(before)
 })
-it('同一存档读两次状态和报告完全相同，内容身份仅供报告', () => {
+it('returns identical state and reports on repeated loads and uses content identity only for reporting', () => {
   const save = { ...saved(), content: { ir: 'old', plugins: { p: '1' } } }
   const current = { ...opts, content: { ir: 'new', plugins: { p: '2' } } }
   const a = Vm.load(current, save),

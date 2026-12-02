@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { applyFixes } from './edit'
 
-it('修正按原始区间排序，不修改输入数组，重叠修正跳过', () => {
+it('sorts fixes by original range without mutating the input array and skips overlaps', () => {
   const fixes = [
     { range: { start: 4, end: 6 }, newText: 'C' },
     { range: { start: 0, end: 2 }, newText: 'A' },

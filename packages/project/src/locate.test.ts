@@ -5,7 +5,7 @@ import { findProject } from './locate'
 import { loadProject } from './project'
 import { tempProject, write } from './test-support'
 
-it('向上找最近的普通配置文件', async () => {
+it('finds the nearest regular config file by searching upward', async () => {
   const location = await tempProject()
   await write(location.root, 'hoshi.config.ts', 'export default {}')
   await write(location.root, 'nested/hoshi.config.ts', 'export default {}')
@@ -19,7 +19,7 @@ it('向上找最近的普通配置文件', async () => {
   })
   expect(await findProject(location.root)).toEqual({ location, diagnostics: [] })
 })
-it('不接受其他扩展名、目录或符号链接配置', async () => {
+it('rejects config files with other extensions, directories and symlinks', async () => {
   const { root } = await tempProject()
   await write(root, 'hoshi.config.js', 'export default {}')
   await write(root, 'hoshi.config.mts', 'export default {}')

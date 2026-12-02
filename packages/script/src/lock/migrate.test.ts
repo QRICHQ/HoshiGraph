@@ -8,7 +8,7 @@ import { renameLabel } from './migrate'
 import { resolveAmbiguity } from './resolve'
 import type { LockFile, LockInput } from './types'
 
-it('改名表按数组身份复用，已存在标签不读取改名记录', () => {
+it('reuses the rename table by array identity and skips rename records for existing labels', () => {
   const renames = [{ from: 'old', to: 'new' }]
   const iterate = vi.spyOn(renames, Symbol.iterator)
   const exists = (name: string) => name === 'new'
@@ -52,7 +52,7 @@ function identity(
   return result.program?.labels[label]?.body[index]?.id
 }
 
-it('首次生成四种实体共享合法唯一 ID，先节点再首分支', () => {
+it('assigns valid unique IDs across all four entity kinds, visiting the node before its first branch', () => {
   const result = compiledLocks(
     '# start\n@if true\n    @choice\n        - 选择这里 [once]\n            @end\n        @on timeout [once]\n            @end',
   )
@@ -64,7 +64,7 @@ it('首次生成四种实体共享合法唯一 ID，先节点再首分支', () =
   expect(entries.every((e) => idPattern.test(e.id))).toBe(true)
   expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length)
 })
-it('第 2 步：在上方插入语句保留所有已有 ID', () => {
+it('preserves all existing IDs when step 2 inserts a statement above them', () => {
   const { initial, result } = edit(
     '# start\n你好世界\n明天见面\n@end',
     '# start\n新来的话\n你好世界\n明天见面\n@end',
@@ -74,7 +74,7 @@ it('第 2 步：在上方插入语句保留所有已有 ID', () => {
   )
   expect(result.ids?.changes.map((c) => c.type)).toEqual(['added'])
 })
-it('第 3 步：文字编辑保留 ID，哈希变化而执行签名不变', () => {
+it('preserves the ID and execution signature but changes the hash after a text edit in step 3', () => {
   const { initial, result, locks, next } = edit(
     '# start\n我们今天一起去学校',
     '# start\n我们明天一起去学校',
@@ -86,7 +86,7 @@ it('第 3 步：文字编辑保留 ID，哈希变化而执行签名不变', () =
     { type: 'changed', textChanged: true, sigChanged: false },
   ])
 })
-it('错字和超过 24 码点的全文编辑使用完整旧文本匹配', () => {
+it('matches typos and full-text edits beyond 24 code points using the entire old text', () => {
   const original = `${'🌟'.repeat(28)}今天我们准备去森林探险`
   const { initial, result, next } = edit(
     `# start\n${original}`,
@@ -96,17 +96,17 @@ it('错字和超过 24 码点的全文编辑使用完整旧文本匹配', () => 
   expect(lockEntries(next)[0]?.text).toHaveLength(original.length)
   expect(Object.keys(lockEntries(next)[0] ?? {})).not.toContain('excerpt')
 })
-it('重写低于阈值产生新 ID 和墓碑', () => {
+it('creates a new ID and a tombstone for a rewrite below the similarity threshold', () => {
   const { initial, result, next } = edit('# start\nabcdefghij', '# start\n完全不同的另一句台词')
   expect(identity(result)).not.toBe(identity(initial))
   expect(model(next).tombstones[0]?.id).toBe(identity(initial))
 })
-it('模糊最佳候选并列时不配对', () => {
+it('leaves tied best fuzzy matches unpaired', () => {
   const { initial, result, next } = edit('# start\nabcdeX\nabcdeY', '# start\nabcdeZ')
   expect(initial.program?.labels.start?.body.map((n) => n.id)).not.toContain(identity(result))
   expect(model(next).tombstones).toHaveLength(2)
 })
-it('说话人修改在锚点间保留身份，但签名改变', () => {
+it('preserves identity between anchors and changes the signature after a speaker edit', () => {
   const { initial, result } = edit(
     '# start\n@vn.say "今天我们一起出发" speaker=hina',
     '# start\n今天我们一起出发',
@@ -116,12 +116,12 @@ it('说话人修改在锚点间保留身份，但签名改变', () => {
     { type: 'changed', textChanged: false, sigChanged: true },
   ])
 })
-it('非文本实体改变仅产生新身份', () => {
+it('assigns only a new identity when a non-text entity changes', () => {
   const { initial, result, next } = edit('# start\n@wait 1s', '# start\n@wait 2s')
   expect(identity(result)).not.toBe(identity(initial))
   expect(model(next).tombstones[0]?.id).toBe(identity(initial))
 })
-it('第 4 步找回同段交叉移动的原 ID', () => {
+it('recovers original IDs for crossing moves within the same label in step 4', () => {
   const { initial, result } = edit(
     '# start\n太阳升起来了\n今晚下雪了吗',
     '# start\n今晚下雪了吗\n太阳升起来了',
@@ -131,7 +131,7 @@ it('第 4 步找回同段交叉移动的原 ID', () => {
   )
   expect(result.ids?.changes.some((c) => c.type === 'moved')).toBe(true)
 })
-it('台词跨标签和文件移动保留 ID', () => {
+it('preserves dialogue IDs across label and file moves', () => {
   const files = [
     { path: 'a.hoshi', text: '# a\n太阳升起来了' },
     { path: 'b.hoshi', text: '# b\n' },
@@ -160,7 +160,7 @@ function ambiguous(): {
   )
   return { result, next, before: locks }
 }
-it('重复台词移动记录候选和警告，下一次编译仍然提示且锁不变', () => {
+it('records candidates and warns for moved duplicate dialogue and repeats the warning on recompile without changing the lock', () => {
   const { result, next, before } = ambiguous()
   const choices = lockEntries(before)
     .map((e) => e.id)
@@ -172,7 +172,7 @@ it('重复台词移动记录候选和警告，下一次编译仍然提示且锁�
   expect(again.ids?.ambiguities).toEqual(result.ids?.ambiguities)
   expect(again.diagnostics.filter((d) => d.code === 'HS3101')).toHaveLength(2)
 })
-it('resolve 选择候选复活墓碑、退役新 ID，并移除其他条目的同候选', () => {
+it('revives the selected tombstone on resolve, retires the new ID and removes that candidate from other entries', () => {
   const { next } = ambiguous()
   const [entry, second] = lockEntries(next)
   const candidate = entry?.candidates?.[0]
@@ -190,7 +190,7 @@ it('resolve 选择候选复活墓碑、退役新 ID，并移除其他条目的�
   expect(model(resolved).tombstones.some((t) => t.id === candidate)).toBe(false)
   expect(compiledLocks('# start\n# other\n相同的台词\n相同的台词', resolved).locks).toEqual([])
 })
-it('resolve 确认新行只清候选；无效候选无输出', () => {
+it('clears only candidates when resolve confirms a new line and produces no output for an invalid candidate', () => {
   const { next } = ambiguous()
   const entry = lockEntries(next)[1]
   if (!entry) throw new Error('fixture')
@@ -207,23 +207,26 @@ it('resolve 确认新行只清候选；无效候选无输出', () => {
     expect(invalid.diagnostics).toMatchObject([{ code: 'HS3103', severity: 'error' }])
   }
 })
-it('第 5 步：删除后重新加入会复活唯一墓碑', () => {
+it('revives a unique tombstone when a deleted line returns in step 5', () => {
   const { initial, next } = edit('# start\n熟悉的那句话', '# start\n')
   const result = compiledLocks('# start\n熟悉的那句话', next)
   expect(identity(result)).toBe(identity(initial))
   expect(result.ids?.changes).toMatchObject([{ type: 'revived' }])
   expect(model(applyLocks(next, result.locks)).tombstones).toEqual([])
 })
-it('唯一墓碑对应两个同键新行时不复活', () => {
+it('leaves a unique tombstone inactive when two new lines share its key', () => {
   const { initial, next } = edit('# start\n熟悉的那句话', '# start\n')
   const result = compiledLocks('# start\n熟悉的那句话\n熟悉的那句话', next)
   const ids = result.program?.labels.start?.body.map((n) => n.id)
   expect(ids).not.toContain(identity(initial))
   expect(result.ids?.changes.map((c) => c.type)).toEqual(['added', 'added'])
 })
-it.each(['# start\n熟悉的那句话\n熟悉的那句话', '# start\n熟悉的那句话\n# other\n熟悉的那句话'])(
-  '同键新实体不唯一时不抢先复活单个墓碑：%s',
-  (source) => {
+it.each([
+  ['one label', '# start\n熟悉的那句话\n熟悉的那句话'],
+  ['two labels', '# start\n熟悉的那句话\n# other\n熟悉的那句话'],
+])(
+  'leaves a single tombstone inactive for multiple new entities with the same key in %s',
+  (_name, source) => {
     const { initial, next } = edit('# start\n熟悉的那句话', '# start')
     const result = compiledLocks(source, next)
     const updated = applyLocks(next, result.locks)
@@ -239,7 +242,7 @@ it.each(['# start\n熟悉的那句话\n熟悉的那句话', '# start\n熟悉的�
     expect(again.program).toEqual(result.program)
   },
 )
-it('多个同键墓碑不复活；非文本删除后重加也不复活', () => {
+it('leaves multiple same-key tombstones inactive and gives reinserted non-text entities new IDs', () => {
   const { next, initial } = edit('# start\n重复话\n重复话', '# start')
   const result = compiledLocks('# start\n重复话', next)
   expect(initial.program?.labels.start?.body.map((n) => n.id)).not.toContain(identity(result))
@@ -248,7 +251,7 @@ it('多个同键墓碑不复活；非文本删除后重加也不复活', () => {
   const readded = compiledLocks('# start\n@end', removed.next)
   expect(identity(readded)).not.toBe(identity(removed.initial))
 })
-it('标签显式改名同时改局部标签，局部显式记录覆盖隐式规则', () => {
+it('renames local labels with an explicitly renamed parent and gives explicit local renames precedence', () => {
   const before = compiledLocks('# start\n@wait 1s\n## local\n@end')
   const locks = applyLocks([], before.locks)
   const old = model(locks)
@@ -269,7 +272,7 @@ it('标签显式改名同时改局部标签，局部显式记录覆盖隐式规�
   expect(identity(implicit, 0, 'renamed.local')).toBe(identity(before, 0, 'start.local'))
   expect(implicit.ids?.changes).toEqual([])
 })
-it('无改名记录不猜测标签，只提示名字区间并保存非文本墓碑', () => {
+it('reports only the name range and saves non-text tombstones without guessing unrecorded label renames', () => {
   const { result, next, initial } = edit('# start\n@wait 1s', '#   renamed\n@wait 1s')
   expect(identity(result, 0, 'renamed')).not.toBe(identity(initial))
   expect(model(next).tombstones[0]?.label).toBe('start')
@@ -277,7 +280,7 @@ it('无改名记录不猜测标签，只提示名字区间并保存非文本墓�
     { code: 'HS3102', severity: 'info', range: { start: 4, end: 11 } },
   ])
 })
-it('有记录的标签改名与文件改名不报告移动', () => {
+it('omits move reports for recorded label renames and file renames', () => {
   const before = compiledLocks('# start\n第一句台词\n@wait 1s')
   const old = model(applyLocks([], before.locks))
   old.labelRenames.push({ from: 'start', to: 'renamed' })
@@ -294,7 +297,7 @@ it('有记录的标签改名与文件改名不报告移动', () => {
   })
   expect(moved.ids?.changes).toEqual([])
 })
-it('文件改名读取孤儿锁后保留 ID 并删除孤儿锁；标签单独搬家亦保留', () => {
+it('preserves IDs after a file rename by reading and deleting the orphan lock and preserves IDs for a label moved alone', () => {
   const original = [{ path: 'a.hoshi', text: '# a\n@wait 1s\n# b\n@end' }]
   const first = compile({ files: original, env: testEnvironment() })
   const locks = applyLocks([], first.locks)
@@ -317,7 +320,7 @@ it('文件改名读取孤儿锁后保留 ID 并删除孤儿锁；标签单独搬
   expect(moved.program?.labels.b?.body[0]?.id).toBe(first.program?.labels.b?.body[0]?.id)
   expect(moved.ids?.changes).toEqual([])
 })
-it('文件与标签改名时的文字编辑只报告 changed', () => {
+it('reports only changed for a text edit alongside file and label renames', () => {
   const before = compiledLocks('# start\n我们今天一起去学校')
   const old = model(applyLocks([], before.locks))
   old.labelRenames.push({ from: 'start', to: 'renamed' })
@@ -338,7 +341,7 @@ it('文件与标签改名时的文字编辑只报告 changed', () => {
     },
   ])
 })
-it('带 once 的选项文字编辑保持自身 ID 和签名', () => {
+it('preserves the ID and signature of a once option after editing its text', () => {
   const { initial, result, locks, next } = edit(
     '# start\n@choice\n    - 我们一起去学校 [once]',
     '# start\n@choice\n    - 我们一起去公园 [once]',
@@ -350,16 +353,19 @@ it('带 once 的选项文字编辑保持自身 ID 和签名', () => {
     lockEntries(locks).find((e) => e.kind === 'item')?.sig,
   )
 })
-it.each([undefined, '0.3.0'])('墓碑保存旧前驱链，removedIn 按传入版本省略或保存：%s', (version) => {
-  const { initial, next } = edit('# start\n第一句话\n第二句话\n第三句话', '# start', version)
-  const dead = model(next).tombstones
-  expect(dead.map((t) => t.prev)).toEqual([null, identity(initial, 0), identity(initial, 1)])
-  for (const t of dead) {
-    expect(t.removedIn).toBe(version)
-    expect(Object.hasOwn(t, 'removedIn')).toBe(version !== undefined)
-  }
-})
-it('旧锁相同标签以当前文件为准，其他文件的条目只参加移动', () => {
+it.each([undefined, '0.3.0'])(
+  'keeps the old predecessor chain on tombstones and includes removedIn only for a supplied version %s',
+  (version) => {
+    const { initial, next } = edit('# start\n第一句话\n第二句话\n第三句话', '# start', version)
+    const dead = model(next).tombstones
+    expect(dead.map((t) => t.prev)).toEqual([null, identity(initial, 0), identity(initial, 1)])
+    for (const t of dead) {
+      expect(t.removedIn).toBe(version)
+      expect(Object.hasOwn(t, 'removedIn')).toBe(version !== undefined)
+    }
+  },
+)
+it('prefers the current file for matching labels in old locks and considers entries from other files only for moves', () => {
   const current = compiledLocks('# start\n锚点台词')
   const primary = applyLocks([], current.locks)
   const other = compiledLocks('# start\n另一条台词')
@@ -370,7 +376,7 @@ it('旧锁相同标签以当前文件为准，其他文件的条目只参加移�
   expect(result.diagnostics.some((d) => d.code === 'HS3004')).toBe(true)
   expect(result.locks).toContainEqual({ path: 'old.hoshi.lock', text: null })
 })
-it('墓碑跟随当前标签文件，已删除孤儿段落的墓碑丢弃', () => {
+it('keeps tombstones with the current label file and discards tombstones for deleted orphan labels', () => {
   const initial = compiledLocks('# start\n第一句话\n第二句话')
   const locks = applyLocks([], initial.locks)
   const deleted = compiledLocks('# start\n第一句话', locks)
@@ -384,7 +390,7 @@ it('墓碑跟随当前标签文件，已删除孤儿段落的墓碑丢弃', () =
   const gone = compile({ files: [], locks: old, env: testEnvironment() })
   expect(gone.locks).toEqual([{ path: 'test.hoshi.lock', text: null }])
 })
-it('五千条实体中一成台词编辑的迁移不发生平方级匹配膨胀', () => {
+it('avoids quadratic matching when editing a tenth of the dialogue among 5000 entities', () => {
   const lines = Array.from({ length: 5000 }, (_, i) => `编号${i}：今天我们一起出发寻找星星`)
   const old = compiledLocks(`# start\n${lines.join('\n')}`)
   const locks = applyLocks([], old.locks)
@@ -398,7 +404,7 @@ it('五千条实体中一成台词编辑的迁移不发生平方级匹配膨胀'
   )
   expect(performance.now() - start).toBeLessThan(3000)
 })
-it('动态文字和文内标记哈希保留，纯文本折叠空白并保留完整插值占位符', () => {
+it('preserves dynamic text and inline markup hashes and folds plain-text whitespace while keeping full interpolation placeholders', () => {
   const result = compiledLocks('# start\n@title "  abc {b}def{/b} {$1}  "\n@title $(2)')
   const entries = lockEntries(applyLocks([], result.locks))
   expect(entries.map((e) => e.text)).toEqual(['abc def {…}', '{…}'])

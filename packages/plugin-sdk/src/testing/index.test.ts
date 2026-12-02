@@ -94,7 +94,7 @@ it('render probe captures slots and stage output and disposes before loading a s
   expect(() => headless.frame()).toThrow('render: true')
 })
 
-it('内联剧本完整测试 API：advanceUntil 各形式、choose/answer/input/emit/wait/last/transcript/ending', () => {
+it('exercises all advanceUntil forms and choose/answer/input/emit/wait/last/transcript/ending on an inline script', () => {
   const game = runHeadless({ script, plugins: [plugin] })
   expect(game.ending).toBeUndefined()
   expect(game.last('say')).toEqual({ kind: 'say', show: 'hello' })
@@ -126,7 +126,7 @@ it('内联剧本完整测试 API：advanceUntil 各形式、choose/answer/input/
   expect(() => game.advanceUntil()).toThrow(/ended at/)
   expect(game.last('missing')).toBeUndefined()
 })
-it('drive 薄包装和 checkSaveRoundTrip 共享内核实现', () => {
+it('delegates drive and checkSaveRoundTrip to their core implementations', () => {
   const setup = { script: '#start\n@p.say\n@p.choice\n@end good\n', plugins: [plugin] }
   const game = runHeadless(setup)
   expect(game.drive([{ option: 1 }])).toMatchObject({ outcome: 'ended', ending: 'good' })
@@ -134,7 +134,7 @@ it('drive 薄包装和 checkSaveRoundTrip 共享内核实现', () => {
   expect(checkSaveRoundTrip(setup, [{ option: 1 }])).toEqual({ ok: true, points: 2, failures: [] })
   expect(checkSaveRoundTrip(setup, [{ option: 0 }], { at: [1] }).points).toBe(1)
 })
-it('编译错误、注册失败、服务问题和 registry 问题列出每个问题', () => {
+it('lists each compilation error, registration failure, service problem and registry problem', () => {
   expect(() => runHeadless({ script: '#start\n@unknown\n@end\n', plugins: [] })).toThrow(
     /main\.hoshi:2:\d+ HS\d+ /,
   )
@@ -181,7 +181,7 @@ it('编译错误、注册失败、服务问题和 registry 问题列出每个问
     runHeadless({ script: '#start\n@unknown\n@end\n', plugins: [plugin, plugin] }),
   ).toThrow(/plugin p:.*duplicate-plugin[\s\S]*main.hoshi:2:/)
 })
-it('依赖按给出的顺序注册，不静默排序', () => {
+it('registers dependencies in the supplied order', () => {
   const order: string[] = []
   const provider: PluginDefinition = {
     id: 'provider',
@@ -207,7 +207,7 @@ it('依赖按给出的顺序注册，不静默排序', () => {
     /plugin consumer:.*missing/,
   )
 })
-it('模块级计数器插件重放发散，setup 内局部计数器由新实例重新创建', () => {
+it('detects replay divergence from a module-level counter and recreates a setup-local counter for each instance', () => {
   let moduleCounter = 0
   const bad: PluginDefinition = {
     id: 'bad',
@@ -245,7 +245,7 @@ it('模块级计数器插件重放发散，setup 内局部计数器由新实例�
     checkReplay(runHeadless({ script: '#start\n@good.count\n@end\n', plugins: [good] })).ok,
   ).toBe(true)
 })
-it('advanceUntil 的 halted/stuck/limit 错误包含结果和位置', () => {
+it('includes the result and location in advanceUntil errors for halted, stuck and limit outcomes', () => {
   const halt: PluginDefinition = {
     id: 'halt',
     setup(api) {
@@ -282,7 +282,7 @@ it('advanceUntil 的 halted/stuck/limit 错误包含结果和位置', () => {
   ).toThrow(/limit at start\//)
 })
 
-it('emit 回答列表共享 drive、录制重放和存档往返', () => {
+it('uses emit answer lists for drive, recording replay and save round trips', () => {
   const setup = {
     script: '#start\n@p.event\n  @on click\n    @resolve\n@end good\n',
     plugins: [plugin],

@@ -33,7 +33,7 @@ function file(): Recording {
   return rec.recording()
 }
 
-it('同一录制两次重放结果一致，applied 等于条目数', () => {
+it('replays the same recording identically twice with applied equal to the entry count', () => {
   const r = file(),
     a = replay(r, setup()),
     b = replay(r, setup())
@@ -41,7 +41,7 @@ it('同一录制两次重放结果一致，applied 等于条目数', () => {
   expect(a.applied).toBe(r.entries.length)
   expect(a.vm?.save()).toEqual(b.vm?.save())
 })
-it('逐条 hash/tick/op 发散定位，没有 hash 的条目不比较', () => {
+it('locates hash/tick/op divergence by entry and skips hash comparison for entries without a hash', () => {
   const r = file()
   const entry = r.entries[1]
   if (!entry) throw new Error('missing entry')
@@ -59,7 +59,7 @@ it('逐条 hash/tick/op 发散定位，没有 hash 的条目不比较', () => {
   r.entries = [{ op: 'rollback', tick: 0 }]
   expect(replay(r, setup()).divergence).toMatchObject({ entry: 0, reason: 'op' })
 })
-it('随机种子在最早受影响处发散（start 包含 rng.seed），随机剧本确定重放', () => {
+it('detects seed divergence at start via rng.seed and replays random scripts deterministically', () => {
   const rec = Recorder.start(setup())
   step(rec.vm, 'random')
   expect(replay(rec.recording(), setup()).ok).toBe(true)
@@ -72,7 +72,7 @@ it('随机种子在最早受影响处发散（start 包含 rng.seed），随机�
   delete r.entries[0]?.hash // queued input also hashes the seed
   expect(replay(r, setup()).divergence).toMatchObject({ entry: 1, reason: 'hash' })
 })
-it('内容和 runtime 变化标记但继续重放，其他游戏 HS6040', () => {
+it('flags content and runtime changes while continuing replay and reports HS6040 for a different game', () => {
   const rec = Recorder.start({
     ...setup(),
     game: { id: 'a', version: '1' },
@@ -88,7 +88,7 @@ it('内容和 runtime 变化标记但继续重放，其他游戏 HS6040', () => 
     expect.objectContaining({ code: 'HS6040' }),
   )
 })
-it('load 不匹配返回 -1/load，无 VM 时为 null，绝不创建替代 VM', () => {
+it('returns -1/load on a load mismatch with a null VM when none exists and never creates a replacement', () => {
   const opts = setup(),
     save = Vm.start(opts).save(),
     rec = Recorder.load(opts, save)
@@ -108,7 +108,7 @@ it('load 不匹配返回 -1/load，无 VM 时为 null，绝不创建替代 VM', 
   r.initial.save = {} as never
   expect(() => replay(r, opts)).toThrow(expect.objectContaining({ code: 'HS6039' }))
 })
-it('多次回滚前滚、分支清除前滚、出错后回滚全都可重放', () => {
+it('replays repeated rollbacks and rollforwards, branching that clears the future and rollback after an error', () => {
   const rec = Recorder.start(setup()),
     vm = rec.vm
   step(vm)
@@ -129,7 +129,7 @@ it('多次回滚前滚、分支清除前滚、出错后回滚全都可重放', (
   expect(result.applied).toBe(r.entries.length)
   expect(result.vm?.state).toEqual(vm.state)
 })
-it('无 maxArgs 的函数参数错误诊断仍为 JSON，可录制和重放', () => {
+it('records and replays JSON argument diagnostics for a function without maxArgs', () => {
   const opts = options(
     program([set('bad', 'value', { call: 'p.fn', args: [] }), end]),
     {},

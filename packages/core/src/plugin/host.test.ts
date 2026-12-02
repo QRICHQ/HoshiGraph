@@ -11,7 +11,7 @@ function register(definition: PluginDefinition, version: string) {
 
 import { isPluginDefinition, type PluginApi } from './types'
 
-it('结构识别插件定义而不依赖品牌或实例', () => {
+it('recognizes plugin definitions by structure without relying on a brand or instance', () => {
   expect(isPluginDefinition({ id: 'x', setup() {} })).toBe(true)
   for (const value of [
     null,
@@ -23,7 +23,7 @@ it('结构识别插件定义而不依赖品牌或实例', () => {
   ])
     expect(isPluginDefinition(value)).toBe(false)
 })
-it('只执行一次，空类别省略，字段递归投影且与定义隔离', () => {
+it('runs setup once, omits empty categories and projects nested fields independently of the definition', () => {
   const extra = () => 'runtime'
   const nested = {
     type: 'list' as const,
@@ -87,7 +87,7 @@ it('只执行一次，空类别省略，字段递归投影且与定义隔离', (
   expect(result.schemas.commands?.z?.args?.nested?.of?.values).toEqual(['one'])
   expect(result.schemas.commands?.z?.modifiers).toEqual(['once'])
 })
-it('动作和转场只保留名字并保留注册顺序', () => {
+it('keeps only action and transition names in registration order', () => {
   expect(
     register(
       {
@@ -106,14 +106,14 @@ it('动作和转场只保留名字并保留注册顺序', () => {
     schemas: { id: 'x', version: '1', motions: ['z', 'a'], transitions: ['fade'] },
   })
 })
-it('空插件只含 id 和 version', () => {
+it('collects only id and version for an empty plugin', () => {
   expect(register({ id: 'x', setup() {} }, '1')).toEqual({
     ok: true,
     issues: [],
     schemas: { id: 'x', version: '1' },
   })
 })
-it('setup 返回之后的注册被忽略，每次收集都有新 api', async () => {
+it('ignores registrations after setup returns and creates a fresh api for each collection', async () => {
   const apis: PluginApi[] = []
   const definition = {
     id: 'x',
@@ -131,7 +131,7 @@ it('setup 返回之后的注册被忽略，每次收集都有新 api', async () 
   expect(apis[0]).not.toBe(apis[1])
 })
 it.each(['command', 'modifier', 'tag', 'motion', 'transition', 'fn'] as const)(
-  '重复 %s 注册返回结构化问题',
+  'returns a structured problem for duplicate %s registrations',
   (registry) => {
     const result = register(
       {
@@ -168,7 +168,7 @@ it.each(['command', 'modifier', 'tag', 'motion', 'transition', 'fn'] as const)(
     expect(result).toEqual({ ok: false, problem: { kind: 'duplicate', registry, name: 'same' } })
   },
 )
-it('setup 抛出保留结构化消息', () => {
+it('preserves the structured message when setup throws', () => {
   expect(
     register(
       {
@@ -181,7 +181,7 @@ it('setup 抛出保留结构化消息', () => {
     ),
   ).toEqual({ ok: false, problem: { kind: 'setup-threw', message: 'broken' } })
 })
-it('拒绝异步和自定义 thenable，消费拒绝并关闭注册窗口', async () => {
+it('rejects async results and custom thenables, consumes rejections and closes registration', async () => {
   const result = register(
     {
       id: 'x',
@@ -217,7 +217,7 @@ it('拒绝异步和自定义 thenable，消费拒绝并关闭注册窗口', asyn
   expect(consumed).toBe(true)
 })
 
-it('特殊注册名作为自身数据属性保留而不改变原型', () => {
+it('keeps special registration names as own data properties without changing the prototype', () => {
   const result = register(
     {
       id: 'safe',
@@ -242,7 +242,7 @@ it('特殊注册名作为自身数据属性保留而不改变原型', () => {
   }
 })
 
-it('函数效果经过收集投影并由现有注册表问题机制校验', () => {
+it('projects function effects during collection and validates them through registry problems', () => {
   const result = register(
     {
       id: 'effect',
@@ -275,7 +275,7 @@ it('函数效果经过收集投影并由现有注册表问题机制校验', () =
   ])
 })
 
-it('default 与 waits 投影保留，生命周期函数不会进入 schema', () => {
+it('projects default and waits while excluding lifecycle functions from the schema', () => {
   const collected = register(
     {
       id: 'p',
@@ -304,7 +304,7 @@ it('default 与 waits 投影保留，生命周期函数不会进入 schema', () 
   if (collected.ok) expect(createRegistry([collected.schemas]).problems).toEqual([])
 })
 it.each([NaN, Infinity, () => {}, { nested: undefined }, new Date(), [undefined]])(
-  '非 JSON default 通过注册表问题报告：%j',
+  'reports non-JSON default %j as a registry problem in case %#',
   (bad) => {
     const collected = register(
       {
@@ -320,7 +320,7 @@ it.each([NaN, Infinity, () => {}, { nested: undefined }, new Date(), [undefined]
       expect(createRegistry([collected.schemas]).problems.map((p) => p.code)).toEqual(['HS2146'])
   },
 )
-it.each([null, 'true', 0, {}, []])('非布尔 waits 通过注册表问题报告：%j', (bad) => {
+it.each([null, 'true', 0, {}, []])('reports non-boolean waits %j as a registry problem', (bad) => {
   const collected = register(
     {
       id: 'p',
@@ -333,7 +333,7 @@ it.each([null, 'true', 0, {}, []])('非布尔 waits 通过注册表问题报告�
   if (collected.ok)
     expect(createRegistry([collected.schemas]).problems.map((p) => p.code)).toEqual(['HS2147'])
 })
-it('嵌套参数、返回值、事件和标签的 default 都被验证', () => {
+it('validates defaults in nested parameters, return values, events and tags', () => {
   const bad = { type: 'any' as const, default: Infinity }
   const registry = createRegistry([
     {
@@ -349,7 +349,7 @@ it('嵌套参数、返回值、事件和标签的 default 都被验证', () => {
 })
 
 it.each(['foreground', 'yieldable'] as const)(
-  '%s schema 投影保留布尔值并使用带字段名的 HS2147',
+  'preserves boolean values in the %s schema and includes the field name in HS2147',
   (field) => {
     for (const flag of [true, false, 'yes', 0, null]) {
       const collected = register(
@@ -374,7 +374,7 @@ it.each(['foreground', 'yieldable'] as const)(
   },
 )
 
-it('运行时生命周期和函数保留投影并以定义为 this，身份在返回及异常后恢复', () => {
+it('preserves projected runtime hooks and functions, binds this to the definition and restores identity on return or throw', () => {
   const host = createPluginHost()
   const observed: unknown[] = []
   const def = {
@@ -433,7 +433,7 @@ it('运行时生命周期和函数保留投影并以定义为 this，身份在�
   expect(actingPlugin()).toBeUndefined()
 })
 it.each(['run', 'wake', 'cancel', 'mount', 'unmount', 'prompt'] as const)(
-  '生命周期 %s 存在但非函数时拒绝',
+  'rejects a non-function %s lifecycle member',
   (key) => {
     for (const value of [undefined, null, 3]) {
       expect(
@@ -459,7 +459,7 @@ it.each(['run', 'wake', 'cancel', 'mount', 'unmount', 'prompt'] as const)(
   },
 )
 it.each([undefined, false, true, 'true', 1])(
-  '定义 prompt 时 foreground 必须严格为 true：%s',
+  'requires foreground to be exactly true when prompt is defined with value %j',
   (foreground) => {
     const host = createPluginHost()
     const result = host.register(
@@ -502,13 +502,13 @@ it.each([
   ...[null, [], 1, () => {}].map(
     (value) => ['provide', (api: PluginApi) => api.provide('bad', value as object)] as const,
   ),
-] as const)('非法 %s 注册失败', (registry, setup) => {
+] as const)('rejects invalid %s registration in case %#', (registry, setup) => {
   expect(register({ id: 'room', setup }, '1')).toMatchObject({
     ok: false,
     problem: { kind: 'invalid', registry },
   })
 })
-it.each(['slice', 'provide'] as const)('重复 %s 注册失败', (registry) => {
+it.each(['slice', 'provide'] as const)('rejects a duplicate %s registration', (registry) => {
   const host = createPluginHost()
   expect(
     host.register(
@@ -525,19 +525,22 @@ it.each(['slice', 'provide'] as const)('重复 %s 注册失败', (registry) => {
     ),
   ).toEqual({ ok: false, problem: { kind: 'duplicate', registry, name: 'p' } })
 })
-it.each([false, true])('成功或失败的插件 id 都只尝试一次：%s', (fails) => {
-  const host = createPluginHost()
-  const setup = vi.fn(() => {
-    if (fails) throw new Error('fail')
-  })
-  host.register({ id: 'p', setup }, { version: '1' })
-  expect(host.register({ id: 'p', setup }, { version: '2' })).toEqual({
-    ok: false,
-    problem: { kind: 'duplicate-plugin' },
-  })
-  expect(setup).toHaveBeenCalledTimes(1)
-})
-it('失败撤回所有注册和服务，之后的插件可以提供同名服务', () => {
+it.each([false, true])(
+  'attempts each plugin id only once regardless of success or failure in case %s',
+  (fails) => {
+    const host = createPluginHost()
+    const setup = vi.fn(() => {
+      if (fails) throw new Error('fail')
+    })
+    host.register({ id: 'p', setup }, { version: '1' })
+    expect(host.register({ id: 'p', setup }, { version: '2' })).toEqual({
+      ok: false,
+      problem: { kind: 'duplicate-plugin' },
+    })
+    expect(setup).toHaveBeenCalledTimes(1)
+  },
+)
+it('rolls back all registrations and services on failure so later plugins can provide the same service', () => {
   const host = createPluginHost()
   host.register(
     {
@@ -575,7 +578,7 @@ it('失败撤回所有注册和服务，之后的插件可以提供同名服务'
     motions: {},
   })
 })
-it('跨插件重名函数全部省略，单独函数和特殊名字保留', () => {
+it('omits all cross-plugin function name collisions and keeps unique functions and special names', () => {
   const host = createPluginHost()
   for (const id of ['a', 'b', '__proto__'])
     host.register(
@@ -593,7 +596,7 @@ it('跨插件重名函数全部省略，单独函数和特殊名字保留', () =
   expect(Object.keys(runtime.plugins)).toEqual(['a', 'b', '__proto__'])
   expect(Object.getPrototypeOf(runtime.functions)).toBe(Object.prototype)
 })
-it('服务方法以原对象为 this，枚举键复制且服务冻结，依赖消费者可以读取', () => {
+it('binds service methods to the original object, copies enumerable keys and freezes the service for dependent consumers', () => {
   const host = createPluginHost()
   const symbol = Symbol('method')
   const nested = {}
@@ -634,7 +637,7 @@ it('服务方法以原对象为 this，枚举键复制且服务冻结，依赖�
     ),
   ).toMatchObject({ ok: true, issues: [] })
 })
-it('服务问题按发生顺序列出，未提供的声明放在末尾，占位属性读取不抛出', () => {
+it('lists service problems in order with missing providers last and allows placeholder property reads', () => {
   const host = createPluginHost()
   host.register(
     {
@@ -677,7 +680,7 @@ it('服务问题按发生顺序列出，未提供的声明放在末尾，占位�
     ],
   })
 })
-it('可选依赖可使用服务但不满足必需 use', () => {
+it('allows optional dependencies to use services without satisfying a required use', () => {
   const host = createPluginHost()
   host.register(
     {
@@ -701,7 +704,7 @@ it('可选依赖可使用服务但不满足必需 use', () => {
     ),
   ).toMatchObject({ ok: true, issues: [{ kind: 'undeclared-use', service: 's', provider: 'p' }] })
 })
-it('运行时仅构建一次且关闭注册，映射及条目冻结，切片初值深复制冻结', () => {
+it('builds the runtime once, closes registration, freezes maps and entries and deep-copies and freezes initial slice values', () => {
   const host = createPluginHost()
   const initial = { values: [1] }
   host.register(

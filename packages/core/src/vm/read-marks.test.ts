@@ -12,7 +12,7 @@ function advance(vm: Vm): void {
   vm.input({ kind: 'go' })
   vm.advance(0)
 }
-it('未完成台词存档不标记，完成才标记；已读初值有序去重且返回副本', () => {
+it('marks dialogue only on completion, leaves unfinished saves unread and returns copies of ordered deduplicated initial marks', () => {
   const opts = options(
     program([node('a', 'p.say'), node('b', 'p.say'), end]),
     { 'p.say': say },
@@ -36,7 +36,7 @@ it('未完成台词存档不标记，完成才标记；已读初值有序去重�
   expect(restored.isRead('b')).toBe(false)
   expect(loadVm({ ...opts, read: [] }, saved).readIds()).toEqual([])
 })
-it('run 直接 Done 与后台 wake Done 都标记，非前台 Done 不标记', () => {
+it('marks foreground Done from run or a background wake and leaves nonforeground Done unmarked', () => {
   const vm = Vm.start(
     options(
       program([
@@ -62,7 +62,7 @@ it('run 直接 Done 与后台 wake Done 都标记，非前台 Done 不标记', (
   vm.advance(1)
   expect(vm.readIds()).toEqual(['instant', 'bg'])
 })
-it('进入任何指令的列表项立即标记，下一次回调和 mount 可见', () => {
+it('marks list items on entry for any instruction and exposes the mark to the next callback and mount', () => {
   const seen: boolean[] = []
   const vm = Vm.start(
     options(
@@ -99,7 +99,7 @@ it('进入任何指令的列表项立即标记，下一次回调和 mount 可见
   expect(seen).toEqual([true, true])
   expect(vm.readIds()).toEqual(['item', 'child'])
 })
-it('事务中新增已读在同一步的函数 ctx 可见，未提交不会泄漏', () => {
+it('exposes new read marks to function ctx within the same step without leaking uncommitted marks', () => {
   let captured: FunctionContext | undefined
   const opts = options(
     program([node('done', 'p.done'), node('pending', 'p.done'), end]),
@@ -151,7 +151,7 @@ it('事务中新增已读在同一步的函数 ctx 可见，未提交不会泄�
   tx.discard()
   expect(base.state.fibers[0]?.frames[0]?.path[0]?.node).toBe('done')
 })
-it('完成后同一步返回失败，已读标记随事务放弃', () => {
+it('discards read marks with the transaction when a return fails in the same step as completion', () => {
   const vm = Vm.start(
     options(program([node('bad', 'p.done')]), {
       'p.done': { foreground: true, run: (c) => c.done() },
@@ -160,7 +160,7 @@ it('完成后同一步返回失败，已读标记随事务放弃', () => {
   expect(vm.diagnostic?.code).toBe('HS6030')
   expect(vm.readIds()).toEqual([])
 })
-it('interrupt 取消不标记，处理器结束后重跑并完成才标记', () => {
+it('marks interrupted dialogue only after the handler finishes and the rerun completes', () => {
   const vm = Vm.start(
     options(
       program([
@@ -197,7 +197,7 @@ it('interrupt 取消不标记，处理器结束后重跑并完成才标记', () 
   advance(vm)
   expect(vm.readIds()).toEqual(['handler', 'main'])
 })
-it('调度匹配的只读函数 ctx 查询已提交已读', () => {
+it('reads committed marks through the read-only function ctx during scheduler matching', () => {
   let probes = 0
   const vm = Vm.start(
     options(

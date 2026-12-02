@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { DiagnosticCode, debugDump, parse, print } from '../index'
 import { clean, cleanResult, cleanReviewed, descendants, nodes } from '../test-support'
 
-it('旁白、转义行、列表文本与字符串均解析文内标签', () => {
+it('parses inline tags in narration, escaped lines, list text and strings', () => {
   const content = '{{文字}} {b}好{/b} {$a + 1} {~shake(strong)} {@flash red 0.1s} {color=#f9a}'
   for (const text of [content, `\\${content}`, `- ${content}`, `@say "${content}"`]) {
     const root = clean(text)
@@ -18,7 +18,7 @@ it('旁白、转义行、列表文本与字符串均解析文内标签', () => {
   expect(print(parse('text {broken'))).toBe('text {broken')
 })
 
-it('文本和引号内 URL 不会被截断；非文本注释需要前导空白', () => {
+it('preserves URLs in text and quotes and requires whitespace before non-text comments', () => {
   const root = clean(
     'https://example.com // text\n\\@ https://example.com // text\n@say "https://example.com // string" // comment',
   )
@@ -26,7 +26,7 @@ it('文本和引号内 URL 不会被截断；非文本注释需要前导空白',
   expect(print(descendants(root, 'TextLine')[0] ?? root)).toContain('// text')
 })
 
-it('字符串内嵌插值中的引号与注释不会提前结束外层字符串', () => {
+it('keeps an outer string open across quotes and comments inside embedded interpolation', () => {
   const text = '@say "{$f("a // b", {key: "}"})} end" [once] // tail'
   const result = cleanResult(text)
   expect(nodes(result.root, 'Interpolation')).toHaveLength(1)
@@ -34,7 +34,7 @@ it('字符串内嵌插值中的引号与注释不会提前结束外层字符串'
   expect(debugDump(result.root)).toContain('"// tail"')
 })
 
-it('R6：文本与双引号内容中的撇号不报错，单引号错误不吞下一行', () => {
+it('accepts apostrophes in text and double quotes and recovers from single quote errors before the next line under R6', () => {
   cleanReviewed("I'm here\n- I'm here\n@say \"I'm here\"")
   const root = parse("@cmd 'missing\n@end").root
   expect(descendants(root, 'CommandLine')).toHaveLength(2)

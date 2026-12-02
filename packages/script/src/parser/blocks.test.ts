@@ -13,7 +13,7 @@ import {
   validRanges,
 } from '../test-support'
 
-it('围栏中的行不进行词法分类', () => {
+it('skips lexical classification for lines inside fences', () => {
   const root = clean('@chart\n    ```chart\n    @ $ { [\n\t＃garbage\n    ```\n@end')
   const raw = descendants(root, 'RawBlock')[0]
   expect(raw).toBeDefined()
@@ -28,12 +28,12 @@ it.each([
   ['@a\n    @b\n        text\n      wrong\nend', DiagnosticCode.InconsistentIndent],
   ['@a\n    # nested', DiagnosticCode.NestedLabel],
   ['## orphan', DiagnosticCode.OrphanLocalSection],
-])('恢复：%s', (text, code) => {
+])('recovers from %s', (text, code) => {
   validRanges(text)
   expect(parse(text).diagnostics.map((item) => item.code)).toContain(code)
 })
 
-it('空行跟随下一行，列零注释退出所有缩进块', () => {
+it('attaches blank lines to the next line and exits all indented blocks at a column-zero comment', () => {
   const root = clean('# start\n@choice\n    - a\n        text\n\n    - b\n// return\n\n@end')
   const items = descendants(root, 'ListItem')
   expect(descendants(items[0] ?? root, 'BlankLine')).toHaveLength(0)
@@ -51,7 +51,7 @@ it('空行跟随下一行，列零注释退出所有缩进块', () => {
   expect(print(returnComment?.parent ?? sample)).toMatch(/^\s*# rain_event/)
 })
 
-it('空白夹在不一致回退之前仍然报告实际错误行', () => {
+it('reports the actual line of an inconsistent dedent after intervening whitespace', () => {
   const text = '@a\n    @b\n        text\n\n      wrong'
   const result = parse(text)
   expect(print(result)).toBe(text)
@@ -63,7 +63,7 @@ it('空白夹在不一致回退之前仍然报告实际错误行', () => {
   expect(wrong?.parent?.parent && print(wrong.parent.parent)).toMatch(/^@a/)
 })
 
-it('空行跟随下一段或局部段落，行尾空白使用独立 trivia', () => {
+it('attaches blank lines to the next global or local label and keeps trailing whitespace as separate trivia', () => {
   const text = '# a\ntext  \n\n# b\n\n## c\nend\n'
   const root = cleanResult(text).root
   const blank = nodes(root, 'BlankLine')
@@ -72,25 +72,28 @@ it('空行跟随下一段或局部段落，行尾空白使用独立 trivia', () 
   expect(debugDump(root)).toContain('Whitespace@8..10 "  "')
 })
 
-it.each(['# next', '## next'])('R5：紧贴 %s 的列零注释及前方空行随段落移动', (label) => {
-  const text = `# first\ntext\n\n// 说明一\n// 说明二\n${label}\nbody`
-  const root = cleanReviewed(text)
-  const section = find(
-    root,
-    label.startsWith('##') ? 'LocalSection' : 'GlobalSection',
-    `\n// 说明一\n// 说明二\n${label}\nbody`,
-  )
-  expect(section instanceof SyntaxNode && section.children().map((child) => child.kind)).toEqual([
-    'BlankLine',
-    'CommentLine',
-    'CommentLine',
-    'LabelLine',
-    'TextLine',
-  ])
-  for (const comment of descendants(root, 'CommentLine')) expect(comment.parent).toBe(section)
-})
+it.each(['# next', '## next'])(
+  'moves adjacent column-zero comments and preceding blank lines with %s under R5',
+  (label) => {
+    const text = `# first\ntext\n\n// 说明一\n// 说明二\n${label}\nbody`
+    const root = cleanReviewed(text)
+    const section = find(
+      root,
+      label.startsWith('##') ? 'LocalSection' : 'GlobalSection',
+      `\n// 说明一\n// 说明二\n${label}\nbody`,
+    )
+    expect(section instanceof SyntaxNode && section.children().map((child) => child.kind)).toEqual([
+      'BlankLine',
+      'CommentLine',
+      'CommentLine',
+      'LabelLine',
+      'TextLine',
+    ])
+    for (const comment of descendants(root, 'CommentLine')) expect(comment.parent).toBe(section)
+  },
+)
 
-it('R5：从文件头及前一个局部段落收取相邻注释，BOM 留在文件根', () => {
+it('collects adjacent comments from the file header and previous local label while keeping the BOM at the file root under R5', () => {
   const root = cleanReviewed('\uFEFF\n// 首段说明\n# first\n## local\ntext\n\n// 下段说明\n# next')
   expect(root.children()[0]?.kind).toBe('Bom')
   expect(root.children()[1]?.kind).toBe('GlobalSection')
@@ -102,7 +105,7 @@ it('R5：从文件头及前一个局部段落收取相邻注释，BOM 留在文�
   find(root, 'GlobalSection', '\n// 下段说明\n# next')
 })
 
-it('D85：空行隔开的注释不移动，段落层级的缩进注释归新段落', () => {
+it('leaves blank-separated comments in place and attaches indented label-level comments to the new label under D85', () => {
   const root = cleanReviewed(
     '# first\n// previous\n\n// next\n# second\n  // indented\n# third\n// end\n\n# fourth',
   )
@@ -115,24 +118,27 @@ it('D85：空行隔开的注释不移动，段落层级的缩进注释归新段�
   ])
 })
 
-it.each(['# next', '## next'])('D85：列一和列四的段落层级注释都归入 %s', (label) => {
-  const text = `# first\n@end\n\n // column one\n    // column four\n${label}\n@end\n`
-  const root = cleanReviewed(text)
-  const section = find(
-    root,
-    label.startsWith('##') ? 'LocalSection' : 'GlobalSection',
-    `\n // column one\n    // column four\n${label}\n@end\n`,
-  )
-  for (const comment of descendants(root, 'CommentLine')) expect(comment.parent).toBe(section)
-})
+it.each(['# next', '## next'])(
+  'attaches label-level comments at columns one and four to %s under D85',
+  (label) => {
+    const text = `# first\n@end\n\n // column one\n    // column four\n${label}\n@end\n`
+    const root = cleanReviewed(text)
+    const section = find(
+      root,
+      label.startsWith('##') ? 'LocalSection' : 'GlobalSection',
+      `\n // column one\n    // column four\n${label}\n@end\n`,
+    )
+    for (const comment of descendants(root, 'CommentLine')) expect(comment.parent).toBe(section)
+  },
+)
 
-it('D85：仍在块层级的列四注释不移入下一段落', () => {
+it('keeps column-four block-level comments out of the next label under D85', () => {
   const root = cleanReviewed('# first\n@nvl\n    text\n    // block tail\n# next\n@end\n')
   const comment = descendants(root, 'CommentLine')[0]
   expect(comment?.parent?.kind).toBe('Block')
 })
 
-it('R6–R8：独立 CR、128 层上限及文件末尾空行归属保持不变', () => {
+it('preserves standalone CR handling, the 128-level limit and ownership of trailing blank lines under R6–R8', () => {
   const text = '# start\r@cmd\r    text\r\r\r'
   const root = cleanReviewed(text)
   for (const newline of descendants(root, 'Newline')) {
@@ -153,21 +159,26 @@ it.each([
   ['\r\n', false],
   ['\n', true],
   ['\r\n', true],
-] as const)('注释提前进入后续代码打开的块，空行跟随注释：%j，空行 %s', (newline, blanks) => {
-  const lines = blanks ? ['@if x', '', '// note', '', '    -> a'] : ['@if x', '// note', '    -> a']
-  const root = cleanReviewed(lines.join(newline))
-  const block = nodes(root, 'Block')[0]
-  expect(block?.parent?.kind).toBe('CommandLine')
-  expect(block?.children().map((child) => child.kind)).toEqual([
-    ...(blanks ? ['BlankLine'] : []),
-    'CommentLine',
-    ...(blanks ? ['BlankLine'] : []),
-    'JumpLine',
-  ])
-  expect(nodes(root, 'ErrorBlock')).toHaveLength(0)
-})
+] as const)(
+  'attaches comments to the block opened by later code and preceding blank lines to those comments for %j with blank=%s',
+  (newline, blanks) => {
+    const lines = blanks
+      ? ['@if x', '', '// note', '', '    -> a']
+      : ['@if x', '// note', '    -> a']
+    const root = cleanReviewed(lines.join(newline))
+    const block = nodes(root, 'Block')[0]
+    expect(block?.parent?.kind).toBe('CommandLine')
+    expect(block?.children().map((child) => child.kind)).toEqual([
+      ...(blanks ? ['BlankLine'] : []),
+      'CommentLine',
+      ...(blanks ? ['BlankLine'] : []),
+      'JumpLine',
+    ])
+    expect(nodes(root, 'ErrorBlock')).toHaveLength(0)
+  },
+)
 
-it('中间列注释不弹出选项块，也不替代前一个代码行', () => {
+it('keeps an option block open across an intermediate-column comment and retains the previous code line', () => {
   const root = cleanReviewed(
     '@choice\n    - a\n        $ x = 1\n  // note\n    @on timeout\n        -> a\n    // tail\n-> b',
   )
@@ -177,7 +188,7 @@ it('中间列注释不弹出选项块，也不替代前一个代码行', () => {
   expect(nodes(root, 'ErrorBlock')).toHaveLength(0)
 })
 
-it('只有更深注释时不打开块，文件末尾注释按现有帧归属', () => {
+it('opens no block for deeper comments alone and attaches trailing comments to existing frames', () => {
   for (const text of ['@cmd\n    // note\n@end', '@cmd\n    // note', 'hina:\n    // note']) {
     const root = cleanReviewed(text)
     expect(nodes(root, 'Block')).toHaveLength(0)
@@ -190,13 +201,13 @@ it('只有更深注释时不打开块，文件末尾注释按现有帧归属', (
   expect(nodes(root, 'BlankLine')[0]?.parent?.kind).toBe('GlobalSection')
 })
 
-it('连续注释只向外归属，空行跟随下一条非空行', () => {
+it('attaches successive comments only outward and blank lines to the next nonblank line', () => {
   const root = cleanReviewed('@a\n    text\n// outer\n\n    // inner\n\n@end')
   expect(nodes(root, 'CommentLine').map((comment) => comment.parent)).toEqual([root, root])
   expect(nodes(root, 'BlankLine').map((blank) => blank.parent)).toEqual([root, root])
 })
 
-it('注释和空行不推断缩进宽度，不产生缩进层级诊断', () => {
+it('excludes comments and blank lines from indentation width inference and level diagnostics', () => {
   const root = cleanReviewed('@a\n  // note\n   \n    @b\n       // deep\n    @c\n // end')
   expect(nodes(root, 'Block')).toHaveLength(1)
   for (const comment of nodes(root, 'CommentLine')) {
@@ -206,7 +217,7 @@ it('注释和空行不推断缩进宽度，不产生缩进层级诊断', () => {
   }
 })
 
-it('注释不遮住代码行的非法所有者和不一致回退诊断', () => {
+it('reports invalid code line owners and inconsistent dedents even after comments', () => {
   for (const [text, code, offending] of [
     ['text\n// note\n    -> a', DiagnosticCode.UnexpectedIndent, '    -> a'],
     [
@@ -224,7 +235,7 @@ it('注释不遮住代码行的非法所有者和不一致回退诊断', () => {
   }
 })
 
-it('说话人块保留整行注释，其余符号行和转义注释仍是台词', () => {
+it('preserves whole-line comments in speaker blocks and treats other symbol lines and escaped comments as dialogue', () => {
   const root = cleanReviewed(
     'hina:\n// first\n    @show\n  // middle\n    \\// spoken\n    # label\n    $ call()\n    text // spoken\n    // end\n@end',
   )

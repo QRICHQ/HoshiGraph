@@ -8,21 +8,21 @@ function codes(body: string): string[] {
     (d) => d.code,
   )
 }
-it('for 变量只在循环体及其后代可见，不污染循环外部和其他标签', () => {
+it('limits for variables to the loop body and its descendants without leaking into other labels', () => {
   const program = compiled('# start\n@for v in ([1,2])\n    @if v\n        @continue\n    @break')
   expect(firstNode(program).body?.[0]?.branches?.[0]?.cond).toEqual({ var: 'v', scope: 'local' })
   expect(codes('# start\n@for v in ([])\n    @end\n@if v')).toContain('HS2202')
   expect(codes('# start\n@for v in v\n    @end')).toContain('HS2202')
   expect(codes('# start\n@for v in ([])\n    @end\n# other\n@break')).toContain('HS2124')
 })
-it('as 结果只在同一块的后续兄弟及其后代可见', () => {
+it('exposes an as result only to later siblings in the same block and their descendants', () => {
   compiled('# start\n@play inspect as result\n@if result\n    @title "{$result}"')
   expect(codes('# start\n@if result\n@play inspect as result')).toContain('HS2202')
   expect(codes('# start\n@if true\n    @play inspect as result\n@if result')).toContain('HS2202')
   expect(codes('# start\n@debate topic as result\n    @if result')).toContain('HS2202')
   expect(codes('# start\n@play inspect as result\n# other\n@if result')).toContain('HS2202')
 })
-it('结果在后续 item 和 handler 可见，在先前 item 中不可见', () => {
+it('exposes results to later items and handlers and keeps them out of earlier items', () => {
   const env = testEnvironment([
     {
       id: 'test',
@@ -43,7 +43,7 @@ it('结果在后续 item 和 handler 可见，在先前 item 中不可见', () =
   })
   expect(early.diagnostics.map((d) => d.code)).toContain('HS2202')
 })
-it('标签参数可读但只在该标签中有效，局部标签不继承全局标签参数', () => {
+it('exposes label parameters only within their label and excludes global label parameters from local labels', () => {
   compiled('# start(p)\n@title "{$p}"')
   expect(codes('# start(p)\n@end\n## local\n@if p')).toContain('HS2202')
   expect(codes('# start(p)\n$ p = 1')).toContain('HS2205')
@@ -55,15 +55,15 @@ it.each([
   '# start\n@for p in ([])\n    @for p in ([])',
   '@state\n    p = 1\n# start\n@play inspect as p',
   '# start\n@play inspect as p\n@if true\n    @play inspect as p',
-])('局部变量不能遮蔽全局或外层局部：%s', (source) => {
+])('rejects locals that shadow globals or outer locals for %s', (source) => {
   expect(codes(source)).toContain('HS2201')
 })
-it('互不相交的分支和循环可以使用相同局部名字', () => {
+it('allows disjoint branches and loops to reuse local names', () => {
   compiled(
     '# start\n@if true\n    @play inspect as x\n@else\n    @play inspect as x\n@for v in ([])\n@for v in ([])',
   )
 })
-it('跨文件全局重复、同全局下局部重复都报错但不抛异常', () => {
+it('reports duplicate globals across files and duplicate locals under one global without throwing', () => {
   expect(codes('# start\n@end\n# start\n@end')).toContain('HS2201')
   expect(codes('# start\n## local\n@end\n## local\n@end')).toContain('HS2201')
   const result = compile({
@@ -75,7 +75,7 @@ it('跨文件全局重复、同全局下局部重复都报错但不抛异常', (
   })
   expect(result.diagnostics.map((d) => d.code)).toContain('HS2201')
 })
-it('全局、局部、全称标签与参数调用按项目解析', () => {
+it('resolves global, local and qualified labels and parameterized calls across the project', () => {
   const result = compile({
     files: [
       { path: 'b', text: '# other(p)\n@title "{$p}"\n## local\n@end' },
@@ -101,7 +101,7 @@ it('全局、局部、全称标签与参数调用按项目解析', () => {
     expect(codes(`# start\n${call}\n# other(p)`)).toContain(code)
   compiled('# start\n@call $("missing")\n-> $("missing")')
 })
-it('resolve 允许插件 body、item、handler 中使用，不允许在顶层', () => {
+it('accepts resolve in plugin bodies, items and handlers and rejects it at the top level', () => {
   expect(codes('# start\n@resolve ok')).toContain('HS2125')
   compiled(
     '# start\n@debate topic\n    @resolve ok\n    @on timeout\n        @resolve timeout\n@choice\n    - option\n        @resolve chosen',

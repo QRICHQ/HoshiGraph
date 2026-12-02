@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { DiagnosticCode, parse, print, SyntaxNode } from '../index'
 import { clean, cleanResult, cleanReviewed, descendants, find, kinds, nodes } from '../test-support'
 
-it('表达式优先级、结合性及后缀结构', () => {
+it('parses expression precedence, associativity and postfix structure', () => {
   const root = clean(
     '$ result = 1 + 2 * 3 == 7 and not false or x\n$ out = a ? b : c ? d : e\n$ obj.items[index].value += -f([1, 2], {k: true, other: null})',
   )
@@ -20,13 +20,13 @@ it('表达式优先级、结合性及后缀结构', () => {
   expect(kinds('$ x = key in object')).toContain('BinaryExpression')
 })
 
-it('Unicode 关键字前缀不会拆开标识符', () => {
+it('keeps identifiers with Unicode keyword prefixes intact', () => {
   const root = cleanResult('$ x = not中文 + notebook + and中文 + or中文').root
   expect(nodes(root, 'UnaryExpression')).toHaveLength(0)
   expect(nodes(root, 'IdentifierExpression')).toHaveLength(5)
 })
 
-it('空值合并遵循 JS 的混用限制，括号可以消除歧义', () => {
+it('enforces JS nullish coalescing mixing rules and accepts parentheses to disambiguate', () => {
   cleanResult('$ x = (a or b) ?? c\n$ x = a ?? (b and c)\n$ x = a ?? b ?? c')
   for (const text of ['$ x = a ?? b or c', '$ x = a and b ?? c', '$ x = a ?? b && c']) {
     const result = parse(text)
@@ -37,7 +37,7 @@ it('空值合并遵循 JS 的混用限制，括号可以消除歧义', () => {
   }
 })
 
-it('R1：赋值、表达式与通用值的空白由共同父节点持有', () => {
+it('assigns whitespace in assignments, expressions and generic values to their common parent under R1', () => {
   const source =
     '$ total = items[ index ] + f( true, - value )  \r\n@cmd at center coords=point( 1, 2 )'
   const root = cleanReviewed(source)
@@ -69,7 +69,7 @@ it('R1：赋值、表达式与通用值的空白由共同父节点持有', () =>
   }
 })
 
-it('R1：缺失表达式的零宽 Error 不会遮住非行级节点的尾部空白', () => {
+it('keeps trailing whitespace of non-line nodes visible past a zero-width Error for a missing expression under R1', () => {
   const text = '@if not   \n$ value =   \n@cmd at   \n'
   const result = parse(text)
   expect(print(result)).toBe(text)
@@ -79,7 +79,7 @@ it('R1：缺失表达式的零宽 Error 不会遮住非行级节点的尾部空�
   find(result.root, 'PrepositionArgument', 'at')
 })
 
-it('R3：表达式字面量使用 Keyword，词形运算符仍使用 Operator', () => {
+it('classifies expression literals as Keyword and word-form operators as Operator under R3', () => {
   const root = cleanReviewed('$ x = true and not false or null in values\n@cmd true false null')
   expect(descendants(root, 'Keyword').map(print)).toEqual(['true', 'false', 'null'])
   expect(descendants(root, 'Operator').map(print)).toEqual(['=', 'and', 'not', 'or', 'in'])
@@ -92,25 +92,28 @@ it('R3：表达式字面量使用 Keyword，词形运算符仍使用 Operator', 
   ])
 })
 
-it.each(['$', '@set'])('调用语句与赋值节点区分并保持紧区间：%s', (prefix) => {
-  const root = cleanReviewed(`${prefix} give("灯泡")  // tail\n${prefix} obj.items[0] += 1`)
-  const call = nodes(root, 'CallStatement')[0]
-  expect(call?.children().map((child) => child.kind)).toEqual(['CallExpression'])
-  expect(call && print(call)).toBe('give("灯泡")')
-  expect(nodes(root, 'Assignment')).toHaveLength(1)
-  expect(call?.parent?.children().map((child) => child.kind)).toEqual([
-    'Punctuation',
-    ...(prefix === '@set' ? ['Identifier'] : []),
-    'Whitespace',
-    'CallStatement',
-    'Whitespace',
-    'Comment',
-    'Newline',
-  ])
-})
+it.each(['$', '@set'])(
+  'distinguishes call statements from assignments and keeps node ranges tight for %s',
+  (prefix) => {
+    const root = cleanReviewed(`${prefix} give("灯泡")  // tail\n${prefix} obj.items[0] += 1`)
+    const call = nodes(root, 'CallStatement')[0]
+    expect(call?.children().map((child) => child.kind)).toEqual(['CallExpression'])
+    expect(call && print(call)).toBe('give("灯泡")')
+    expect(nodes(root, 'Assignment')).toHaveLength(1)
+    expect(call?.parent?.children().map((child) => child.kind)).toEqual([
+      'Punctuation',
+      ...(prefix === '@set' ? ['Identifier'] : []),
+      'Whitespace',
+      'CallStatement',
+      'Whitespace',
+      'Comment',
+      'Newline',
+    ])
+  },
+)
 
 it.each(['$ value + 1', '@set value', '$', '@set'])(
-  '无赋值运算符的非法语句仍使用调用语句节点：%s',
+  'uses a call statement node for invalid statements without an assignment operator for %s',
   (text) => {
     const result = parse(text)
     expect(print(result)).toBe(text)

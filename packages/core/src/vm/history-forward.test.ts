@@ -16,7 +16,7 @@ function sequence(): Vm {
     }),
   )
 }
-it('同样输入保留未来并替换新状态，再前滚读到替换后的时钟', () => {
+it("retains the future on identical input and reads the replacement state's clock after rollforward", () => {
   const vm = sequence()
   go(vm, { kind: 'go', nested: { a: 1, b: 2 } })
   go(vm)
@@ -33,7 +33,7 @@ it('同样输入保留未来并替换新状态，再前滚读到替换后的时�
   expect(vm.rollforward()).toBe(true)
   expect(vm.history).toEqual({ back: 2, forward: 0 })
 })
-it('不同输入即使到达相同实例也丢弃旧未来', () => {
+it('discards the old future on different input even if it reaches the same instance', () => {
   const vm = sequence()
   go(vm)
   go(vm)
@@ -43,7 +43,7 @@ it('不同输入即使到达相同实例也丢弃旧未来', () => {
   expect(vm.history).toEqual({ back: 1, forward: 0 })
   expect(vm.rollforward()).toBe(false)
 })
-it('限时选择回滚后改用超时离开，后续记录丢弃', () => {
+it('discards later history when a timed choice expires after rollback', () => {
   const vm = Vm.start(
     options(program([node('choice', 'p.choice'), node('b', 'p.say'), node('c', 'p.say'), end]), {
       'p.say': say,
@@ -58,7 +58,7 @@ it('限时选择回滚后改用超时离开，后续记录丢弃', () => {
   expect(vm.history).toEqual({ back: 1, forward: 0 })
   expect(vm.rollforward()).toBe(false)
 })
-it('一个实例只比较第一次离开，重停靠期间不能前滚', () => {
+it('compares only the first departure from an instance and prevents rollforward while parked again', () => {
   const vm = Vm.start(
     options(program([node('a', 'p.repark'), node('b', 'p.say'), node('c', 'p.say'), end]), {
       'p.say': say,
@@ -81,7 +81,7 @@ it('一个实例只比较第一次离开，重停靠期间不能前滚', () => {
   go(vm, { kind: 'second-input-can-differ' })
   expect(vm.history).toEqual({ back: 1, forward: 1 })
 })
-it('相同离开原因但下一实例改变时丢弃未来', () => {
+it('discards the future when the next instance changes despite the same departure reason', () => {
   const vm = Vm.start(
     options(
       program([
@@ -109,7 +109,7 @@ it('相同离开原因但下一实例改变时丢弃未来', () => {
   go(vm)
   expect(vm.history).toEqual({ back: 1, forward: 0 })
 })
-it('读档不继承前滚历史，加载停靠后能建立独立回滚前滚链', () => {
+it('starts independent rollback and rollforward history at the loaded park', () => {
   const opts = options(program([node('a', 'p.say'), node('b', 'p.say'), end]), { 'p.say': say })
   const vm = Vm.start(opts)
   go(vm)
@@ -122,7 +122,7 @@ it('读档不继承前滚历史，加载停靠后能建立独立回滚前滚链'
   expect(restored.rollback()).toBe(true)
   expect(restored.rollforward()).toBe(true)
 })
-it('默认容量二百，计数等于连续成功调用次数', () => {
+it('defaults to 200 entries and counts consecutive successful history moves', () => {
   const vm = Vm.start(
     options(program([...Array.from({ length: 205 }, (_, i) => node(`s${i}`, 'p.say')), end]), {
       'p.say': say,

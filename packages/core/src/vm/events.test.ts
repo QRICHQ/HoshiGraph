@@ -28,7 +28,7 @@ function emit(vm: Vm, args: JsonValue[] = [], name = 'block'): void {
 }
 const say: CommandDefinition = { foreground: true, run: (c) => c.park(null), wake: (c) => c.done() }
 
-it('内联通配事件的铜钥匙参数与停靠数据经过 JSON 恢复后原样交给 handled', () => {
+it('preserves the bronze key argument and park data through JSON restore and passes both to handled for an inline wildcard event', () => {
   const seen: unknown[] = []
   const opts = options(
     program([
@@ -72,7 +72,7 @@ it('内联通配事件的铜钥匙参数与停靠数据经过 JSON 恢复后原�
   ])
 })
 
-it('匹配按具体参数、未触发 once、源码顺序排列并使用结构相等', () => {
+it('orders matches by specific arguments, unspent once handlers and source order using structural equality', () => {
   const seen: string[] = []
   const handlers = [
     handler('wild', [{ wildcard: true }], [], [{ name: 'once' }]),
@@ -98,7 +98,7 @@ it('匹配按具体参数、未触发 once、源码顺序排列并使用结构�
   expect(vm.state.blocks.once?.once).toBe(true)
 })
 
-it('if 在投递时用目标帧局部变量只读求值，handlers 按 IR 顺序每次回调刷新', () => {
+it('evaluates if read-only against target frame locals at delivery and refreshes handlers in IR order for each callback', () => {
   const views: unknown[] = []
   const h = handler(
     'once',
@@ -148,7 +148,7 @@ it('if 在投递时用目标帧局部变量只读求值，handlers 按 IR 顺序
   expect(vm.state.blocks.once?.once).toBe(true)
 })
 
-it('无匹配事件记录日志而不唤醒，死目标记录 dropped-event', () => {
+it('logs unmatched events without waking and records dropped-event for a dead target', () => {
   const logs: VmLogEntry[] = []
   let wakes = 0
   const vm = Vm.start(
@@ -173,7 +173,7 @@ it('无匹配事件记录日志而不唤醒，死目标记录 dropped-event', ()
   expect(logs.map((e) => e.kind)).toEqual(['unhandled-event', 'dropped-event'])
 })
 
-it('C2.8 处理器期间排队的两个事件保持先后顺序，嵌套处理器各保存自己的事件', () => {
+it("preserves the order of two events queued during a C2.8 handler and keeps each nested handler's event", () => {
   const seen: unknown[] = []
   const inner = node(
     'inner',
@@ -221,7 +221,7 @@ it('C2.8 处理器期间排队的两个事件保持先后顺序，嵌套处理�
   expect(seen).toEqual([['inner'], ['first'], ['inner2'], ['second'], ['inner3'], ['third']])
 })
 
-it('内联事件跨调用帧取消上层实例，保留 data，interrupt 不取消目标且不重挂载', () => {
+it('cancels intervening instances across call frames for an inline event, preserves data and keeps the interrupt target mounted', () => {
   const trace: string[] = []
   const block = node(
     'block',
@@ -289,7 +289,7 @@ it('内联事件跨调用帧取消上层实例，保留 data，interrupt 不取�
   expect(trace).toEqual(['mount', 'leaf:event', 'wrapper:event', 'unmount:leaf', 'unmount:wrapper'])
 })
 
-it('emit 沿调用帧向外查找最近声明实例，事务失败一并丢弃事件', () => {
+it('routes emit to the nearest declaring instance across call frames and discards the event on transaction failure', () => {
   let fail = true
   const leaf: CommandDefinition = {
     run(c) {
@@ -343,7 +343,7 @@ it.each([
   ['absent', [], 'HS6035'],
   ['use', [], 'HS6036'],
   ['use', [undefined], 'HS6023'],
-] as const)('emit 校验 %s：%s', (name, args, code) => {
+] as const)('rejects emit of %s with arguments %j and reports %s', (name, args, code) => {
   const vm = Vm.start(
     options(program([node('block', 'p.block'), end]), {
       'p.block': {
@@ -359,70 +359,76 @@ it.each([
   expect(vm.state.queue).toEqual([])
 })
 
-it.each([true, false])('UI emit 成为输入；过期、未声明与参数错误不停止 VM：dev=%s', (dev) => {
-  let ctx: MountContext | undefined
-  const logs: VmLogEntry[] = []
-  const opts = options(
-    program([
-      node('block', 'p.block', {}, { handlers: [handler('h')] }),
-      node('stay', 'p.say'),
-      end,
-    ]),
-    {
-      'p.block': {
-        events: { use: {} },
-        run: (c) => c.park(null),
-        wake: (c) => c.done(),
-        mount(c) {
-          ctx = c
+it.each([true, false])(
+  'routes UI emit as input and keeps the VM running for stale emits, undeclared events and invalid arguments with dev=%s',
+  (dev) => {
+    let ctx: MountContext | undefined
+    const logs: VmLogEntry[] = []
+    const opts = options(
+      program([
+        node('block', 'p.block', {}, { handlers: [handler('h')] }),
+        node('stay', 'p.say'),
+        end,
+      ]),
+      {
+        'p.block': {
+          events: { use: {} },
+          run: (c) => c.park(null),
+          wake: (c) => c.done(),
+          mount(c) {
+            ctx = c
+          },
         },
+        'p.say': say,
       },
-      'p.say': say,
-    },
-    { dev, host: { log: (e) => logs.push(e) } },
-  )
-  const vm = Vm.start(opts)
-  const before = vm.snapshot()
-  for (const fn of [() => ctx?.emit('absent'), () => ctx?.emit('use', 1)]) {
-    if (dev) expect(fn).toThrow(RuntimeError)
-    else fn()
-    expect(vm.snapshot()).toBe(before)
-    expect(vm.status).toBe('running')
-  }
-  ctx?.emit('use')
-  expect(vm.state.queue[0]).toMatchObject({
-    input: { kind: 'event', target: target(vm), name: 'use', args: [] },
-  })
-  vm.advance(0)
-  const after = vm.snapshot()
-  if (dev) expect(() => ctx?.emit('use')).toThrow(expect.objectContaining({ code: 'HS6024' }))
-  else ctx?.emit('use')
-  expect(vm.snapshot()).toBe(after)
-  expect(vm.status).toBe('running')
-  if (!dev)
-    expect(logs.map((e) => e.kind)).toEqual(['stale-context', 'stale-context', 'stale-context'])
-})
-
-it.each(['mount', 'unmount'] as const)('在 %s 中 emit 报 HS6025，已提交状态保留', (phase) => {
-  const def: CommandDefinition = {
-    events: { use: {} },
-    run: (c) => c.park(null),
-    wake: (c) => c.done(),
-    [phase](c: MountContext) {
-      c.emit('use')
-    },
-  }
-  const vm = Vm.start(options(program([node('block', 'p.block'), end]), { 'p.block': def }))
-  if (phase === 'unmount') {
-    vm.input({ kind: 'go' })
+      { dev, host: { log: (e) => logs.push(e) } },
+    )
+    const vm = Vm.start(opts)
+    const before = vm.snapshot()
+    for (const fn of [() => ctx?.emit('absent'), () => ctx?.emit('use', 1)]) {
+      if (dev) expect(fn).toThrow(RuntimeError)
+      else fn()
+      expect(vm.snapshot()).toBe(before)
+      expect(vm.status).toBe('running')
+    }
+    ctx?.emit('use')
+    expect(vm.state.queue[0]).toMatchObject({
+      input: { kind: 'event', target: target(vm), name: 'use', args: [] },
+    })
     vm.advance(0)
-  }
-  expect(vm.diagnostic?.code).toBe('HS6025')
-  expect(vm.state.queue).toEqual([])
-})
+    const after = vm.snapshot()
+    if (dev) expect(() => ctx?.emit('use')).toThrow(expect.objectContaining({ code: 'HS6024' }))
+    else ctx?.emit('use')
+    expect(vm.snapshot()).toBe(after)
+    expect(vm.status).toBe('running')
+    if (!dev)
+      expect(logs.map((e) => e.kind)).toEqual(['stale-context', 'stale-context', 'stale-context'])
+  },
+)
+
+it.each(['mount', 'unmount'] as const)(
+  'reports HS6025 for emit during %s and preserves committed state',
+  (phase) => {
+    const def: CommandDefinition = {
+      events: { use: {} },
+      run: (c) => c.park(null),
+      wake: (c) => c.done(),
+      [phase](c: MountContext) {
+        c.emit('use')
+      },
+    }
+    const vm = Vm.start(options(program([node('block', 'p.block'), end]), { 'p.block': def }))
+    if (phase === 'unmount') {
+      vm.input({ kind: 'go' })
+      vm.advance(0)
+    }
+    expect(vm.diagnostic?.code).toBe('HS6025')
+    expect(vm.state.queue).toEqual([])
+  },
+)
 
 it.each(['run', 'wake', 'cancel', 'mount', 'unmount', 'effect', 'log', 'function'] as const)(
-  '回调 %s 内重入 input/advance 抛 HS6034 且不改变状态',
+  'throws HS6034 for reentrant input/advance during %s without changing state',
   (phase) => {
     let vm: Vm
     let calls = 0
@@ -520,7 +526,7 @@ it.each(['run', 'wake', 'cancel', 'mount', 'unmount', 'effect', 'log', 'function
   },
 )
 
-it('每次 handled 再 emit 的同刻循环受步数限制，失败步保留队列', () => {
+it('bounds same-tick emit loops from handled by the step limit and preserves the queue on the failed step', () => {
   const vm = Vm.start(
     options(
       program([node('block', 'p.block', {}, { handlers: [handler('h')] }), end]),
@@ -549,7 +555,7 @@ it.each([
   { kind: 'event', target: 1, name: 'use', args: [] },
   { kind: 'event', target: 'i', name: null, args: [] },
   { kind: 'event', target: 'i', name: 'use', args: {} },
-])('事件输入只校验形状：%j', (input) => {
+])('validates only the shape of event input %j', (input) => {
   const vm = Vm.start(options(program([node('stay', 'p.say'), end]), { 'p.say': say }))
   vm.input(input)
   expect(vm.diagnostic?.code).toBe('HS6023')

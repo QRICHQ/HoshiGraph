@@ -28,7 +28,7 @@ it.each(['@flash red 0.1s', '@flash red 0.1s nowait', '@shake screen', '@sfx pin
     expect(diagnostics(`# start\nText{${command}}`).filter((d) => d.code === 'HS2304')).toEqual([])
   },
 )
-it('C4：空注册表不改变 CST，编译全部样例不会抛出或产生语法错误', () => {
+it('preserves the C4 CST with an empty registry and compiles all samples without exceptions or syntax errors', () => {
   for (const fixture of fixtures) {
     const result = compile({
       files: [{ path: fixture.name, text: fixture.text }],
@@ -42,7 +42,7 @@ it('C4：空注册表不改变 CST，编译全部样例不会抛出或产生语�
     expect(result.diagnostics.every((d) => /^HS2[123]/.test(d.code))).toBe(true)
   }
 })
-it('未知指令仅诊断名字，不检查其参数、修饰符和正文', () => {
+it('diagnoses only the name of an unknown instruction and skips its arguments, modifiers and body', () => {
   const result = diagnostics(
     '# start\n@missing.plugin bad=$(unknown) [not_registered]\n    @also_missing a=2',
   )
@@ -50,7 +50,7 @@ it('未知指令仅诊断名字，不检查其参数、修饰符和正文', () =
   expect(result[0]?.message).toContain('plugin missing is missing')
   expect(result[0]?.range).toEqual({ start: 9, end: 23 })
 })
-it('多插件短名歧义列出候选，全称和显式别名可用', () => {
+it('lists candidates for ambiguous plugin short names and accepts qualified names and explicit aliases', () => {
   const plugins: PluginSchemas[] = [
     { id: 'a', version: '1', commands: { show: {} } },
     { id: 'b', version: '2', commands: { show: {} } },
@@ -67,7 +67,7 @@ it('多插件短名歧义列出候选，全称和显式别名可用', () => {
   expect(program.labels.start?.body.map((n) => n.op)).toEqual(['a.show', 'b.show'])
   expect(program.plugins).toEqual({ a: '1', b: '2' })
 })
-it('解析有错时仍执行 lowering 和 binding；错误时 compile 不返回 program', () => {
+it('runs lowering and binding after parse errors and omits program from failed compilation results', () => {
   const result = compile({
     files: [{ path: 'a', text: '# start\n@wait "unterminated\n@unknown\n@else' }],
     env: testEnvironment(),
@@ -77,12 +77,12 @@ it('解析有错时仍执行 lowering 和 binding；错误时 compile 不返回 
     expect.arrayContaining(['HS1009', 'HS2002', 'HS2101', 'HS2104']),
   )
 })
-it('重复诊断按文件、区间和代码消重，修饰符范围只包含名字', () => {
+it('deduplicates diagnostics by file, range and code and limits modifier ranges to their names', () => {
   const result = diagnostics('# start\n@end [mystery]')
   expect(result).toHaveLength(1)
   expect(result[0]?.range).toEqual({ start: 14, end: 21 })
 })
-it('属性行与命名参数合并；重名、未知属性和非裸标志报错', () => {
+it('merges property lines with named arguments and rejects duplicate names, unknown properties and non-bare flags', () => {
   const program = compiled(
     '# start\n@room r\n    @hotspot h\n        area=rect(1,2,3,4)\n        cursor=back',
   )
@@ -98,7 +98,7 @@ it('属性行与命名参数合并；重名、未知属性和非裸标志报错'
   ])
     expect(diagnostics(`# start\n${source}`).some((d) => d.code === code)).toBe(true)
 })
-it('参数支持显式命名位置参数、介词、等待标志以及响应式订阅', () => {
+it('accepts explicitly named positional arguments, prepositions, wait flags and reactive subscriptions', () => {
   const program = compiled(
     '@state\n    x = true\n# start\n@scene background=room with fade(1s) nowait\n@room r\n    @hotspot h\n        sprite=$(x ? "a" : "b")',
   )
@@ -113,7 +113,7 @@ it('参数支持显式命名位置参数、介词、等待标志以及响应式�
   expect(diagnostics('# start\n@scene a wait nowait').some((d) => d.code === 'HS2128')).toBe(true)
   expect(diagnostics('# start\n@scene a b').some((d) => d.code === 'HS2109')).toBe(true)
 })
-it('角色属性互斥、角色动作、普通动作与资源存在性校验', () => {
+it('checks mutually exclusive character attributes, character motions, actions and resource existence', () => {
   expect(diagnostics('# start\nhina.smile.blush: text').some((d) => d.code === 'HS2214')).toBe(true)
   const node = firstNode(compiled('# start\nhina.uniform.smile ~fidget: text{~peek}'))
   expect(node.args.motions).toEqual({ list: [{ call: 'fidget', args: [] }] })
@@ -124,7 +124,7 @@ it('角色属性互斥、角色动作、普通动作与资源存在性校验', (
   })
   expect(result.diagnostics.some((d) => d.code === 'HS2217')).toBe(true)
 })
-it('候选说话人的旁白回退保留前缀空格，后续内容仍解码', () => {
+it('preserves prefix whitespace on narrator fallback for a candidate speaker and decodes the remaining content', () => {
   const result = compile({
     files: [{ path: 'a', text: '# start\n时间 as "未知" ~jump：  现在{{x}}' }],
     env: testEnvironment(),
@@ -134,7 +134,7 @@ it('候选说话人的旁白回退保留前缀空格，后续内容仍解码', (
     text: [{ text: '时间 as "未知" ~jump：  现在{x}' }],
   })
 })
-it('事件只能属于直接所有者，通配与参数按事件 schema 绑定', () => {
+it("binds event wildcards and arguments against the immediate owner's event schema", () => {
   const node = firstNode(
     compiled('# start\n@room r\n    @hotspot h\n        @on use * [once]\n            @end'),
   )
@@ -153,7 +153,7 @@ it('事件只能属于直接所有者，通配与参数按事件 schema 绑定',
     true,
   )
 })
-it('内联指令不携带 id 或 sig，插件使用记录包括标签、动作、函数', () => {
+it('omits id and sig from inline instructions and tracks plugin use by tags, actions and functions', () => {
   const program = compiled('# start\n$ give("x")\nhina: {glitch}x{/glitch}{~jump}{@flash red 0.1s}')
   expect(program.plugins).toEqual({
     effects: '1.0.0',
@@ -166,7 +166,7 @@ it('内联指令不携带 id 或 sig，插件使用记录包括标签、动作�
     command: { op: 'stage.flash', args: { color: { lit: 'red' }, duration: { lit: 100 } } },
   })
 })
-it('内部绑定保留迁移 subject，compile 完成公开 IR 的身份分配', () => {
+it('retains the migration subject during binding and assigns public IR identities during compile', () => {
   const result = bind([lower({ path: 'a', root: parse('# start\n@end').root }).ast], {
     registry: createRegistry([]),
     characters: {},
@@ -178,7 +178,7 @@ it('内部绑定保留迁移 subject，compile 完成公开 IR 的身份分配',
   expect(result.subjects).toMatchObject([{ kind: 'node', target: node }])
   expect(firstNode(compiled('# start\n@end')).id).not.toBe('')
 })
-it('函数参数个数、成员调用以及常量默认值均被检查', () => {
+it('checks function arity, member calls and constant defaults', () => {
   for (const [statement, code] of [
     ['$ random(1)', 'HS2212'],
     ['$ missing()', 'HS2204'],
@@ -192,13 +192,13 @@ it('函数参数个数、成员调用以及常量默认值均被检查', () => {
   expect(program.persistent).toEqual({ b: 'ok' })
   expect(program.data).toEqual({ c: 'c.yaml' })
 })
-it('未使用的插件不会进入 IR', () => {
+it('omits unused plugins from the IR', () => {
   expect(firstNode(compiled('# start\n@end')).op).toBe('core.end')
   expect(compiled('# start\n@end').plugins).toEqual({})
   expect(samplePlugins.length).toBeGreaterThan(0)
 })
 
-it('内联控制流遵守所在循环或插件块上下文', () => {
+it('applies the enclosing loop or plugin block context to inline control flow', () => {
   expect(
     diagnostics(
       '# start\n@for x in ([1])\n    text{@continue}\n@debate topic\n    text{@resolve done}',
@@ -211,7 +211,7 @@ it('内联控制流遵守所在循环或插件块上下文', () => {
   ])
   compiled('# start\ntext{@inline}', env)
 })
-it('属性互斥跨角色路径和 attrs 参数检查，原型属性不是参数', () => {
+it('checks attribute conflicts across character paths and attrs arguments and excludes prototype properties from parameters', () => {
   expect(
     diagnostics('# start\n@say "x" speaker=hina.smile attrs=[blush]').some(
       (d) => d.code === 'HS2214',
@@ -219,7 +219,7 @@ it('属性互斥跨角色路径和 attrs 参数检查，原型属性不是参数
   ).toBe(true)
   expect(diagnostics('# start\n@end constructor=1').some((d) => d.code === 'HS2103')).toBe(true)
 })
-it('data 命名参数可声明全局，文件名不允许动态表达式，常量允许嵌套负号', () => {
+it('declares globals through named data arguments, rejects dynamic filenames and accepts nested negation in constants', () => {
   const program = compiled(
     '@data name=visitors file="visitors.yaml"\n@state\n    x = -(-2)\n# start\n@title "{$visitors}"',
   )
@@ -231,7 +231,7 @@ it('data 命名参数可声明全局，文件名不允许动态表达式，常�
 })
 
 it.each(['none', 'raw', 'script', 'clauses'] as const)(
-  'property 参数适用于所有块体类型：%s',
+  'accepts property arguments for block body type %s',
   (body) => {
     const env = testEnvironment([
       {
@@ -255,7 +255,7 @@ it.each(['none', 'raw', 'script', 'clauses'] as const)(
     expect(duplicate.diagnostics.map((d) => d.code)).toEqual(['HS2112'])
   },
 )
-it('重构后的 core 标签参数路径支持命名调用并保持通用 label 类型限制', () => {
+it('supports named calls through core label parameters and preserves generic label type restrictions', () => {
   const node = firstNode(compiled('# start\n@call target=other(1)\n# other(p)'))
   expect(node.args).toEqual({
     args: { list: [{ lit: 1 }] },

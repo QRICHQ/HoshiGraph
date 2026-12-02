@@ -7,33 +7,36 @@ import { Vm } from './vm'
 const protoKey = '__proto__'
 const constructorKey: string = 'constructor'
 
-it.each([true, false])('Immer 空原型、constructor、冻结和结构共享：dev=%s', (dev) => {
-  const immer = new Immer({ autoFreeze: dev })
-  const base: Record<string, { n: number }> = Object.assign(
-    Object.create(null),
-    JSON.parse('{"__proto__":{"n":1},"constructor":{"n":1},"stable":{"n":0}}'),
-  )
-  const next = immer.produce(base, (draft: typeof base) => {
-    const proto = draft[protoKey]
-    if (proto) proto.n++
-    const ctor = draft[constructorKey]
-    if (ctor) ctor.n++
-  })
-  expect(Object.getPrototypeOf(next)).toBeNull()
-  expect(next[protoKey]?.n).toBe(2)
-  expect(base[protoKey]?.n).toBe(1)
-  expect(next.stable).toBe(base.stable)
-  expect(Object.isFrozen(next)).toBe(dev)
-  const restored: typeof base = JSON.parse(JSON.stringify(next))
-  const nested = immer.produce(restored, (draft: typeof restored) => {
-    const proto = draft[protoKey]
-    if (proto) proto.n++
-    delete draft[constructorKey]
-  })
-  expect(nested[protoKey]?.n).toBe(3)
-  expect(Object.hasOwn(nested, 'constructor')).toBe(false)
-})
-it('脚本 __proto__ 根与路径赋值经历 JSON 恢复仍作为普通键', () => {
+it.each([true, false])(
+  'preserves null prototypes, constructor keys, freezing and structural sharing with Immer when dev=%s',
+  (dev) => {
+    const immer = new Immer({ autoFreeze: dev })
+    const base: Record<string, { n: number }> = Object.assign(
+      Object.create(null),
+      JSON.parse('{"__proto__":{"n":1},"constructor":{"n":1},"stable":{"n":0}}'),
+    )
+    const next = immer.produce(base, (draft: typeof base) => {
+      const proto = draft[protoKey]
+      if (proto) proto.n++
+      const ctor = draft[constructorKey]
+      if (ctor) ctor.n++
+    })
+    expect(Object.getPrototypeOf(next)).toBeNull()
+    expect(next[protoKey]?.n).toBe(2)
+    expect(base[protoKey]?.n).toBe(1)
+    expect(next.stable).toBe(base.stable)
+    expect(Object.isFrozen(next)).toBe(dev)
+    const restored: typeof base = JSON.parse(JSON.stringify(next))
+    const nested = immer.produce(restored, (draft: typeof restored) => {
+      const proto = draft[protoKey]
+      if (proto) proto.n++
+      delete draft[constructorKey]
+    })
+    expect(nested[protoKey]?.n).toBe(3)
+    expect(Object.hasOwn(nested, 'constructor')).toBe(false)
+  },
+)
+it('treats __proto__ as an ordinary script assignment root and path key across JSON restore', () => {
   const ir = compiled(
     '@state\n    __proto__ = 0\n    constructor = 0\n@persistent\n    endings = {}\n# start\n$ __proto__ = 1\n$ constructor = 1\n暂停\n$ __proto__ += 1\n$ endings["__proto__"] = true\n@end',
   )
@@ -49,27 +52,30 @@ it('脚本 __proto__ 根与路径赋值经历 JSON 恢复仍作为普通键', ()
   expect(Object.hasOwn(restored.persistent.vars.endings as object, '__proto__')).toBe(true)
   expect(JSON.stringify(restored.persistent.vars.endings)).toBe('{"__proto__":true}')
 })
-it.each([true, false])('插件直接替换 __proto__ 报 HS6，事务与原型保持原状：dev=%s', (dev) => {
-  const commands: Record<string, CommandDefinition> = {
-    'p.cmd': {
-      run(c) {
-        c.update('vars', (v) => {
-          v.other = 1
-          v[protoKey] = { changed: true }
-        })
-        return c.done()
+it.each([true, false])(
+  'reports HS6 for direct plugin replacement of __proto__ and preserves the transaction state and prototype with dev=%s',
+  (dev) => {
+    const commands: Record<string, CommandDefinition> = {
+      'p.cmd': {
+        run(c) {
+          c.update('vars', (v) => {
+            v.other = 1
+            v[protoKey] = { changed: true }
+          })
+          return c.done()
+        },
       },
-    },
-  }
-  const state = JSON.parse('{"__proto__":{"n":1},"other":0}')
-  const vm = Vm.start(options(program([node('p', 'p.cmd'), end], state), commands, { dev }))
-  expect(vm.status).toBe('halted')
-  expect(vm.diagnostic?.code).toBe('HS6021')
-  expect(vm.diagnostic?.message).toContain('Object.setPrototypeOf')
-  expect(vm.state.vars).toEqual(state)
-  expect(Object.getPrototypeOf(vm.state.vars)).toBe(Object.prototype)
-})
-it('切片、局部变量和块 id 的 __proto__ 内部写入安全', () => {
+    }
+    const state = JSON.parse('{"__proto__":{"n":1},"other":0}')
+    const vm = Vm.start(options(program([node('p', 'p.cmd'), end], state), commands, { dev }))
+    expect(vm.status).toBe('halted')
+    expect(vm.diagnostic?.code).toBe('HS6021')
+    expect(vm.diagnostic?.message).toContain('Object.setPrototypeOf')
+    expect(vm.state.vars).toEqual(state)
+    expect(Object.getPrototypeOf(vm.state.vars)).toBe(Object.prototype)
+  },
+)
+it('safely writes __proto__ internally for slices, locals and block ids', () => {
   const ir = program([
     node('__proto__', 'p.block', {}, { result: '__proto__', body: [] }),
     node('check', 'p.check'),
@@ -98,7 +104,7 @@ it('切片、局部变量和块 id 的 __proto__ 内部写入安全', () => {
   expect(vm.state.blocks[protoKey]?.state).toEqual({ n: 1 })
   expect(vm.state.fibers[0]?.frames[0]?.locals[protoKey]).toBe(3)
 })
-it('更新保留未改子树共享，旧快照不受后续更新影响', () => {
+it('shares unchanged subtrees on update and isolates old snapshots from later updates', () => {
   const commands: Record<string, CommandDefinition> = {
     'p.cmd': {
       run: (c) => c.park(null),
@@ -120,7 +126,7 @@ it('更新保留未改子树共享，旧快照不受后续更新影响', () => {
   expect(vm.state.vars.n).toBe(2)
   expect(vm.state.vars.stable).toBe(old.state.vars.stable)
 })
-it('空原型变量通过 ctx.update 和 JSON 存读档后保留数据', () => {
+it('preserves null-prototype variable data through ctx.update and a JSON save and load', () => {
   const vars = Object.assign(
     Object.create(null),
     JSON.parse('{"__proto__":{"n":1},"constructor":{"n":2}}'),

@@ -6,7 +6,7 @@ import { compiled, firstNode } from '../test-support'
 import { canonicalJson, fnv1a64 } from './hash'
 import { locate } from './source-map'
 
-it('FNV-1a 使用 UTF-8 字节并产生 16 位十六进制，JSON 递归排序', () => {
+it('hashes UTF-8 bytes with FNV-1a into 16 hex digits and sorts JSON keys recursively', () => {
   expect(fnv1a64('')).toBe('cbf29ce484222325')
   expect(fnv1a64('a')).toBe('af63dc4c8601ec8c')
   expect(fnv1a64('foobar')).toBe('85944171f73967e8')
@@ -20,13 +20,13 @@ it('FNV-1a 使用 UTF-8 字节并产生 16 位十六进制，JSON 递归排序',
     '{"a":null,"z":[{"a":true,"b":1}]}',
   )
 })
-it('插入兄弟语句、标签改名、台词修改不影响执行签名', () => {
+it('preserves execution signatures across sibling insertions, label renames and dialogue edits', () => {
   const original = firstNode(compiled('# start\n原文'))
   const edited = compiled('# renamed\n前插\n修改')
   expect(edited.labels.renamed?.body[1]?.sig).toBe(original.sig)
   expect(edited.labels.renamed?.body[1]?.id).not.toBe(original.id)
 })
-it('text 类型的动态表达式也不计入签名，普通 string 数据计入', () => {
+it('excludes dynamic text expressions from signatures and includes ordinary string data', () => {
   const a = firstNode(compiled('# start\n@title "{$1}"'))
   const b = firstNode(compiled('# start\n@title $(2)'))
   expect(a.sig).toBe(b.sig)
@@ -34,7 +34,7 @@ it('text 类型的动态表达式也不计入签名，普通 string 数据计入
     firstNode(compiled(`# start\n@play code_lock answer="${answer}"`)).sig
   expect(play('1234')).not.toBe(play('5678'))
 })
-it('插件默认值和版本更新不改变签名，默认值不进入 IR', () => {
+it('preserves signatures across plugin default and version changes and omits defaults from IR', () => {
   const plugin = (defaultValue: number): PluginSchemas => {
     const args = { amount: { type: 'number' as const, default: defaultValue } }
     const schema: CommandSchema = { args }
@@ -45,7 +45,7 @@ it('插件默认值和版本更新不改变签名，默认值不进入 IR', () =
   expect(a.args).toEqual({})
   expect(a.sig).toBe(b.sig)
 })
-it('非文本参数、修饰符、等待覆盖、结果名和条件改变签名', () => {
+it('changes signatures for edits to non-text arguments, modifiers, wait overrides, result names and conditions', () => {
   const sig = (text: string): string => firstNode(compiled(`# start\n${text}`)).sig
   expect(sig('@wait 1s')).not.toBe(sig('@wait 2s'))
   expect(sig('-> start')).not.toBe(sig('-> start [reset]'))
@@ -53,7 +53,7 @@ it('非文本参数、修饰符、等待覆盖、结果名和条件改变签名'
   expect(sig('@play inspect as x')).not.toBe(sig('@play inspect as y'))
   expect(sig('@if true')).not.toBe(sig('@if false'))
 })
-it('槽位路径只包含祖先 op 和槽种类，不包含下标、ID 或标签', () => {
+it('includes only ancestor ops and slot kinds in slot paths and omits indices, IDs and labels', () => {
   const body = firstNode(compiled('# start\n@nvl\n    @end')).body?.[0]?.sig
   const branch = firstNode(compiled('# start\n@if true\n    @end')).branches?.[0]?.body[0]?.sig
   const item = firstNode(compiled('# start\n@choice\n    - a\n        @end')).items?.[0]?.body[0]
@@ -70,12 +70,12 @@ it('槽位路径只包含祖先 op 和槽种类，不包含下标、ID 或标签
     ?.body[0]?.sig
   expect(otherBranch).toBe(branch)
 })
-it('文本选项的文字修改不改变节点签名', () => {
+it('preserves node signatures when text option wording changes', () => {
   expect(firstNode(compiled('# start\n@choice\n    - a')).sig).toBe(
     firstNode(compiled('# start\n@choice\n    - b')).sig,
   )
 })
-it('locate 使用半开头部区间，优先返回最内层分支、子项和处理器', () => {
+it('uses half-open header ranges in locate and favors the innermost branch, item or handler', () => {
   const source =
     '# start\n@if true // comment\n    @choice\n        - 🌟选项\n            @end\n        @on timeout\n            @end'
   const program = compiled(source)
@@ -91,7 +91,7 @@ it('locate 使用半开头部区间，优先返回最内层分支、子项和处
   expect(locate(program, 'test.hoshi', source.length)).toBeUndefined()
   expect(conditional.src).toEqual({ f: 0, s: 8, e: 16 })
 })
-it('文件排序及对象顺序确定，IR 往返 JSON 后无损', () => {
+it('orders files and objects deterministically and round-trips IR losslessly through JSON', () => {
   const files = [
     { path: 'b', text: '# b\n@end' },
     { path: 'a', text: '# a\n@end' },

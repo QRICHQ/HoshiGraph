@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { loadConfig } from './config'
 import { tempProject, write } from './test-support'
 
-it('配置接受并保留 migrate 函数', async () => {
+it('accepts and preserves a migrate function in the config', async () => {
   const location = await tempProject()
   await write(
     location.root,
@@ -14,7 +14,7 @@ it('配置接受并保留 migrate 函数', async () => {
   expect(typeof result.config?.migrate).toBe('function')
 })
 it.each(['null', 'undefined', 'false', '1', "'migrate'", '{}', '[]'])(
-  'migrate 非函数 %s 按 D87 报已知字段错误',
+  'reports a known-field error under D87 for non-function migrate value %s',
   async (value) => {
     const location = await tempProject()
     await write(location.root, 'hoshi.config.ts', `export default { migrate: ${value} }`)

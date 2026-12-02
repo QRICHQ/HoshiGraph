@@ -4,7 +4,7 @@ import type { JsonObject } from './state'
 import { end, lit, loadVm, node, options, program } from './test-support'
 import { Vm } from './vm'
 
-it('所有 IR 参数形状转换，内联命令只作为数据保留', () => {
+it('converts every IR argument shape and retains inline commands only as data', () => {
   const seen: unknown[] = []
   const commands: Record<string, CommandDefinition> = {
     'p.cmd': {
@@ -71,7 +71,7 @@ it('所有 IR 参数形状转换，内联命令只作为数据保留', () => {
     },
   ])
 })
-it('text schema 的表达式写法也使用只读求值而不保存', () => {
+it('evaluates expression arguments for a text schema as read-only without storing them', () => {
   let seen: unknown
   const cmd: CommandDefinition = {
     args: { title: { type: 'text' } },
@@ -94,7 +94,7 @@ it('text schema 的表达式写法也使用只读求值而不保存', () => {
   )
   expect(bad.diagnostic?.code).toBe('HS6010')
 })
-it('参数中的 wildcard 是内部错误', () => {
+it('reports an internal error for a wildcard in an argument', () => {
   const vm = Vm.start(
     options(program([node('p', 'p.cmd', { invalid: { wildcard: true } }), end]), { 'p.cmd': {} }),
   )

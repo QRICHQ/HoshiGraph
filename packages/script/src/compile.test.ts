@@ -8,7 +8,7 @@ import { testEnvironment } from './test-environment'
 import { applyLocks, fixtures, lockEntries } from './test-support'
 
 it.each(['01-galgame', '02-trial', '03-escape-room', '04-impostor'])(
-  '压测样例编译并匹配 IR 快照：%s',
+  'compiles the stress fixture and matches its IR snapshot for %s',
   (sample) => {
     const files = fixtures
       .filter((f) => f.name.startsWith(sample))
@@ -48,7 +48,7 @@ it.each(['01-galgame', '02-trial', '03-escape-room', '04-impostor'])(
 )
 
 it.each(['01-galgame', '02-trial', '03-escape-room', '04-impostor'])(
-  '压测入口不能贯穿段落：%s',
+  'prevents the stress fixture entry from falling through a label for %s',
   (sample) => {
     const entry = sample === '02-trial' ? 'trial_start' : 'start'
     const result = compile({

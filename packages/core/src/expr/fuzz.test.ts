@@ -5,7 +5,7 @@ import { type EvalEnv, evaluate } from './evaluate'
 import { SeededRandom } from './random'
 import { isJsonValue } from './values'
 
-it('固定种子的随机表达式树只产生 JSON 或 HS6 错误且结果与计数确定', () => {
+it('evaluates seeded random expression trees to JSON or HS6 errors with deterministic results and draw counts', () => {
   const source = new SeededRandom({ seed: 20261027, counter: 0 })
   const values: JsonValue[] = [
     null,

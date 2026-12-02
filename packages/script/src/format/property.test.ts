@@ -3,7 +3,7 @@ import { compile } from '../compile'
 import { testEnvironment } from '../test-environment'
 import { fixtures, formatProperties, mutatedSources, semanticIR } from '../test-support'
 
-it('复用解析器种子变异：不抛出、幂等、F1、F2，成功编译输入的 IR 不变', () => {
+it('reuses seeded parser mutations without throwing, preserves idempotence, F1 and F2 and keeps IR stable for compilable inputs', () => {
   const seed = 0x48534849
   const env = testEnvironment()
   let iteration = 0
@@ -25,7 +25,7 @@ it('复用解析器种子变异：不抛出、幂等、F1、F2，成功编译输
   }
 }, 60000)
 
-it('半截 UTF-16、极深块和超长行不抛出且保持结构', () => {
+it('preserves structure without throwing on unpaired UTF-16 surrogates, deeply nested blocks and long lines', () => {
   for (const text of [
     '\u0000\uffff\ud800\udc00',
     '@',

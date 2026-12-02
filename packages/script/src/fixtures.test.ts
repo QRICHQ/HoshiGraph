@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { debugDump, parse, print, type SyntaxKind, SyntaxNode } from './index'
 import { clean, descendants, fixtures } from './test-support'
 
-describe('文档夹具与 C4', () => {
-  it('覆盖四个目录的全部五个文件', () => {
+describe('document fixtures and C4', () => {
+  it('covers all five files in the four directories', () => {
     expect(fixtures).toHaveLength(5)
   })
   for (const fixture of fixtures) {
@@ -16,7 +16,7 @@ describe('文档夹具与 C4', () => {
         fileURLToPath(new URL(`./__snapshots__/${fixture.name}.cst.txt`, import.meta.url)),
       )
     })
-    it(`${fixture.name}：所有非行级节点区间紧凑`, () => {
+    it(`keeps non-line node ranges tight in ${fixture.name}`, () => {
       const root = clean(fixture.text)
       const lineKinds = new Set<SyntaxKind>([
         'LabelLine',
@@ -43,7 +43,7 @@ describe('文档夹具与 C4', () => {
         }
       }
     })
-    it(`${fixture.name}：CRLF 与 BOM`, () => {
+    it(`preserves CRLF and BOM in ${fixture.name}`, () => {
       const text = `\uFEFF${fixture.text.replaceAll('\n', '\r\n')}`
       const root = clean(text)
       expect(root.children()[0]?.kind).toBe('Bom')

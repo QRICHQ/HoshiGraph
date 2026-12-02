@@ -14,7 +14,7 @@ function env(): EvalEnv {
     random: new SeededRandom({ seed: 0, counter: 0 }),
   }
 }
-it('对象新键及数字键写入，数组只能修改已有元素，保持结构共享', () => {
+it('writes new and numeric object keys, updates only existing array elements and preserves structural sharing', () => {
   const sibling = { keep: [1] }
   const root = { list: [1, 2], sibling }
   const value = assignPath(root, ['list', 1], 3) as typeof root
@@ -39,13 +39,13 @@ it.each<[JsonValue, (string | number)[], string]>([
   [{}, ['a', 'x'], 'HS6005'],
   [{ a: 'text' }, ['a', 0], 'HS6005'],
   [null, ['x'], 'HS6005'],
-])('写入 %j 的路径 %j 失败时不修改输入', (root, path, expected) => {
+])('leaves %j unchanged when writing to path %j fails', (root, path, expected) => {
   const before = JSON.stringify(root)
   expect(() => assignPath(root, path, 7)).toThrow(expect.objectContaining({ code: expected }))
   expect(JSON.stringify(root)).toBe(before)
 })
 it.each(['__proto__', 'constructor', 'hasOwnProperty'])(
-  '特殊键 %s 可以创建并沿已有路径写入',
+  'creates the special key %s and writes through its existing path',
   (key) => {
     const root = assignPath({}, [key], { x: 1 })
     const changed = assignPath(root, [key, 'x'], 2)
@@ -55,12 +55,12 @@ it.each(['__proto__', 'constructor', 'hasOwnProperty'])(
     expect(() => assignPath({}, [key, 'x'], 2)).toThrow(RuntimeError)
   },
 )
-it.each(['local', 'data'] as const)('赋值目标不能以 %s 为根', (scope) => {
+it.each(['local', 'data'] as const)('rejects %s as an assignment root', (scope) => {
   expect(() => resolveTarget({ index: { var: 'x', scope }, at: { lit: 0 } }, env())).toThrow(
     expect.objectContaining({ code: 'HS6016' }),
   )
 })
-it('目标只计算下标，支持两种可写作用域并拒绝其他根与键类型', () => {
+it('evaluates only target subscripts, accepts both writable scopes and rejects other roots and key types', () => {
   const e = env()
   e.read = vi.fn(() => null)
   expect(resolveTarget({ index: { var: 'x', scope: 'state' }, at: { lit: 2 } }, e)).toEqual({
@@ -78,7 +78,7 @@ it('目标只计算下标，支持两种可写作用域并拒绝其他根与键�
       expect.objectContaining({ code: 'HS6006' }),
     )
 })
-it('所有下标先于右侧且从左到右求值，复合赋值只读取根一次', () => {
+it('evaluates all subscripts left to right before the right operand and reads a compound assignment root once', () => {
   const e = env()
   const reference = new SeededRandom({ seed: 0, counter: 0 })
   const expected = [reference.next(), reference.next(), reference.next()]

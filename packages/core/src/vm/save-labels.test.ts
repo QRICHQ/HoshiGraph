@@ -27,7 +27,7 @@ function renamed(locks: LockInput[], renames: LabelRename[]): LockInput[] {
   }))
 }
 it.each(['direct', 'chain', 'local', 'missing'] as const)(
-  '旧锁记录的段落改名与位置恢复：%s',
+  'uses label rename records from the old lock to resolve saved positions for %s',
   (mode) => {
     const local = mode === 'local'
     const original = build(local ? '# old\n@end\n## x\n旧台词\n@end' : '# old\n旧台词\n@end')
@@ -69,7 +69,7 @@ it.each(['direct', 'chain', 'local', 'missing'] as const)(
     }
   },
 )
-it('新增段落参数必须存在于 own locals，否则不可重启', () => {
+it('requires new label parameters to be own properties of locals before allowing restart', () => {
   const original = build('# start\n台词\n@end')
   const changed = build('# start(constructor)\n台词\n@end', original.locks)
   const plugin = stubs()
@@ -81,7 +81,7 @@ it('新增段落参数必须存在于 own locals，否则不可重启', () => {
   expect(result.report.issues).toMatchObject([{ reason: 'params', depth: null, node: null }])
   expect(result).not.toHaveProperty('restart')
 })
-it('重启仅保留标签参数，丢弃循环变量与 as 结果并保留下层帧', () => {
+it('keeps only label parameters on restart, discards loop variables and as results and preserves lower frames', () => {
   const text =
     '@state\n    xs = [1]\n# start\n@call sub("参数")\n@end\n# sub(p)\n开头\n@play code_lock digits=4 answer="0614" as answer\n@for i in xs\n    循环中的台词'
   const original = build(text)
@@ -104,7 +104,7 @@ it('重启仅保留标签参数，丢弃循环变量与 as 结果并保留下层
     changed.program.labels.sub?.body[0]?.id,
   )
 })
-it('改名纯函数遵守现存优先、首记录优先、局部跟随、显式局部与环安全', () => {
+it('prefers existing labels and the first rename record, follows parent renames for locals, honors explicit local renames and handles cycles', () => {
   const records = [
     { from: 'a', to: 'b' },
     { from: 'a', to: 'c' },
@@ -121,7 +121,7 @@ it('改名纯函数遵守现存优先、首记录优先、局部跟随、显式�
   expect(renameLabel('x', exists, records)).toBe('x')
   expect(renameLabel('unknown', exists, records)).toBe('unknown')
 })
-it('编译合并全部锁的改名记录，按收集顺序去重；无锁为空', () => {
+it('merges rename records from all locks in collection order, removes duplicates and returns an empty list without locks', () => {
   const lock = (records: LabelRename[]): LockFile => ({
     version: 1,
     labels: {},

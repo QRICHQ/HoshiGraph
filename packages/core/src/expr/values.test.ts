@@ -3,20 +3,24 @@ import { expect, it } from 'vitest'
 import { isJsonValue as publicCoreIsJsonValue } from '../index'
 import { equal, isJsonValue, toText, truthy } from './values'
 
-it.each<[JsonValue, string]>([
-  [12, '12'],
-  [0.1 + 0.2, '0.30000000000000004'],
-  [-0, '0'],
-  [true, 'true'],
-  [false, 'false'],
-  [null, 'null'],
-  ['中文', '中文'],
-  [{ z: [null, { b: 2, a: 1 }], a: false }, '{"a":false,"z":[null,{"a":1,"b":2}]}'],
-  [{ '10': 1, '2': 2, '1': 3 }, '{"1":3,"10":1,"2":2}'],
-])('统一转为文字：%j', (value, expected) => {
+it.each<[string, JsonValue, string]>([
+  ['an integer', 12, '12'],
+  ['a floating-point sum', 0.1 + 0.2, '0.30000000000000004'],
+  ['negative zero', -0, '0'],
+  ['true', true, 'true'],
+  ['false', false, 'false'],
+  ['null', null, 'null'],
+  ['a Unicode string', '中文', '中文'],
+  [
+    'a nested object',
+    { z: [null, { b: 2, a: 1 }], a: false },
+    '{"a":false,"z":[null,{"a":1,"b":2}]}',
+  ],
+  ['numeric object keys', { '10': 1, '2': 2, '1': 3 }, '{"1":3,"10":1,"2":2}'],
+])('converts %s to text consistently', (_name, value, expected) => {
   expect(toText(value)).toBe(expected)
 })
-it('共享引用不是循环，空容器是真值，相等忽略对象键序', () => {
+it('accepts shared references, treats empty containers as truthy and ignores object key order in equality', () => {
   const shared = { x: 1 }
   expect(isJsonValue([shared, shared])).toBe(true)
   expect(isJsonValue(Object.assign(Object.create(null), { x: [1] }))).toBe(true)
@@ -27,7 +31,7 @@ it('共享引用不是循环，空容器是真值，相等忽略对象键序', (
   expect(equal(null, {})).toBe(false)
   expect(equal({ z: [], a: {} }, { a: {}, z: [] })).toBe(true)
 })
-it('JSON 检查不执行访问器并拒绝隐藏数据、符号键和数组附加字段', () => {
+it('validates JSON without invoking accessors and rejects hidden data, symbol keys and extra array fields', () => {
   let reads = 0
   expect(
     isJsonValue({
@@ -55,7 +59,7 @@ it('JSON 检查不执行访问器并拒绝隐藏数据、符号键和数组附�
   ).toBe(false)
 })
 
-it('script 和 core 的公共 JSON 校验导出是同一个函数', () => {
+it('exports the same JSON validator from script and core', () => {
   expect(publicCoreIsJsonValue).toBe(scriptIsJsonValue)
   expect(isJsonValue).toBe(scriptIsJsonValue)
 })

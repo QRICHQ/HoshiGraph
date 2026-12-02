@@ -8,7 +8,7 @@ async function character(text: string, name = 'hina') {
   await write(root, file, text)
   return loadCharacters(root, [file])
 }
-it('有效角色保留显示名并投影组和动作名，忽略描述字段', async () => {
+it('preserves character display names, projects group and motion names and ignores description fields', async () => {
   expect(
     await character(
       'name: 日菜\ncolor: red\nsprite:\n  type: layered\n  groups:\n    face: [smile, shy]\n    empty: []\nmotions:\n  peek: preset:peek_from_side\nunknown: true\n',
@@ -30,7 +30,7 @@ it('有效角色保留显示名并投影组和动作名，忽略描述字段', a
     diagnostics: [],
   })
 })
-it('未提供动作时省略 motions，YAML 1.2 将 yes 当字符串', async () => {
+it('omits motions when absent and treats yes as a string under YAML 1.2', async () => {
   expect(await character('name: yes\nsprite: {}')).toEqual({
     characters: {
       hina: { name: 'yes', groups: {}, definition: { name: 'yes', sprite: { type: 'layered' } } },
@@ -38,18 +38,18 @@ it('未提供动作时省略 motions，YAML 1.2 将 yes 当字符串', async () 
     diagnostics: [],
   })
 })
-it('Unicode 标识符可以作为角色名', async () => {
+it('accepts Unicode identifiers as character names', async () => {
   expect((await character('{}', '日菜')).characters).toEqual({
     日菜: { groups: {}, definition: {} },
   })
 })
-it('非法文件名跳过角色', async () => {
+it('skips characters with invalid filenames', async () => {
   const result = await character('{}', 'not-valid')
   expect(result.characters).toEqual({})
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5106'])
 })
 it.each(['name: [', 'name: a\nname: b', '- item', 'null'])(
-  'YAML 语法、重复键和非映射有区间：%s',
+  'locates YAML syntax errors, duplicate keys and non-mapping values for %s',
   async (text) => {
     const result = await character(text)
     expect(result.characters).toEqual({})
@@ -82,7 +82,7 @@ it.each([
   ['sprite: {groups: {face: [bad-name]}}', 'bad-name'],
   ['motions: 12', '12'],
   ['motions: {bad-name: null}', 'bad-name'],
-])('字段错误指向出错节点：%s', async (body, offending) => {
+])('points field errors at the offending node for %s', async (body, offending) => {
   const text = `# 😀 保留 UTF-16 偏移\n${body}\n`
   const result = await character(text)
   expect(result.characters).toEqual({})
@@ -110,7 +110,7 @@ it('retains the full render definition independently of logic groups and motion 
   expect(result.characters.hina?.groups).toEqual({ face: ['smile'] })
   expect(result.characters.hina?.motions).toEqual(['peek'])
 })
-it('跨组重复属性报告两个组及第二个属性区间', async () => {
+it('reports both groups and the second attribute range for an attribute duplicated across groups', async () => {
   const text = 'sprite:\n  groups:\n    face: [smile]\n    extra: [smile]\n'
   const result = await character(text)
   expect(result.characters).toEqual({})
@@ -122,7 +122,7 @@ it('跨组重复属性报告两个组及第二个属性区间', async () => {
     },
   ])
 })
-it('一个角色错误不影响另一个角色，同一文件多个字段错误全部报告', async () => {
+it('isolates errors by character and reports every field error in the same file', async () => {
   const { root } = await tempProject()
   await write(root, 'characters/bad.yaml', 'name: 3\nmotions: false')
   await write(root, 'characters/good.yaml', '{}')
@@ -131,7 +131,7 @@ it('一个角色错误不影响另一个角色，同一文件多个字段错误�
   expect(result.diagnostics.map((d) => d.code)).toEqual(['HS5105', 'HS5105'])
 })
 
-it('特殊角色名与组名保留为数据属性而不改变原型', async () => {
+it('preserves special character and group names as data properties without changing the prototype', async () => {
   const result = await character('sprite:\n  groups:\n    __proto__: [smile]\n', '__proto__')
   expect(result.diagnostics).toEqual([])
   expect(Object.getPrototypeOf(result.characters)).toBe(Object.prototype)

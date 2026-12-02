@@ -5,7 +5,7 @@ import { discoverFiles } from './discover'
 import { compileProject, loadProject } from './project'
 import { tempProject, write } from './test-support'
 
-it('递归按 POSIX 码元序发现剧本与孤儿锁，只收集第一层角色', async () => {
+it('discovers scripts and orphan locks recursively in POSIX path code-unit order and collects only top-level characters', async () => {
   const { root } = await tempProject()
   const names = [
     'scripts/z.hoshi',
@@ -38,7 +38,7 @@ it('递归按 POSIX 码元序发现剧本与孤儿锁，只收集第一层角色
     diagnostics: [],
   })
 })
-it('项目目录和 scripts 中符号链接警告；其他符号链接不跟随且不警告', async () => {
+it('warns for project directory and script symlinks and silently skips other symlinks', async () => {
   const { root } = await tempProject()
   await write(root, 'root.hoshi', '')
   await write(root, 'scripts/main.hoshi', '')
@@ -56,22 +56,25 @@ it('项目目录和 scripts 中符号链接警告；其他符号链接不跟随�
     ['HS5102', 'scripts/loop'],
   ])
 })
-it.each(['scripts', 'characters'])('%s 本身为符号链接时不进入并报告警告', async (directory) => {
-  const { root } = await tempProject()
-  await write(root, 'elsewhere/main.hoshi', '')
-  await write(root, 'elsewhere/hina.yaml', '{}')
-  await symlink(path.join(root, 'elsewhere'), path.join(root, directory), 'dir')
-  const result = await discoverFiles(root)
-  expect(result.files).toEqual({ scripts: [], locks: [], characters: [], unreadable: [] })
-  expect(result.diagnostics).toMatchObject([
-    {
-      code: 'HS5102',
-      severity: 'warning',
-      file: directory,
-      message: `${directory} is not part of the project: symbolic links are not followed`,
-    },
-  ])
-})
+it.each(['scripts', 'characters'])(
+  'warns and skips traversal when %s itself is a symlink',
+  async (directory) => {
+    const { root } = await tempProject()
+    await write(root, 'elsewhere/main.hoshi', '')
+    await write(root, 'elsewhere/hina.yaml', '{}')
+    await symlink(path.join(root, 'elsewhere'), path.join(root, directory), 'dir')
+    const result = await discoverFiles(root)
+    expect(result.files).toEqual({ scripts: [], locks: [], characters: [], unreadable: [] })
+    expect(result.diagnostics).toMatchObject([
+      {
+        code: 'HS5102',
+        severity: 'warning',
+        file: directory,
+        message: `${directory} is not part of the project: symbolic links are not followed`,
+      },
+    ])
+  },
+)
 it('discovers top-level plugin entries in file-name order and ignores helper modules', async () => {
   const { root } = await tempProject()
   for (const file of [
@@ -88,7 +91,7 @@ it('discovers top-level plugin entries in file-name order and ignores helper mod
   expect(files.plugins).toEqual(['plugins/a.tsx', 'plugins/b.ts'])
   expect(diagnostics).toEqual([])
 })
-it('缺少 scripts 目录得到空列表', async () => {
+it('returns an empty list when the scripts directory is missing', async () => {
   const { root } = await tempProject()
   await mkdir(path.join(root, 'characters'))
   expect(await discoverFiles(root)).toEqual({
@@ -97,7 +100,7 @@ it('缺少 scripts 目录得到空列表', async () => {
   })
 })
 
-it('scripts 下无法列出的目录记为 unreadable，compileProject 不编译', async () => {
+it('marks unlistable directories under scripts as unreadable and skips compilation in compileProject', async () => {
   const { root } = await tempProject()
   await write(root, 'hoshi.config.ts', 'export default {}')
   await write(root, 'scripts/main.hoshi', '# start\n@end\n')

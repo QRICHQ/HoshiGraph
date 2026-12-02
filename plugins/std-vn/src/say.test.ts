@@ -77,7 +77,7 @@ it('click segments keep cumulative plain text and one rollback interaction point
 it.each([849, 850])(
   'code points, interpolation, pause, speed and ruby duration at %s ms',
   (elapsed) => {
-    // 2 code points * 100 + 500 ms pause + (B + 字 + Z) * 50 = 850 ms.
+    // 2 code points * 100 + 500 ms pause + (B + the ruby base character + Z) * 50 = 850 ms.
     const game = runHeadless({
       script:
         '@state\n  extra="Z"\n# start\nA😀{w=0.5}{speed=2}B{ruby="long-reading"}字{/ruby}{$extra}{b}{/b}{br}\n@end',
