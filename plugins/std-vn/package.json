@@ -1,15 +1,15 @@
 {
   "name": "@hoshigraph/plugin-std-vn",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
+  "license": "MIT",
   "type": "module",
   "hoshigraph": {
     "kind": "plugin",
     "id": "vn",
-    "engine": "^0.0.0",
+    "engine": "^0.1.0-preview.0",
     "runtime": "./dist/runtime.js",
     "optionalDependsOn": {
-      "stage": "^0.0.0"
+      "stage": "^0.1.0-preview.0"
     }
   },
   "exports": {
@@ -31,5 +31,15 @@
   },
   "devDependencies": {
     "@hoshigraph/plugin-std-stage": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview",
+    "exports": {
+      ".": {
+        "types": "./dist/runtime.d.ts",
+        "default": "./dist/runtime.js"
+      }
+    }
   }
 }

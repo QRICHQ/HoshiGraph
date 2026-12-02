@@ -391,8 +391,9 @@ it('preserves the serialized main-only save and recording from 8497ca6', () => {
     },
   })
   const rec = Recorder.start(opts)
+  // The runtime version is pinned to the one in effect at 8497ca6, so only the format is compared.
   const bytes = [rec.vm.state, rec.vm.save(), rec.recording()].map((value) =>
-    fnv1a64(JSON.stringify(value)),
+    fnv1a64(JSON.stringify(value, (key, v) => (key === 'runtime' ? '0.0.0' : v))),
   )
   expect(rec.vm.state.rng).not.toHaveProperty('streams')
   expect(bytes).toEqual(['3c7cf23f68d54b75', '66d367cd18426c19', 'c52caf9e36dc593e'])

@@ -1,7 +1,6 @@
 {
   "name": "@hoshigraph/plugin-sdk",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
   "type": "module",
   "description": "Types and helpers for plugin authors (see docs/04-plugin-api.md)",
   "license": "MIT",
@@ -33,5 +32,19 @@
   },
   "devDependencies": {
     "@types/react": "19.3.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./testing": {
+        "types": "./dist/testing/index.d.ts",
+        "default": "./dist/testing/index.js"
+      }
+    }
   }
 }

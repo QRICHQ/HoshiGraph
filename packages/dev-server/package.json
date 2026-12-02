@@ -1,7 +1,6 @@
 {
   "name": "@hoshigraph/dev-server",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
   "type": "module",
   "license": "MIT",
   "exports": {
@@ -31,5 +30,15 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      }
+    }
   }
 }

@@ -1,7 +1,6 @@
 {
   "name": "@hoshigraph/ui-kit",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
   "type": "module",
   "description": "React DOM layer: slots, default dialogue and choices, system screens and the default theme",
   "license": "MIT",
@@ -30,5 +29,16 @@
   "devDependencies": {
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./default.css": "./src/theme/default.css"
+    }
   }
 }

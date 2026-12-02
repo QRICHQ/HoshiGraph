@@ -48,7 +48,7 @@ it('renders the same sorted catalog, character groups and verbatim plugin fragme
     ].map((h) => `## ${h}`),
   )
   expect(block).toContain(
-    'Look at the result: `hoshi screenshot --at <label>[:line] --device phone` writes a PNG to view; `hoshi layout --at <label>[:line] --json` gives exact boxes. HS4105 warns that a sprite leaves the safe area.',
+    'Look at the result: `hoshi screenshot --at <label>[:line] --device phone` writes a PNG to view (it plays from the start of `<label>`, local labels written as `label.local`, so `--choices` answers only the choices after it); `hoshi layout --at <label>[:line] --json` gives exact boxes. HS4105 warns that a sprite leaves the safe area.',
   )
   expect(block).not.toContain('`@common`')
   expect(block).toContain('`@first` · `first.first` — First line. Second line.')

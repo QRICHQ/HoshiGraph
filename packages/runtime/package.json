@@ -1,7 +1,6 @@
 {
   "name": "@hoshigraph/runtime",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
   "type": "module",
   "license": "MIT",
   "exports": {
@@ -34,5 +33,15 @@
     "fake-indexeddb": "^6.2.4",
     "jsdom": "^27.0.0",
     "@types/jsdom": "^27.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
   }
 }

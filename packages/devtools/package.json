@@ -1,7 +1,6 @@
 {
   "name": "@hoshigraph/devtools",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
   "type": "module",
   "description": "Development browser debug overlay: position, variables, jumps, presets, errors, safe area and device switching",
   "license": "MIT",
@@ -28,5 +27,15 @@
   "devDependencies": {
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
   }
 }

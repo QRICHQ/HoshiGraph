@@ -1,7 +1,7 @@
 import { appendFile, cp, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createPluginHost } from '@hoshigraph/core'
+import { createPluginHost, RUNTIME_VERSION } from '@hoshigraph/core'
 import audio from '@hoshigraph/plugin-std-audio'
 import stage from '@hoshigraph/plugin-std-stage'
 import vn from '@hoshigraph/plugin-std-vn'
@@ -17,9 +17,9 @@ const docs = fileURLToPath(new URL('../../../docs/syntax-stress-test/', import.m
 const snapshots = fileURLToPath(new URL('../../script/src/__snapshots__/', import.meta.url))
 const host = createPluginHost()
 const official = [
-  host.register(stage, { version: '0.0.0', provides: ['stage'] }),
-  host.register(vn, { version: '0.0.0', optionalDependsOn: ['stage'] }),
-  host.register(audio, { version: '0.0.0' }),
+  host.register(stage, { version: RUNTIME_VERSION, provides: ['stage'] }),
+  host.register(vn, { version: RUNTIME_VERSION, optionalDependsOn: ['stage'] }),
+  host.register(audio, { version: RUNTIME_VERSION }),
 ].map((result) => {
   if (!result.ok) throw new Error('Official plugin registration failed')
   return result.schemas

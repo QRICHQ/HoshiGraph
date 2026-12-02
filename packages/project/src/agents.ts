@@ -28,8 +28,8 @@ export function generateAgentsBlock(project: Project): string {
     [
       '1. Look up a plugin command before using it: `hoshi docs <command> --json` lists its arguments, body, events and pitfalls. Core syntax (`@if`, `@match`, `@for`, `@call`, `@end`, `@parallel`) is covered below.',
       '2. After every edit run `hoshi check --json` and fix all errors. It also updates `*.hoshi.lock`; never edit lock files by hand.',
-      '3. Play the route you changed: `hoshi run --headless --json` with `--from <label>`, `--choices 1,2` (one-based, counting only the options shown), `--preset <name>` (from `.hoshi/presets/`) or `--seed <n>`. Read the transcript, `stop` (the prompt it is waiting at) and the final state.',
-      '4. Look at the result: `hoshi screenshot --at <label>[:line] --device phone` writes a PNG to view; `hoshi layout --at <label>[:line] --json` gives exact boxes. HS4105 warns that a sprite leaves the safe area.',
+      '3. Play the route you changed: `hoshi run --headless --json` with `--from <label>`, `--choices 1,2` (one-based, counting only the options shown; prompts with a default, such as `@input`, take it automatically), `--preset <name>` (from `.hoshi/presets/`) or `--seed <n>`. Read the transcript, `stop` (the prompt it is waiting at) and the final state.',
+      '4. Look at the result: `hoshi screenshot --at <label>[:line] --device phone` writes a PNG to view (it plays from the start of `<label>`, local labels written as `label.local`, so `--choices` answers only the choices after it); `hoshi layout --at <label>[:line] --json` gives exact boxes. HS4105 warns that a sprite leaves the safe area.',
       '5. The same tools are available over MCP: `hoshi mcp` (project_info, list_commands, get_command, validate, check, run_headless, layout, screenshot).',
     ].join('\n'),
     '## Project layout',

@@ -1,7 +1,6 @@
 {
   "name": "@hoshigraph/core",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
   "type": "module",
   "description": "Runtime core: story VM, state, saves and rollback, events, clock",
   "license": "MIT",
@@ -22,5 +21,15 @@
   "dependencies": {
     "@hoshigraph/script": "workspace:*",
     "immer": "11.1.21"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
   }
 }

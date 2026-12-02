@@ -1,7 +1,6 @@
 {
   "name": "@hoshigraph/cli",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
   "type": "module",
   "description": "The hoshi command-line tool",
   "license": "MIT",
@@ -24,5 +23,9 @@
   },
   "bin": {
     "hoshi": "./dist/index.mjs"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview"
   }
 }

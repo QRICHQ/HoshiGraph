@@ -1,7 +1,6 @@
 {
   "name": "@hoshigraph/project",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-preview.0",
   "type": "module",
   "description": "Project loading: hoshi.config.ts, file discovery, characters, plugin schemas (Node only)",
   "license": "MIT",
@@ -40,5 +39,15 @@
     "@hoshigraph/plugin-std-vn": "workspace:*",
     "@hoshigraph/plugin-std-stage": "workspace:*",
     "@hoshigraph/plugin-std-audio": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "preview",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
   }
 }
