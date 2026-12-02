@@ -49,8 +49,8 @@ export const DiagnosticCode = {
   SourceRead: 'HS5101',
   /** A misplaced script or symbolic link is ignored. */
   SourceIgnored: 'HS5102',
-  /** Project-private plugins are not supported in M1. */
-  PrivatePlugins: 'HS5103',
+  /** A single-file plugin must use its file stem as its id. */
+  PluginFileId: 'HS5103',
   /** Character YAML is malformed or is not a mapping. */
   CharacterYaml: 'HS5104',
   /** A character field is invalid. */
@@ -100,8 +100,7 @@ function serviceProblem(issue: ServiceIssue): string {
 export const DiagnosticMessages = {
   HS5108: ({ path }: { path: string }): string =>
     `Data value at ${path} is not representable as JSON`,
-  HS5209: ({ id }: { id: string }): string =>
-    `Duplicate plugin id ${id}; the first configured package is used`,
+  HS5209: ({ id }: { id: string }): string => `Duplicate plugin id ${id}`,
   HS5210: ({ id, ...issue }: ServiceIssue & { id: string }): string =>
     `Plugin ${id}: ${serviceProblem(issue)}`,
   HS5001: ({ dir }: { dir: string }): string =>
@@ -124,8 +123,8 @@ export const DiagnosticMessages = {
     file: string
     reason: 'scripts belong in scripts/' | 'symbolic links are not followed'
   }): string => `${file} is not part of the project: ${reason}`,
-  HS5103: (): string =>
-    'Project plugins in plugins/ are not supported yet; list plugin packages in hoshi.config.ts',
+  HS5103: ({ id, actual }: { id: string; actual: string }): string =>
+    `Plugin id ${actual} does not match the file name; expected ${id}`,
   HS5104: ({ reason }: { reason: string }): string => `Invalid YAML: ${reason}`,
   HS5105: ({ path, expected }: { path: string; expected: string }): string =>
     `Invalid character field ${path}: expected ${expected}`,
@@ -174,7 +173,7 @@ const severities: Record<ProjectCode, ProjectDiagnostic['severity']> = {
   HS5007: 'warning',
   HS5101: 'error',
   HS5102: 'warning',
-  HS5103: 'warning',
+  HS5103: 'error',
   HS5104: 'error',
   HS5105: 'error',
   HS5106: 'error',

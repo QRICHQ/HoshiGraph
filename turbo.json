@@ -17,6 +17,7 @@
       "inputs": [
         "hoshi.config.ts",
         "scripts/**",
+        "plugins/**",
         "characters/**",
         "assets/**",
         "theme/**",

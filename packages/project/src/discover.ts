@@ -9,13 +9,10 @@ export async function discoverFiles(
 ): Promise<{ files: ProjectFiles; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
   const files: ProjectFiles = { scripts: [], locks: [], characters: [], unreadable: [] }
-  async function entries(dir: string, includeNodeModules = false) {
+  async function entries(dir: string) {
     try {
       return (await readdir(path.join(root, dir), { withFileTypes: true }))
-        .filter(
-          (entry) =>
-            !entry.name.startsWith('.') && (includeNodeModules || entry.name !== 'node_modules'),
-        )
+        .filter((entry) => !entry.name.startsWith('.') && entry.name !== 'node_modules')
         .sort((a, b) => comparePaths(a.name, b.name))
     } catch (error) {
       if (errorCode(error) === 'ENOENT') return []
@@ -60,8 +57,12 @@ export async function discoverFiles(
         if (character.isFile() && character.name.endsWith('.yaml'))
           files.characters.push(`characters/${character.name}`)
       }
-    if (entry.name === 'plugins' && (await entries('plugins', true)).length)
-      diagnostics.report('HS5103', undefined, { file: 'plugins' })
+    if (entry.name === 'plugins')
+      files.plugins = (await entries('plugins'))
+        .filter(
+          (entry) => entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts'),
+        )
+        .map((entry) => `plugins/${entry.name}`)
   }
   for (const list of Object.values(files)) list.sort(comparePaths)
   return { files, diagnostics: diagnostics.items }

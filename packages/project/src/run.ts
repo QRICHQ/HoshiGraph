@@ -106,14 +106,18 @@ export async function runtimeOptions(
     )
   }
   let logic: string | undefined
-  if (project.logic) {
+  if (project.logic || project.files.plugins) {
     try {
-      logic = await logicContent(project.location.root, project.logic)
+      logic = await logicContent(project.location.root, [
+        ...(project.logic ?? []),
+        ...project.projectPlugins.map((plugin) => plugin.file),
+      ])
     } catch (error) {
+      const file = project.logic ? 'logic' : 'plugins'
       diagnostics.report(
         'HS5101',
-        { file: 'logic', reason: errorReason(error, project.location.root) },
-        { file: 'logic' },
+        { file, reason: errorReason(error, project.location.root) },
+        { file },
       )
     }
   }

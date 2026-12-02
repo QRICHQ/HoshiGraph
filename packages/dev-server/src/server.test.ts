@@ -345,3 +345,104 @@ it('registers identical Node and bundled logic functions and enforces reactive p
     expect.objectContaining({ code: 'HS2219', file: 'scripts/main.hoshi' }),
   )
 })
+
+it('re-registers single-file plugin code and remounts a parked command after a helper edit', async () => {
+  const { createServer } = await import('vite')
+  const { createSession } = await import('../../runtime/src/session')
+  const { createMemoryStorage } = await import('../../runtime/src/storage')
+  const root = await project()
+  await mkdir(path.join(root, 'plugins/lib'), { recursive: true })
+  const helper = path.join(root, 'plugins/lib/message.ts')
+  await writeFile(helper, "export const message = 'first'")
+  const entry = path.join(root, 'plugins/panel.ts')
+  await writeFile(
+    entry,
+    `
+    import { definePlugin } from '@hoshigraph/plugin-sdk'
+    import { message } from './lib/message.ts'
+    export default definePlugin({id:'panel', setup(api) {
+      api.command('show', {foreground:true, run:ctx=>ctx.park(null),
+        mount(ctx){ctx.ui.mount('dialog.textbox', () => ({message}))}})
+    }})`,
+  )
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@panel.show\n@end\n')
+  const server = await createServer({
+    root,
+    configFile: false,
+    ssr: { noExternal: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  })
+  onTestFinished(() => server.close())
+  const loadModule = (file: string) => server.ssrLoadModule(file)
+  async function game() {
+    const bundle = await generateBundle(root, { workspace, loadModule })
+    expect(bundle.diagnostics).toEqual([])
+    expect(bundle.plugins.at(-1)).toMatchObject({
+      id: 'panel',
+      module: entry,
+      meta: { version: '0.0.0', dependsOn: ['audio', 'stage', 'vn'] },
+    })
+    if (!bundle.code) throw new Error('Missing game module')
+    const file = path.join(root, 'game.mjs')
+    await writeFile(file, bundle.code)
+    return (await loadModule(file)).default as GameBundle
+  }
+  const session = await createSession({
+    game: await game(),
+    storage: createMemoryStorage(),
+    dev: true,
+    onError: vi.fn(),
+  })
+  onTestFinished(() => session.dispose())
+  session.restart()
+  expect(session.frame(0, false)?.ui[0]?.props).toEqual({ message: 'first' })
+  await writeFile(helper, "export const message = 'second'")
+  const added = path.join(root, 'plugins/extra.ts')
+  await writeFile(added, "export default { id:'extra', setup(api){ api.command('added', {}) } }")
+  server.environments.ssr?.moduleGraph.invalidateAll()
+  expect(session.reload(await game()).how).toBe('exact')
+  expect(session.frame(0, false)?.ui[0]?.props).toEqual({ message: 'second' })
+  expect(Object.hasOwn(session.runtime.commands, 'extra.added')).toBe(true)
+  await rm(added)
+  server.environments.ssr?.moduleGraph.invalidateAll()
+  expect(session.reload(await game()).how).toBe('exact')
+  expect(Object.hasOwn(session.runtime.commands, 'extra.added')).toBe(false)
+})
+
+it('loads a JSX plugin that imports React, ui-kit and a CommonJS library in the real dev server', async () => {
+  const root = await temp()
+  await cp(fixture, root, { recursive: true })
+  await mkdir(path.join(root, 'node_modules/@hoshigraph'), { recursive: true })
+  for (const [name, dir] of [
+    ['plugin-sdk', 'packages/plugin-sdk'],
+    ['ui-kit', 'packages/ui-kit'],
+    ['plugin-std-vn', 'plugins/std-vn'],
+    ['plugin-std-stage', 'plugins/std-stage'],
+    ['plugin-std-audio', 'plugins/std-audio'],
+  ] as const)
+    await symlink(path.join(workspace, dir), path.join(root, 'node_modules/@hoshigraph', name))
+  // CommonJS dependencies a project plugin may read during setup.
+  for (const name of ['react', 'howler'])
+    await symlink(
+      path.join(workspace, 'packages/runtime/node_modules', name),
+      path.join(root, 'node_modules', name),
+    )
+  await mkdir(path.join(root, 'plugins'))
+  await writeFile(
+    path.join(root, 'plugins/box.tsx'),
+    `import { definePlugin, type TextboxProps } from '@hoshigraph/plugin-sdk'
+import { Textbox } from '@hoshigraph/ui-kit'
+import { Howler } from 'howler'
+const muted = Howler.volume() >= 0
+const Box = (props: TextboxProps) => <section className="box" data-muted={muted}><Textbox {...props} /></section>
+export default definePlugin({ id: 'box', setup(api) { api.ui.slot('dialog.textbox', Box) } })
+`,
+  )
+  const server = await createDevServer({ root, port: 0, host: '127.0.0.1' })
+  onTestFinished(() => server.close())
+  const html = await fetch(server.url).then((r) => r.text())
+  expect(html).not.toContain('HS5203')
+  expect(html).toContain('id="game"')
+  const game = await fetch(`${server.url}@id/__x00__virtual:hoshi/game`).then((r) => r.text())
+  expect(game).toContain('plugins/box.tsx')
+})

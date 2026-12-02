@@ -238,11 +238,15 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
   }
   const server = await createServer({
     configFile: false,
+    oxc: { jsx: { runtime: 'automatic', importSource: 'react' } },
     root,
     publicDir: false,
     plugins: [plugin],
     resolve: { conditions: ['@hoshigraph/source', 'module', 'browser', 'development'] },
-    ssr: { noExternal: true },
+    // Engine packages are inlined so workspace sources resolve through `@hoshigraph/source` and
+    // edits reach the module graph. Other dependencies load natively: the SSR module runner
+    // cannot evaluate CommonJS (React, Howler) that project plugins import while registering.
+    ssr: { noExternal: [/^@hoshigraph\//] },
     server: {
       port: options.port ?? 5173,
       host: options.host ?? 'localhost',

@@ -63,12 +63,19 @@ it('copies the shipped template into an empty directory and plays both endings w
     private: true,
     type: 'module',
     scripts: { dev: 'hoshi dev', build: 'hoshi build', check: 'hoshi check' },
-    dependencies: Object.fromEntries(
-      ['cli', 'plugin-sdk', 'plugin-std-vn', 'plugin-std-stage', 'plugin-std-audio'].map((name) => [
-        `@hoshigraph/${name}`,
-        `^${version}`,
-      ]),
-    ),
+    dependencies: {
+      react: '^19.3.1',
+      ...Object.fromEntries(
+        [
+          'cli',
+          'plugin-sdk',
+          'ui-kit',
+          'plugin-std-vn',
+          'plugin-std-stage',
+          'plugin-std-audio',
+        ].map((name) => [`@hoshigraph/${name}`, `^${version}`]),
+      ),
+    },
   })
   await symlink(
     fileURLToPath(new URL('../../project/node_modules', import.meta.url)),

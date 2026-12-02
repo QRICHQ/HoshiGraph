@@ -33,6 +33,7 @@ interface ProjectLocation {
 
 interface ProjectFiles {
   scripts: string[]      // 'scripts/ch1/intro.hoshi'
+  plugins?: string[]     // plugins/ 存在时列出顶层单文件插件入口
   locks: string[]        // 'scripts/ch1/intro.hoshi.lock'（含孤儿锁文件）
   characters: string[]   // 'characters/hina.yaml'
   unreadable: string[]   // scripts/ 下无法列出的目录（已报 HS5101），compileProject 因此不编译
@@ -64,6 +65,7 @@ interface Project {
   config: ProjectConfig
   characters: BindEnvironment['characters']
   plugins: LoadedPlugin[]         // 依赖拓扑序（§6.6）
+  projectPlugins: { id: string; file: string; schemas: PluginSchemas }[]  // file 为绝对路径
   runtime: PluginRuntime          // 插件宿主组装的运行时注册（§6.8），只读
   env: BindEnvironment
 }
@@ -81,7 +83,7 @@ function loadProject(from: string): Promise<{ location?: ProjectLocation; projec
 function compileProject(project: Project): Promise<{ compile?: CompileResult; diagnostics: ProjectDiagnostic[] }>
 function runtimeOptions(project: Project, program: IRProgram): Promise<{ options?: RuntimeOptions; diagnostics: ProjectDiagnostic[] }>
 // RuntimeOptions = Pick<VmOptions, 'program' | 'entry' | 'commands' | 'functions' | 'slices' | 'data' | 'game' | 'content' | 'migrate'>（§6.8）
-function loadPlugins(root: string, packages: string[], sourceFile?: string): Promise<{ plugins: LoadedPlugin[]; runtime: PluginRuntime; diagnostics: ProjectDiagnostic[] }>
+function loadPlugins(root: string, packages: string[], sourceFile?: string, options?: ProjectLoadOptions, entries?: string[]): Promise<{ plugins: LoadedPlugin[]; projectPlugins: Project['projectPlugins']; runtime: PluginRuntime; diagnostics: ProjectDiagnostic[] }>
 ```
 
 - 每个阶段都返回 `{ 结果, diagnostics: ProjectDiagnostic[] }`，结果本身不携带诊断；`loadProject` 汇总各阶段的诊断。
@@ -117,7 +119,7 @@ function loadPlugins(root: string, packages: string[], sourceFile?: string): Pro
 - 扩展名区分大小写；角色只认 `.yaml`。
 - 不读取 `.gitignore`：项目包含哪些文件不应该取决于版本控制工具。
 - 两种容易误会的情况给出警告 HS5102（不是错误，文件照常被忽略）：根目录下直接放着的 `*.hoshi`（应当放进 `scripts/`）；被跳过的符号链接——`scripts/` 中的，以及 `scripts`、`characters` 本身是符号链接的情况（否则整个目录无声地消失，只剩一个令人困惑的"入口不存在"）。
-- `plugins/` 目录存在且含有非隐藏条目时警告 HS5103：项目私有插件随 M2 支持，M1 不会加载它们。
+- `plugins/` 只发现顶层的 `.ts`、`.tsx` 入口，跳过 `.d.ts`；子目录和其他文件可以作为辅助模块导入。
 
 `@data` 的路径相对于项目的 `data/` 目录（`@data visitors from "visitors.yaml"` → `data/visitors.yaml`）。数据表的读取与存在性检查随 M1 的无头运行器实现，不属于本包当前的范围。
 
@@ -127,13 +129,7 @@ function loadPlugins(root: string, packages: string[], sourceFile?: string): Pro
 
 ### 4.1 执行方式
 
-配置文件用 Node 自带的 TypeScript 类型擦除执行（`import()`，Node ≥ 24，不需要打包器或额外依赖）。因此：
-
-- 只能使用可擦除的语法：不能用 `enum`、`namespace`、参数属性；
-- 相对导入要写扩展名（`import { x } from './shared.ts'`），只导入类型时写 `import type`；
-- 不读 `tsconfig.json`，路径别名不生效。
-
-违反时 Node 给出的错误原样放进 HS5002 的消息（例如 `TypeScript enum is not supported in strip-only mode`）。
+Node ≥ 24 通过同步加载钩子和 rolldown 转译项目内的 `.ts`、`.tsx`、`.mts`、`.cts`，覆盖配置、剧本函数、插件及其本地依赖，跳过 `node_modules`（D199）。支持 `enum` 和自动 JSX 运行时 `react/jsx-runtime`。Node 的相对导入要写扩展名，纯类型导入写 `import type`。配置导入失败报 HS5002。
 
 配置文件是**声明**：默认导出一个对象，推荐用 `defineGame` 包一层以获得类型检查。
 
@@ -215,10 +211,10 @@ M1 校验显示名和绑定需要的字段，其余字段（`color`、`side_imag
 | 来源 | 写法 | 里程碑 |
 |---|---|---|
 | npm 包 | 配置的 `plugins` 列出包名 | M1 |
-| 项目私有插件 | `plugins/*.ts`（单文件）、`plugins/<名字>/`（目录） | M2 |
+| 项目私有插件 | `plugins/*.ts`、`plugins/*.tsx`（单文件） | M2 |
 | 套件带来的插件 | 套件清单的 `plugins` | M6 |
 
-三种来源最后都变成同一种 `LoadedPlugin`，之后的检查与排序（§6.4–§6.6）不区分来源。单文件插件没有清单，它的 `id` 来自 `definePlugin`，版本与依赖的写法随 M2 确定。
+包插件按 §6.4–§6.6 加载。单文件插件默认导出的 `id` 须与文件名（去扩展名）相同，在包插件之后按文件名注册到同一宿主。版本固定为 `0.0.0`，可使用所有成功加载的包插件的服务，项目插件之间不能相互提供服务（D198）。
 
 ### 6.2 定位包
 
@@ -319,7 +315,7 @@ interface PluginRuntime {
 | `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, data: canonicalJson(data) 的 SHA-256 十六进制, characters: canonicalJson(characters) 的 SHA-256 十六进制, logic?: 见下文, plugins: project.plugins 的 id → 版本 }`；没有数据表或角色时对应字段对 `{}` 计算，见 D143 与 [D140](../../docs/09-decisions.md) |
 | `migrate` | `config.migrate` |
 
-- `content.logic`（D190）是 `logic/*.ts` 运行时依赖清单的 SHA-256 十六进制。清单用 `canonicalJson({ modules, packages })` 编码。`modules` 按项目相对路径排序，每项为 `[路径, 原始源码的 SHA-256]`，路径分隔符为 `/`。`packages` 每项为解析到的 `[包名, 版本]`，去重后按包名、版本排序。两者都包含间接导入，纯类型依赖不进入清单。没有 `logic/` 目录时省略此字段，空目录按空清单计算。读档与重放时仅在双方都有此字段时比较它。生成器变更需要迁移存档时，由作者提升游戏版本。
+- `content.logic`（D190、D198）是 `logic/*.ts` 和单文件插件入口及其运行时依赖清单的 SHA-256 十六进制。清单用 `canonicalJson({ modules, packages })` 编码。`modules` 按项目相对路径排序，每项为 `[路径, 原始源码的 SHA-256]`，路径分隔符为 `/`。`packages` 每项为解析到的 `[包名, 版本]`，去重后按包名、版本排序。两者都包含间接导入，纯类型依赖不进入清单。两个目录都不存在时省略此字段，空目录按空清单计算。读档与重放时仅在双方都有此字段时比较它。生成器变更需要迁移存档时，由作者提升游戏版本。
 - 种子、已读记录、持久状态、回滚容量、开发模式与宿主回调（`host`）由运行它的一方给出（`hoshi run`、测试工具、外壳）。
 - 调用方负责在加载或编译有错误时不运行（`hoshi run` 与 `hoshi check` 用同样的判断）；`runtimeOptions` 只报告它自己的问题。
 - 数据文件读取失败报 HS5101，不是合法的 YAML 报 HS5104，含有不能表示为 JSON 的值（时间戳、二进制、非有限数……）报 HS5108。映射的键可以是字符串或有限数字，数字键按"转为文字"变成字符串（`1:` → `"1"`，[02 §5](../../docs/02-script-language.md)）；其他类型的键、转换后重复的键（`1:` 与 `"1":`）同样报 HS5108，`file` 都指向该数据文件；有任何一个问题时不返回 `options`。
@@ -366,7 +362,7 @@ function writeLocks(
 | HS5007 | 警告 | `gallery.endings` 写了没有 `@end` 使用的结局名 |
 | HS5101 | 错误 | 文件无法读取或不是合法的 UTF-8 |
 | HS5102 | 警告 | 被忽略的文件：根目录下的 `*.hoshi`、被跳过的符号链接（`scripts/` 中的，或 `scripts`、`characters` 本身） |
-| HS5103 | 警告 | `plugins/` 中的项目私有插件尚不支持 |
+| HS5103 | 错误 | 单文件插件的 id 与文件名不一致 |
 | HS5104 | 错误 | 角色文件不是合法的 YAML 映射 |
 | HS5105 | 错误 | 角色字段不合法 |
 | HS5106 | 错误 | 角色文件名不是标识符 |
@@ -380,7 +376,7 @@ function writeLocks(
 | HS5206 | 错误 | 缺少必需依赖 |
 | HS5207 | 错误 | 依赖版本不在范围内 |
 | HS5208 | 错误 | 插件依赖成环 |
-| HS5209 | 错误 | 同一个插件 `id` 出现在多个包中 |
+| HS5209 | 错误 | 多个包或单文件插件使用了同一个 `id` |
 | HS5210 | 错误 | 服务问题（D132） |
 | HS5301 | 错误 | 文件无法写入或删除 |
 | HS5302 | 错误 | `--frozen` 下锁文件需要更新 |

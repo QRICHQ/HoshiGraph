@@ -65,15 +65,23 @@ export async function newProject(io: IO, dir: string, install: boolean): Promise
     throw error
   }
   await copyTemplate(path.join(path.dirname(manifest), 'templates/default'), target, title, id)
-  const packages = ['cli', 'plugin-sdk', 'plugin-std-vn', 'plugin-std-stage', 'plugin-std-audio']
+  const packages = [
+    'cli',
+    'plugin-sdk',
+    'ui-kit',
+    'plugin-std-vn',
+    'plugin-std-stage',
+    'plugin-std-audio',
+  ]
   const pkg = {
     name: id,
     private: true,
     type: 'module',
     scripts: { dev: 'hoshi dev', build: 'hoshi build', check: 'hoshi check' },
-    dependencies: Object.fromEntries(
-      packages.map((name) => [`@hoshigraph/${name}`, `^${version}`]),
-    ),
+    dependencies: {
+      ...Object.fromEntries(packages.map((name) => [`@hoshigraph/${name}`, `^${version}`])),
+      react: '^19.3.1',
+    },
   }
   await writeFile(path.join(target, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`, {
     flag: 'wx',

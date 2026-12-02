@@ -72,13 +72,21 @@ it.each(['scripts', 'characters'])('%s 本身为符号链接时不进入并报�
     },
   ])
 })
-it('plugins 只有隐藏条目不警告，有非隐藏条目只警告一次', async () => {
+it('discovers top-level plugin entries in file-name order and ignores helper modules', async () => {
   const { root } = await tempProject()
-  await write(root, 'plugins/.keep', '')
-  expect((await discoverFiles(root)).diagnostics).toEqual([])
-  await write(root, 'plugins/a.ts', '')
-  await write(root, 'plugins/b.ts', '')
-  expect((await discoverFiles(root)).diagnostics.map((d) => d.code)).toEqual(['HS5103'])
+  for (const file of [
+    'b.ts',
+    'a.tsx',
+    'a.d.ts',
+    '.hidden.ts',
+    'helper.mts',
+    'helpers/nested.ts',
+    'node_modules/pkg/plugin.ts',
+  ])
+    await write(root, `plugins/${file}`, '')
+  const { files, diagnostics } = await discoverFiles(root)
+  expect(files.plugins).toEqual(['plugins/a.tsx', 'plugins/b.ts'])
+  expect(diagnostics).toEqual([])
 })
 it('缺少 scripts 目录得到空列表', async () => {
   const { root } = await tempProject()
@@ -89,13 +97,6 @@ it('缺少 scripts 目录得到空列表', async () => {
   })
 })
 
-it('plugins 中任何非隐藏条目均触发警告，但不会遍历其 node_modules', async () => {
-  const { root } = await tempProject()
-  await write(root, 'plugins/node_modules/pkg/example.hoshi', '')
-  const result = await discoverFiles(root)
-  expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(['HS5103'])
-  expect(result.files.scripts).toEqual([])
-})
 it('scripts 下无法列出的目录记为 unreadable，compileProject 不编译', async () => {
   const { root } = await tempProject()
   await write(root, 'hoshi.config.ts', 'export default {}')

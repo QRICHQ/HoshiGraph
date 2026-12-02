@@ -9,6 +9,7 @@ import { docs } from './commands/docs'
 import { fmt } from './commands/fmt'
 import { ids } from './commands/ids'
 import { newProject } from './commands/new'
+import { newPlugin } from './commands/plugin'
 import { run } from './commands/run'
 import { literalRunOptions, type RunOptions } from './commands/run-options'
 import { type IO, UsageError } from './io'
@@ -19,6 +20,12 @@ export async function main(argv: readonly string[], io: IO): Promise<number> {
     .command('new <dir>', 'Create a game project')
     .option('--no-install', 'Skip dependency installation')
     .action((dir: string, options: { install: boolean }) => newProject(io, dir, options.install))
+  cli
+    .command('plugin <action> <name>', 'Create a single-file project plugin (plugin new)')
+    .option('--template <template>', 'Choose command (default), tag or slot')
+    .action((action: string, name: string, options: { template?: string }) =>
+      newPlugin(io, action, name, options.template),
+    )
   cli
     .command('build', 'Export the game as a static website')
     .option('--out <dir>', 'Write the site to this directory')

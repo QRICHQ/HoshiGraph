@@ -30,9 +30,10 @@ export function Textbox(props: TextboxProps): ReactNode {
 /**
  * Fires inline motions and commands as the reveal reaches them (D163). When a segment first
  * appears in a restore frame (load, rollback), runs it has already reached are not replayed;
- * earlier segments (`at < 0`) never are.
+ * earlier segments (`at < 0`) never are. Replacement textboxes call it to keep `~motion` and
+ * inline commands working.
  */
-function useInlineRuns(props: TextboxProps, elapsed: number): void {
+export function useInlineRuns(props: TextboxProps, elapsed: number): void {
   const host = useHost()
   const fired = useRef<{ since: number; done: Set<number> } | null>(null)
   if (fired.current?.since !== props.since) {

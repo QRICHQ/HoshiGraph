@@ -1,7 +1,7 @@
-import { pathToFileURL } from 'node:url'
 import { type LintCode, type LintOptions, lintCodes } from '@hoshigraph/script'
 import { ProjectDiagnostics } from './diagnostics'
 import { errorReason, expectField, isPackageName, isRecord, nonempty } from './internal'
+import { loadProjectModule } from './module'
 import type { ProjectConfig, ProjectDiagnostic, ProjectLocation } from './types'
 
 const configFields = [
@@ -17,8 +17,6 @@ const configFields = [
   'gallery',
 ] as const
 
-let configRevision = 0
-
 export async function loadConfig(
   location: ProjectLocation,
   options: import('./types').ProjectLoadOptions = {},
@@ -27,11 +25,7 @@ export async function loadConfig(
   const file = 'hoshi.config.ts'
   let value: unknown
   try {
-    const url = pathToFileURL(location.configPath)
-    if (options.fresh) url.searchParams.set('hoshi', String(++configRevision))
-    value = (
-      options.loadModule ? await options.loadModule(location.configPath) : await import(url.href)
-    ).default
+    value = (await loadProjectModule(location.root, location.configPath, options)).default
   } catch (error) {
     diagnostics.report('HS5002', { reason: errorReason(error, location.root) }, { file })
     return { diagnostics: diagnostics.items }

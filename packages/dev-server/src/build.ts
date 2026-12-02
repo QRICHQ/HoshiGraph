@@ -102,6 +102,7 @@ export async function buildGame(
     await build({
       root: viteRoot,
       configFile: false,
+      oxc: { jsx: { runtime: 'automatic', importSource: 'react' } },
       publicDir: false,
       base: './',
       logLevel: 'silent',

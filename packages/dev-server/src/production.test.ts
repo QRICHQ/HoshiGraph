@@ -13,10 +13,12 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createPluginHost, Vm } from '@hoshigraph/core'
+import type { GameBundle } from '@hoshigraph/runtime'
 import { build } from 'vite'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { buildGame } from './build'
-import { isInside } from './bundle'
+import { generateBundle, isInside } from './bundle'
 
 async function productionCode(entry: string) {
   vi.stubEnv('NODE_ENV', 'production')
@@ -60,7 +62,7 @@ it('never bundles the debug overlay with the runtime (D175)', async () => {
   expect(code).not.toContain('hoshi-devtools')
 })
 
-async function builtFixture() {
+async function builtFixture(configure?: (root: string) => Promise<void>) {
   const root = await mkdtemp(path.join(tmpdir(), 'hoshi-build-'))
   onTestFinished(() => rm(root, { recursive: true, force: true }))
   await cp(
@@ -77,6 +79,7 @@ async function builtFixture() {
   await writeFile(path.join(root, 'assets/bg/room #.jpg'), 'alternate')
   await mkdir(path.join(root, 'theme'))
   await writeFile(path.join(root, 'theme/story.css'), ':root { --story-color: gold; }')
+  await configure?.(root)
   const result = await buildGame(root, { warn: () => {} })
   expect(result.diagnostics).toEqual([])
   if (!result.output) throw new Error('Missing static site')
@@ -125,6 +128,44 @@ it('builds a relocatable themed game, omits development modules and replaces mar
   await writeFile(path.join(dir, 'stale.txt'), 'old')
   expect((await buildGame(root, { frozen: true, warn: () => {} })).output?.dir).toBe(dir)
   expect(await readdir(dir)).not.toContain('stale.txt')
+})
+
+it('executes a script command from a production-bundled single-file plugin', async () => {
+  const { root } = await builtFixture(async (root) => {
+    await mkdir(path.join(root, 'plugins'))
+    await writeFile(
+      path.join(root, 'plugins/score.ts'),
+      `
+    import { definePlugin } from '@hoshigraph/plugin-sdk'
+    export default definePlugin({id:'score', setup(api) {
+      api.command('award', {run(ctx) {
+        ctx.update('vars', vars => { vars.points = 7 })
+        return ctx.done()
+      }})
+    }})`,
+    )
+    await writeFile(
+      path.join(root, 'scripts/main.hoshi'),
+      '@state\n  points = 0\n# start\n@score.award\n@end win\n',
+    )
+  })
+  const generated = await generateBundle(root, { write: false })
+  if (!generated.code) throw new Error('Missing generated game')
+  const entry = path.join(root, 'game.mjs')
+  await writeFile(entry, generated.code)
+  const { outputs } = await productionCode(entry)
+  const chunk = outputs.find((item) => item.type === 'chunk' && item.isEntry)
+  if (chunk?.type !== 'chunk') throw new Error('Missing production game module')
+  const file = path.join(root, 'bundled.mjs')
+  await writeFile(file, chunk.code)
+  const game: GameBundle = (await import(file)).default
+  const host = createPluginHost()
+  for (const { definition, meta } of game.plugins)
+    expect(host.register(definition, meta)).toMatchObject({ ok: true, issues: [] })
+  const { commands, functions, slices } = host.runtime()
+  const vm = Vm.start({ ...game, commands, functions, slices, seed: 0 })
+  expect(vm.status).toBe('ended')
+  expect(vm.state.vars.points).toBe(7)
 })
 
 it('serves the exported index and game asset under /games/demo/', async (ctx) => {

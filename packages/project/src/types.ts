@@ -8,6 +8,8 @@ export interface ProjectLocation {
 }
 export interface ProjectFiles {
   scripts: string[]
+  /** Project-relative entry files, present when plugins/ exists. */
+  plugins?: string[]
   locks: string[]
   characters: string[]
   /** Script directories that could not be listed; compileProject refuses to compile. */
@@ -44,6 +46,7 @@ export interface Project {
   config: ProjectConfig
   characters: ProjectCharacters
   plugins: LoadedPlugin[]
+  projectPlugins: { id: string; file: string; schemas: PluginSchemas }[]
   runtime: PluginRuntime
   env: BindEnvironment
 }

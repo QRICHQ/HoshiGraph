@@ -2,15 +2,19 @@
 
 命令行工具 `hoshi`。CLI 负责参数、交互、输出与脚手架写入，项目加载、编译与锁文件写入由 [`project`](../project/README.md) 包负责，网页构建由 [`dev-server`](../dev-server/README.md) 包负责（D86、D93）。
 
-本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。命令包括 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs`、`hoshi new`、`hoshi dev` 和 `hoshi build`。
+本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。命令包括 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs`、`hoshi new`、`hoshi plugin new`、`hoshi dev` 和 `hoshi build`。
 
 ## `hoshi new <目录> [--no-install]`
 
 在新目录或已有空目录中创建默认项目（D194）。目标已存在且非空时退出码为 2，目录内容保持原样。
 
-标题保留目录名的原始拼写。游戏 id 取标题的小写形式，将连续的非 ASCII 字母、数字替换为一个连字符，再去掉首尾连字符，最多保留前 214 个字符并去掉末尾连字符。结果为空时（例如纯中文标题）使用 `game-` 加标题 SHA-256 的前 8 位十六进制，存档按游戏 id 区分，不同项目不能共用同一个 id。生成的 `package.json` 以 id 为包名，提供 `dev`、`build`、`check` 三个脚本，CLI、插件 SDK 和三个标准插件使用 CLI 自身版本的 `^` 依赖范围。
+标题保留目录名的原始拼写。游戏 id 取标题的小写形式，将连续的非 ASCII 字母、数字替换为一个连字符，再去掉首尾连字符，最多保留前 214 个字符并去掉末尾连字符。结果为空时（例如纯中文标题）使用 `game-` 加标题 SHA-256 的前 8 位十六进制，存档按游戏 id 区分，不同项目不能共用同一个 id。生成的 `package.json` 以 id 为包名，提供 `dev`、`build`、`check` 三个脚本，CLI、插件 SDK、`ui-kit` 和三个标准插件使用 CLI 自身版本的 `^` 依赖范围。项目同时声明 React，供替换组件使用 JSX 运行时，并可复用 `ui-kit` 的导出（D198）。
 
 默认根据 `npm_config_user_agent` 选择 npm、pnpm、yarn 或 bun，在新目录执行安装，无法识别时使用 npm。`--no-install` 跳过安装。安装失败时保留项目，打印手动安装命令并以 1 退出。准备好依赖后进入项目目录，运行相应包管理器的 `run dev`。
+
+## `hoshi plugin new <名字> [--template command|tag|slot]`
+
+在项目根目录或其子目录执行。名字遵循剧本标识符规则（Unicode 字母或下划线开头，之后可含数字），保留名 `core` 不可用。默认生成指令，也可生成文内标签或替换 `dialog.textbox` 的 React 组件。文件写入 `plugins/<名字>.ts`（组件用 `.tsx`）；任一扩展名已存在时拒绝创建。指令模板注册 `hello`、标签模板注册 `mark`，固定的名字避免与核心指令和内置标签冲突。组件模板依赖 `@hoshigraph/ui-kit` 与 `react`，项目中找不到它们时（D198 之前创建的项目）创建后提示安装。生成的插件可直接用 `hoshi check` 检查，指令可用 `hoshi docs` 查询。
 
 ## `hoshi build [--out 目录] [--frozen]`
 
@@ -24,7 +28,7 @@
 
 从当前目录向上定位项目，启动 Vite 开发服务器并打印 URL；Ctrl+C（或 SIGTERM）关闭服务器。默认只监听本机，`--host` 监听所有网络接口，`--open` 打开系统默认浏览器。端口范围为 0–65535，0 自动分配可用端口。
 
-无需项目内的 `index.html` 或 `vite.config`。编译成功后写入变化的锁文件；错误显示在页面中，不启动有错误的游戏。`scripts/`、`characters/`、`data/`、`assets/` 和 `hoshi.config.ts` 改动会重新编译并整页刷新；当前阶段不保留游玩现场，也不实现热更新。
+无需项目内的 `index.html` 或 `vite.config`。编译成功后写入变化的锁文件；错误显示在页面中，不启动有错误的游戏。插件代码改动会重新注册，并对停靠中的指令重新调用 `mount`；编译失败时保留上一次可运行的游戏。热更新的恢复规则见 [11 §2](../../docs/11-preview-debug.md)。
 
 ---
 
@@ -191,6 +195,7 @@ JSON：
 
 ```
 templates/default/ 随包分发的默认项目模板
+templates/plugin/  单文件插件模板
 src/
 ├─ index.ts        可执行入口：真实的 IO，调用 main
 ├─ main.ts         参数解析、命令分派、退出码、内部错误

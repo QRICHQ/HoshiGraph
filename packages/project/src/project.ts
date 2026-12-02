@@ -31,13 +31,18 @@ export async function loadProject(
     config.plugins,
     relativePath(location.root, location.configPath),
     options,
+    files.plugins,
   )
   diagnostics.items.push(...characters.diagnostics, ...plugins.diagnostics)
   const logic = await loadLogic(location.root, options)
   const env = {
     characters: characters.characters,
     registry: createRegistry(
-      [...plugins.plugins.map((plugin) => plugin.schemas), ...logic.schemas],
+      [
+        ...plugins.plugins.map((plugin) => plugin.schemas),
+        ...plugins.projectPlugins.map((plugin) => plugin.schemas),
+        ...logic.schemas,
+      ],
       config.aliases,
     ),
   }
@@ -49,6 +54,7 @@ export async function loadProject(
       config,
       characters: characters.characters,
       plugins: plugins.plugins,
+      projectPlugins: plugins.projectPlugins,
       runtime: {
         ...plugins.runtime,
         functions: { ...plugins.runtime.functions, ...logic.functions },

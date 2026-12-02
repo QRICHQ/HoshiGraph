@@ -1,15 +1,18 @@
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { createPluginHost, isPluginDefinition, type PluginRuntime } from '@hoshigraph/core'
+import {
+  createPluginHost,
+  isPluginDefinition,
+  type PluginMeta,
+  type PluginRuntime,
+} from '@hoshigraph/core'
 import { ProjectDiagnostics } from '../diagnostics'
 import { comparePaths, errorReason, isPackageName, relativePath } from '../internal'
+import { loadProjectModule } from '../module'
 import { readSource } from '../source'
-import type { LoadedPlugin, ProjectDiagnostic } from '../types'
+import type { LoadedPlugin, Project, ProjectDiagnostic } from '../types'
 import { findPackage } from './locate'
 import { validateManifest } from './manifest'
 import { orderPlugins } from './order'
-
-let revision = 0
 
 /** sourceFile is the project-relative file declaring these package names. */
 export async function loadPlugins(
@@ -17,11 +20,53 @@ export async function loadPlugins(
   packages: string[],
   sourceFile = 'hoshi.config.ts',
   options: import('../types').ProjectLoadOptions = {},
-): Promise<{ plugins: LoadedPlugin[]; runtime: PluginRuntime; diagnostics: ProjectDiagnostic[] }> {
+  entries: string[] = [],
+): Promise<{
+  plugins: LoadedPlugin[]
+  projectPlugins: Project['projectPlugins']
+  runtime: PluginRuntime
+  diagnostics: ProjectDiagnostic[]
+}> {
   const diagnostics = new ProjectDiagnostics()
   const candidates: LoadedPlugin[] = []
   const plugins: LoadedPlugin[] = []
   const host = createPluginHost()
+  async function register(
+    id: string,
+    entry: string,
+    file: string,
+    meta: PluginMeta,
+    packageDir?: string,
+  ) {
+    let definition: unknown
+    try {
+      definition = (await loadProjectModule(root, entry, options, packageDir)).default
+    } catch (error) {
+      diagnostics.report('HS5203', { id, reason: errorReason(error, root) }, { file })
+      return
+    }
+    if (!isPluginDefinition(definition)) {
+      diagnostics.report('HS5204', { id, problem: { kind: 'shape' } }, { file })
+      return
+    }
+    if (definition.id !== id) {
+      if (packageDir)
+        diagnostics.report(
+          'HS5204',
+          { id, problem: { kind: 'id', actual: definition.id } },
+          { file },
+        )
+      else diagnostics.report('HS5103', { id, actual: definition.id }, { file })
+      return
+    }
+    const collection = host.register(definition, meta)
+    if (!collection.ok) {
+      diagnostics.report('HS5204', { id, problem: collection.problem }, { file })
+      return
+    }
+    for (const issue of collection.issues) diagnostics.report('HS5210', { id, ...issue }, { file })
+    return collection.schemas
+  }
   for (const name of packages) {
     const dir = isPackageName(name) ? await findPackage(root, name) : undefined
     if (!dir) {
@@ -71,43 +116,20 @@ export async function loadPlugins(
     const { id, version, dir, manifest } = plugin
     const file = relativePath(root, path.join(dir, 'package.json'))
     if (manifest.runtime !== undefined) {
-      let definition: unknown
-      try {
-        const file = path.resolve(dir, manifest.runtime)
-        const url = pathToFileURL(file)
-        if (options.fresh) url.searchParams.set('hoshi', String(++revision))
-        definition = (
-          options.loadModule ? await options.loadModule(file, dir) : await import(url.href)
-        ).default
-      } catch (error) {
-        diagnostics.report('HS5203', { id, reason: errorReason(error, root) }, { file })
-        continue
-      }
-      if (!isPluginDefinition(definition)) {
-        diagnostics.report('HS5204', { id, problem: { kind: 'shape' } }, { file })
-        continue
-      }
-      if (definition.id !== id) {
-        diagnostics.report(
-          'HS5204',
-          { id, problem: { kind: 'id', actual: definition.id } },
-          { file },
-        )
-        continue
-      }
-      const collection = host.register(definition, {
-        version,
-        dependsOn: Object.keys(manifest.dependsOn ?? {}),
-        optionalDependsOn: Object.keys(manifest.optionalDependsOn ?? {}),
-        provides: manifest.provides,
-      })
-      if (!collection.ok) {
-        diagnostics.report('HS5204', { id, problem: collection.problem }, { file })
-        continue
-      }
-      for (const issue of collection.issues)
-        diagnostics.report('HS5210', { id, ...issue }, { file })
-      plugin.schemas = collection.schemas
+      const schemas = await register(
+        id,
+        path.resolve(dir, manifest.runtime),
+        file,
+        {
+          version,
+          dependsOn: Object.keys(manifest.dependsOn ?? {}),
+          optionalDependsOn: Object.keys(manifest.optionalDependsOn ?? {}),
+          provides: manifest.provides,
+        },
+        dir,
+      )
+      if (!schemas) continue
+      plugin.schemas = schemas
     }
     plugins.push(plugin)
   }
@@ -122,5 +144,19 @@ export async function loadPlugins(
           { id: plugin.id, dependency, range },
           { file: relativePath(root, `${plugin.dir}/package.json`) },
         )
-  return { plugins, runtime: host.runtime(), diagnostics: diagnostics.items }
+  const projectPlugins: Project['projectPlugins'] = []
+  const ids = new Set(first.keys())
+  const meta = { version: '0.0.0', dependsOn: [...loaded] }
+  for (const file of entries) {
+    const id = path.basename(file, path.extname(file))
+    if (ids.has(id)) {
+      diagnostics.report('HS5209', { id }, { file })
+      continue
+    }
+    ids.add(id)
+    const entry = path.resolve(root, file)
+    const schemas = await register(id, entry, file, meta)
+    if (schemas) projectPlugins.push({ id, file: entry, schemas })
+  }
+  return { plugins, projectPlugins, runtime: host.runtime(), diagnostics: diagnostics.items }
 }

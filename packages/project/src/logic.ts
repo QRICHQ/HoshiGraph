@@ -1,12 +1,11 @@
 import { readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import type { FunctionDefinition } from '@hoshigraph/core'
 import { logicFunctions } from '@hoshigraph/plugin-sdk'
 import type { PluginSchemas } from '@hoshigraph/script'
+import { loadProjectModule } from './module'
 import type { ProjectLoadOptions } from './types'
 
-let revision = 0
 /** Top-level logic/*.ts exports provide script functions; imports remain module dependencies. */
 export async function loadLogic(
   root: string,
@@ -37,11 +36,7 @@ export async function loadLogic(
   const functions: Record<string, FunctionDefinition> = Object.create(null)
   const schemas: PluginSchemas[] = []
   for (const [index, file] of files.entries()) {
-    const url = pathToFileURL(file)
-    if (options.fresh) url.searchParams.set('hoshi', String(++revision))
-    const exports = options.loadModule
-      ? await options.loadModule(file)
-      : ((await import(url.href)) as Record<string, unknown>)
+    const exports = await loadProjectModule(root, file, options)
     const definitions = logicFunctions(exports, file)
     Object.assign(functions, definitions)
     schemas.push({ id: `project_logic_${index}`, version: '0', functions: definitions })

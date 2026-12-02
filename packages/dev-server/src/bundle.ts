@@ -164,6 +164,14 @@ async function buildBundle(root: string, options: BundleOptions): Promise<Genera
       },
     })
   }
+  const dependsOn = project.plugins.map((plugin) => plugin.id)
+  for (const { id, file } of project.projectPlugins)
+    result.plugins.push({
+      id,
+      module: file,
+      dir: path.dirname(file),
+      meta: { version: '0.0.0', dependsOn },
+    })
   const imports = result.plugins.map((plugin, index) =>
     plugin.module
       ? `import plugin${index} from ${JSON.stringify(plugin.module)};`

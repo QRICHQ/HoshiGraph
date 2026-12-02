@@ -18,6 +18,7 @@ export async function logicContent(root: string, entries: string[]): Promise<str
     await scan({
       input: entries,
       platform: 'node',
+      transform: { jsx: { runtime: 'automatic', importSource: 'react' } },
       resolve: { conditionNames: ['@hoshigraph/source', 'node', 'import', 'default'] },
       onLog(level, log, forward) {
         forward(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)
