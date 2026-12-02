@@ -2,7 +2,7 @@
 
 项目加载：从磁盘上的游戏工程得到编译与运行所需的一切——根目录、剧本与锁文件列表、配置、角色表、插件 schema。只在 Node 中运行，由 `cli`、`hoshi mcp`（M2）、开发服务器（M2）与编辑器主进程（M4）共用；`cli` 只负责参数、交互与输出（D86）。
 
-本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。用户可见的项目结构见 [docs/01 §3](../../docs/01-architecture.md)，插件清单见 [docs/04 §3](../../docs/04-plugin-api.md)。
+本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。用户可见的项目结构见 docs/01 §3，插件清单见 docs/04 §3。
 
 ---
 
@@ -159,9 +159,9 @@ export default defineGame({
 | `id` | 非空字符串 | — | 游戏标识（M2 起用于存档目录、导出） |
 | `title` | 非空字符串 | — | 游戏标题 |
 | `version` | 非空字符串 | — | 游戏版本；作为 `gameVersion` 写入锁文件墓碑的 `removedIn` |
-| `entry` | `{ label: 非空字符串 }` | `{ label: 'start' }` | 游戏入口（[03 §10.2](../../docs/03-runtime.md)）；玩法入口 `{ play }` 随 M6 支持 |
+| `entry` | `{ label: 非空字符串 }` | `{ label: 'start' }` | 游戏入口（03 §10.2）；玩法入口 `{ play }` 随 M6 支持 |
 | `plugins` | 包名数组，不重复 | `[]` | 运行时插件（§6）；不能是相对或绝对路径 |
-| `aliases` | `{ 短名: 全称 }` | `{}` | 解决短名冲突（[04 §3](../../docs/04-plugin-api.md)），合法性由注册表检查（HS2144） |
+| `aliases` | `{ 短名: 全称 }` | `{}` | 解决短名冲突（04 §3），合法性由注册表检查（HS2144） |
 | `lint` | `{ HS41xx: 'off' \| 'info' \| 'warning' \| 'error' }` | `{}` | 改写 lint 级别（D83）；键必须是 lint 代码 |
 | `screens` | `{ splash?: [{ src, duration?, skippable? }] \| false, title?: { background?, music? } \| false }` | 游戏包中为 `{ splash: false, title: {} }` | 开屏与标题（D169）；`title: false` 直接进入游戏 |
 | `gallery` | `{ cg?: string[], music?: [{ asset, title }], endings?: { 名字: 显示名 } }` | 游戏包中为 `{ cg: [], music: [], endings: {} }` | CG 与曲目列表，以及结局的显示名；结局列表由 IR 收集，`endings` 只补充显示名（D197） |
@@ -223,7 +223,7 @@ M1 校验显示名和绑定需要的字段，其余字段（`color`、`side_imag
 
 ### 6.3 清单
 
-`package.json` 的 `hoshigraph` 字段（[04 §3](../../docs/04-plugin-api.md)）：
+`package.json` 的 `hoshigraph` 字段（04 §3）：
 
 | 字段 | M1 的校验 |
 |---|---|
@@ -247,7 +247,7 @@ M1 校验显示名和绑定需要的字段，其余字段（`color`、`side_imag
 4. 服务问题（D132：提供了没有声明的服务、声明了却没有提供、与别的插件提供同名服务、`use` 找不到服务或提供方不是声明的依赖）是 HS5210，**插件照常加载**：它的 schema 仍然参与编译，项目因为有错误而不能运行。
 5. 宿主把注册内容投影成 `script` 的 `PluginSchemas`：只保留编译需要的字段，结果是纯数据（`toEqual` 可比、可以 JSON 序列化，供 `hoshi docs --json` 使用）。运行时成员（`run`、`call`、切片初值、服务……）进入宿主组装的 `PluginRuntime`（§6.8）。没有 `runtime` 部分的插件不注册，`schemas` 只有 `id` 与 `version`，但它的 id 与版本仍然算在 `content.plugins` 中。
 
-注册接口在 M1 的范围见 [04 §4.1](../../docs/04-plugin-api.md)（D133）：
+注册接口在 M1 的范围见 04 §4.1（D133）：
 
 | 接口 | 进入 `PluginSchemas` 的内容 | 进入 `PluginRuntime` 的内容 |
 |---|---|---|
@@ -313,13 +313,13 @@ interface PluginRuntime {
 | `data` | `program.data` 中的每个名字 → 读取 `data/<路径>`（D88）的 YAML，结果必须是 JSON 值 |
 | `characters` | `project.characters` 投影为 `{角色id: {name?, groups}}`，不包含编译期动作名 |
 | `game` | 配置有 `id` 时为 `{ id, version: config.version ?? '0.0.0' }`，否则没有 |
-| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, data: canonicalJson(data) 的 SHA-256 十六进制, characters: canonicalJson(characters) 的 SHA-256 十六进制, logic?: 见下文, plugins: project.plugins 的 id → 版本 }`；没有数据表或角色时对应字段对 `{}` 计算，见 D143 与 [D140](../../docs/09-decisions.md) |
+| `content` | `{ ir: IR 的 JSON 文本的 SHA-256 十六进制, data: canonicalJson(data) 的 SHA-256 十六进制, characters: canonicalJson(characters) 的 SHA-256 十六进制, logic?: 见下文, plugins: project.plugins 的 id → 版本 }`；没有数据表或角色时对应字段对 `{}` 计算，见 D143 与 D140 |
 | `migrate` | `config.migrate` |
 
 - `content.logic`（D190、D198）是 `logic/*.ts` 和单文件插件入口及其运行时依赖清单的 SHA-256 十六进制。清单用 `canonicalJson({ modules, packages })` 编码。`modules` 按项目相对路径排序，每项为 `[路径, 原始源码的 SHA-256]`，路径分隔符为 `/`。`packages` 每项为解析到的 `[包名, 版本]`，去重后按包名、版本排序。两者都包含间接导入，纯类型依赖不进入清单。两个目录都不存在时省略此字段，空目录按空清单计算。读档与重放时仅在双方都有此字段时比较它。生成器变更需要迁移存档时，由作者提升游戏版本。
 - 种子、已读记录、持久状态、回滚容量、开发模式与宿主回调（`host`）由运行它的一方给出（`hoshi run`、测试工具、外壳）。
 - 调用方负责在加载或编译有错误时不运行（`hoshi run` 与 `hoshi check` 用同样的判断）；`runtimeOptions` 只报告它自己的问题。
-- 数据文件读取失败报 HS5101，不是合法的 YAML 报 HS5104，含有不能表示为 JSON 的值（时间戳、二进制、非有限数……）报 HS5108。映射的键可以是字符串或有限数字，数字键按"转为文字"变成字符串（`1:` → `"1"`，[02 §5](../../docs/02-script-language.md)）；其他类型的键、转换后重复的键（`1:` 与 `"1":`）同样报 HS5108，`file` 都指向该数据文件；有任何一个问题时不返回 `options`。
+- 数据文件读取失败报 HS5101，不是合法的 YAML 报 HS5104，含有不能表示为 JSON 的值（时间戳、二进制、非有限数……）报 HS5108。映射的键可以是字符串或有限数字，数字键按"转为文字"变成字符串（`1:` → `"1"`，02 §5）；其他类型的键、转换后重复的键（`1:` 与 `"1":`）同样报 HS5108，`file` 都指向该数据文件；有任何一个问题时不返回 `options`。
 
 ---
 
@@ -350,7 +350,7 @@ function writeLocks(
 
 ## 8. 诊断
 
-代码段 HS5xxx 属于本包（各包的代码段见 [docs/02 §13](../../docs/02-script-language.md)）。代码、英文消息与级别集中在 [src/diagnostics.ts](src/diagnostics.ts)。项目诊断的级别固定，不能像 lint 那样改写。
+代码段 HS5xxx 属于本包（各包的代码段见 docs/02 §13）。代码、英文消息与级别集中在 [src/diagnostics.ts](src/diagnostics.ts)。项目诊断的级别固定，不能像 lint 那样改写。
 
 | 代码 | 级别 | 含义 |
 |---|---|---|

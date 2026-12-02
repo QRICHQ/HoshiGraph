@@ -1,13 +1,13 @@
 # @hoshigraph/core
 
-运行时内核。当前提供配置类型、插件宿主、表达式求值与 VM（事务、逻辑时钟、事件、前台锁、存读档与内容变化解析、回滚前滚及已读追踪）、无头驱动、录制重放与存档往返检查。表达式与赋值的规范语义见 [语言规范 §7.2–§7.3](../../docs/02-script-language.md#72-修改)，随机数、效果和错误策略见 [D96–D100](../../docs/09-decisions.md)。
+运行时内核。当前提供配置类型、插件宿主、表达式求值与 VM（事务、逻辑时钟、事件、前台锁、存读档与内容变化解析、回滚前滚及已读追踪）、无头驱动、录制重放与存档往返检查。表达式与赋值的规范语义见 语言规范 §7.2–§7.3，随机数、效果和错误策略见 D96–D100。
 
 ## 插件宿主 API
 
 `createPluginHost(): PluginHost`；`host.register(definition, meta): Registration`；`host.runtime(): PluginRuntime`。
 导出 `PluginDefinition`、`PluginApi`、`PluginMeta`、`PluginHost`、`PluginRuntime`、`Registration`、`DefinitionProblem`、`RegistryKind`、`ServiceIssue`、`SliceDefinition`，以及各注册定义与上下文类型。`collectSchemas` / `SchemaCollection` 已移除。
 
-注册、服务、身份与运行时组装的规范见 [D129–D133](../../docs/09-decisions.md)、[插件 API §4–§5](../../docs/04-plugin-api.md)。`PluginRuntime` 可直接展开进 `VmOptions`；Node 项目的完整选项由 [project 的 runtimeOptions](../project/README.md#68-运行准备-runtimeoptions) 组装。
+注册、服务、身份与运行时组装的规范见 D129–D133、插件 API §4–§5。`PluginRuntime` 可直接展开进 `VmOptions`；Node 项目的完整选项由 [project 的 runtimeOptions](../project/README.md#68-运行准备-runtimeoptions) 组装。
 
 `MountContext.node`（也在 `CommandContext` 上）提供当前 `{ id, op }`；`CommandContext.diagnostic(message)` 提交后产生 `VmLogEntry` 的 `plugin-diagnostic` 日志，消息字段为 `message?: string`。非字符串消息复用 HS6023；所有权由 `VmOptions.slices[name].owner?: string` 与宿主注册边界检查。
 
@@ -134,7 +134,7 @@ vm.readIds() // 首次标记顺序的独立数组
 
 `save()` 返回共享已提交 `state` 的 `SaveData`，不包含持久状态、已读、设置与历史；宿主负责序列化与保存这些独立数据。`load(options, save)` 返回 `resumed` 或带可选 `restart()` 的 `changed`；格式、游戏身份及迁移失败同步抛出 `RuntimeError`。`GameConfig.migrate` 与 `VmOptions.migrate` 使用相同签名。`rollback` 容量为非负安全整数（默认 200、0 关闭），非法配置抛出 `RangeError`。`snapshot()` 只保留给内部及结构共享测试使用。
 
-存读档、协调报告、回滚前滚及已读的规范见 [运行时 §7–§9](../../docs/03-runtime.md#7-存档)、[C1/C5/C6](../../docs/12-core-contracts.md)、[D121–D128](../../docs/09-decisions.md)。
+存读档、协调报告、回滚前滚及已读的规范见 运行时 §7–§9、C1/C5/C6、D121–D128。
 
 插件生命周期类型仍由 `src/plugin/types.ts` 导出：`CommandDefinition = CommandSchema & CommandLifecycle`，以及 `CommandContext`、`MountContext`、`ReadContext`、`FunctionContext`、`Update`、`Outcome`、`Signal`、`CancelReason`、`CommandItem`、`CommandHandler`。`Outcome` 只能由当前回调的 ctx 创建；省略 `run/wake` 或返回 `undefined` 表示完成。`createPluginHost` 同一次注册产生 schema 与包装后的运行时回调。
 
@@ -148,7 +148,7 @@ vm.readIds() // 首次标记顺序的独立数组
 - `Signal` 新增 `{ kind: 'handled', event, args, handler }`；`CancelReason` 新增 `'event' | 'interrupt'`。
 - `GameState.foreground: string[]`；`Fiber.kind` 支持 `main | handler | background`，处理器执行流带 `handler: { target, id, event }`；`QueuedEvent` 区分 `input` 与 `event`。内联事件由目标的 `Wait.child.event?: BlockEvent` 保存。
 
-事件匹配、锁、交接、中断、取消与恢复的规范见 [C2](../../docs/12-core-contracts.md#c2-事件调度与前台锁)、[D112–D120](../../docs/09-decisions.md)、[插件 API §4.3](../../docs/04-plugin-api.md#43-执行上下文-ctx)。`@when`、实例级定时事件、玩法执行流不在此版本范围内。
+事件匹配、锁、交接、中断、取消与恢复的规范见 C2、D112–D120、插件 API §4.3。`@when`、实例级定时事件、玩法执行流不在此版本范围内。
 
 回调内调用 `save/rollback/rollforward/prompt/emit` 或重入 `input/advance` 同步抛出 HS6034，调用本身不改变状态；若插件未捕获，按正常回调错误处理。UI emit 的过期、未声明或参数错误：开发模式抛给调用者，正式模式忽略并记 `stale-context`，不停止 VM。`mount/unmount` 执行中 emit 报 HS6025。
 
@@ -218,7 +218,7 @@ vm.readIds() // 首次标记顺序的独立数组
 
 ## 无头运行与录制
 
-规范见 [D134–D140](../../docs/09-decisions.md)、[C3](../../docs/12-core-contracts.md#c3-逻辑时间与确定性)；插件作者的包装 API 见 [plugin-sdk/testing](../plugin-sdk/README.md)。本模块无 Node 依赖。
+规范见 D134–D140、C3；插件作者的包装 API 见 [plugin-sdk/testing](../plugin-sdk/README.md)。本模块无 Node 依赖。
 
 VM 新增公开成员：
 

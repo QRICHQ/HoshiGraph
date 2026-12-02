@@ -21,7 +21,10 @@ export function compiled(text: string): IRProgram {
 export function fixture(): IRProgram {
   return compiled(
     readFileSync(
-      new URL('../../../../docs/syntax-stress-test/01-galgame/main.hoshi', import.meta.url),
+      new URL(
+        '../../../project/src/__fixtures__/projects/01-galgame/scripts/main.hoshi',
+        import.meta.url,
+      ),
       'utf8',
     ),
   )

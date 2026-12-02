@@ -3,3 +3,5 @@ packages:
   - plugins/*
   - examples/*
   - packages/project/src/__fixtures__/plugins/*
+
+linkWorkspacePackages: true

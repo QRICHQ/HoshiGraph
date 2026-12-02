@@ -2,7 +2,7 @@
   "name": "@hoshigraph/plugin-sdk",
   "version": "0.1.0-preview.0",
   "type": "module",
-  "description": "Types and helpers for plugin authors (see docs/04-plugin-api.md)",
+  "description": "Types and helpers for plugin authors",
   "license": "MIT",
   "exports": {
     ".": {

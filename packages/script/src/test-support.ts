@@ -20,15 +20,16 @@ import {
 import type { IRNode, IRProgram } from './ir/types'
 import { testEnvironment } from './test-environment'
 
-const fixtureRoot = new URL('../../../docs/syntax-stress-test/', import.meta.url)
+// The four syntax stress-test samples, kept as projects for the loader tests.
+const fixtureRoot = new URL('../../project/src/__fixtures__/projects/', import.meta.url)
 export const fixtures: { name: string; text: string }[] = readdirSync(fixtureRoot, {
   recursive: true,
 })
   .map(String)
-  .filter((path) => path.endsWith('.hoshi'))
+  .filter((path) => path.includes('/scripts/') && path.endsWith('.hoshi'))
   .sort()
   .map((path) => ({
-    name: path.replaceAll('/', '-').replace('.hoshi', ''),
+    name: path.replace('/scripts/', '-').replace('.hoshi', ''),
     text: readFileSync(new URL(path, fixtureRoot), 'utf8'),
   }))
 

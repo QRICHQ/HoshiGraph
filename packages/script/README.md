@@ -1,6 +1,6 @@
 # @hoshigraph/script
 
-`.hoshi` 剧本语言的解析、降解、绑定与 IR 生成。语言规范见 [docs/02](../../docs/02-script-language.md)，语法与绑定边界见契约 [C4](../../docs/12-core-contracts.md)。
+`.hoshi` 剧本语言的解析、降解、绑定与 IR 生成。语言规范见 docs/02，语法与绑定边界见契约 C4。
 
 本文是 **CST 的结构规范**（§1–§9），也是格式化器（§10）与控制流检查、lint（§11）的规范：降解阶段、格式化器、LSP 和 M4 编辑器都只依赖这里写明的形状。解析器的实现、快照（`src/__snapshots__/*.cst.txt`）与本文不一致时，以本文为准并修正实现；需要改变形状时，先改本文。
 
@@ -291,7 +291,7 @@ BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 
 公共导出 `textArguments(schema): Set<string>` 是执行签名、文本哈希与 VM 参数保存分区共用的分类。测试环境通过专用 `@hoshigraph/script/testing` 导出 `samplePlugins`、`sampleCharacters`、`testEnvironment`，不进入主入口。
 
-`IRProgram` 的程序级字段为 `version`、`files`、`labels`、`state`、`persistent`、`data`、`plugins`、`renames`。`compile()` 将输入锁文件的 `labelRenames` 按迁移收集顺序去重写入 `renames`，无记录时为 `[]`。公共纯函数 `renameLabel(name, exists, renames): string` 与类型 `LabelRename` 供 ID 迁移及 VM 共用；改名规则见 [D122](../../docs/09-decisions.md)、[C5](../../docs/12-core-contracts.md#c5-执行位置与行-id)。
+`IRProgram` 的程序级字段为 `version`、`files`、`labels`、`state`、`persistent`、`data`、`plugins`、`renames`。`compile()` 将输入锁文件的 `labelRenames` 按迁移收集顺序去重写入 `renames`，无记录时为 `[]`。公共纯函数 `renameLabel(name, exists, renames): string` 与类型 `LabelRename` 供 ID 迁移及 VM 共用；改名规则见 D122、C5。
 
 公共导出 `canonicalJson(value: JsonValue): string` 复用现有规范 JSON 实现，供运行时文字转换使用。`fnv1a64(text: string): string` 是签名、ID 与运行时结构哈希共用的 UTF-8 FNV-1a64 实现，返回 16 位十六进制字符串。`jsonErrorPath(value: unknown): string | null` 返回首个非法 JSON 值的 JSON 指针（空字符串代表根，null 代表合法），与 `isJsonValue` 共用不执行访问器或 toJSON 的遍历。
 
@@ -417,7 +417,7 @@ const { text, diagnostics } = format(source)   // 纯函数，不接收插件、
 format(text).text === text                     // 幂等
 ```
 
-用户可见的规范形式见 [docs/02 §12.2](../../docs/02-script-language.md)。本节是实现必须满足的规则。
+用户可见的规范形式见 docs/02 §12.2。本节是实现必须满足的规则。
 
 ### 10.1 不变量
 
@@ -507,7 +507,7 @@ format(text).text === text                     // 幂等
 只使用**静态**目标（`{ ref: 'label' }`）；动态目标（`$(…)`）不产生任何边，因此两个集合都只包含能证明的情况，不会因为动态目标误报。
 
 - **调用之外**（NC）：入口段落（`CompileInput.entry`；编译器没有默认值，未提供或不存在时没有入口根。默认的 `start` 属于项目配置，由 CLI 从 `hoshi.config.ts` 传入）、所有 `-> x [reset]` 的目标，以及从 NC 中的段落经过不带 `[reset]` 的 `->` 到达的段落（闭包）。段落内任何位置的跳转都算，包括块体、列表项、分支和处理器中的跳转。
-- **调用之中**（MC）：所有 `@call` 的目标、`_title`（宿主像 `@call` 一样调用它，见 [05 §6](../../docs/05-rendering-ui.md)），以及从 MC 中的段落经过不带 `[reset]` 的 `->` 到达的段落。
+- **调用之中**（MC）：所有 `@call` 的目标、`_title`（宿主像 `@call` 一样调用它，见 05 §6），以及从 MC 中的段落经过不带 `[reset]` 的 `->` 到达的段落。
 - 一个段落可以同时属于两者。
 
 ### 11.3 规则
@@ -542,5 +542,5 @@ src/
 ├─ flow/          控制流检查（§11.1–§11.2，HS24xx）
 ├─ lint/          lint 规则与运行器（§11.3，HS41xx）
 ├─ diagnostics.ts 全部诊断代码、消息与级别表
-└─ __snapshots__/ 压测样例的 CST 快照（夹具直接读取 docs/syntax-stress-test）
+└─ __snapshots__/ 压测样例的 CST 快照（夹具读取 project 包 `src/__fixtures__/projects/` 中的样例项目）
 ```

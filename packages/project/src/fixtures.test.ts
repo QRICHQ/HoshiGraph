@@ -1,4 +1,4 @@
-import { appendFile, cp, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import { appendFile, cp, readFile, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createPluginHost, RUNTIME_VERSION } from '@hoshigraph/core'
@@ -13,7 +13,6 @@ import { compileProject, loadProject } from './index'
 import { tempProject } from './test-support'
 
 const fixtures = fileURLToPath(new URL('./__fixtures__/projects/', import.meta.url))
-const docs = fileURLToPath(new URL('../../../docs/syntax-stress-test/', import.meta.url))
 const snapshots = fileURLToPath(new URL('../../script/src/__snapshots__/', import.meta.url))
 const host = createPluginHost()
 const official = [
@@ -26,18 +25,8 @@ const official = [
 })
 const samples = ['01-galgame', '02-trial', '03-escape-room', '04-impostor']
 for (const sample of samples) {
-  it(`matches ${sample} scripts byte for byte with the docs, loads matching characters and plugins and keeps diagnostics, IR and locks as expected`, async () => {
+  it(`loads ${sample} with matching characters and plugins and keeps diagnostics, IR and locks as expected`, async () => {
     const root = path.join(fixtures, sample)
-    const scriptNames = (await readdir(path.join(docs, sample)))
-      .filter((name) => name.endsWith('.hoshi'))
-      .sort()
-    expect(
-      (await readdir(path.join(root, 'scripts'))).filter((name) => name.endsWith('.hoshi')).sort(),
-    ).toEqual(scriptNames)
-    for (const file of scriptNames)
-      expect(await readFile(path.join(root, 'scripts', file))).toEqual(
-        await readFile(path.join(docs, sample, file)),
-      )
     const loaded = await loadProject(root)
     expect(loaded.diagnostics).toEqual([])
     expect(loaded.project).toBeDefined()
@@ -136,12 +125,6 @@ it('warns with HS5007 when gallery.endings names an ending absent from the scrip
     expect.objectContaining({ code: 'HS5007', severity: 'warning', file: 'hoshi.config.ts' }),
   ])
 })
-it('copies visitor data byte for byte without evaluating it in the loader', async () => {
-  expect(await readFile(path.join(fixtures, '04-impostor/data/visitors.yaml'))).toEqual(
-    await readFile(path.join(docs, '04-impostor/visitors.yaml')),
-  )
-})
-
 it('omits compilation results and lock deletion updates when the visitor script is broken', async () => {
   const { root } = await tempProject()
   await cp(path.join(fixtures, '04-impostor'), root, { recursive: true })

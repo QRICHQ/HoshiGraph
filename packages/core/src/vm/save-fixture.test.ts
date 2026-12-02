@@ -10,7 +10,10 @@ import { options, stubs } from './test-support'
 import { Vm } from './vm'
 
 const source = readFileSync(
-  new URL('../../../../docs/syntax-stress-test/01-galgame/main.hoshi', import.meta.url),
+  new URL(
+    '../../../project/src/__fixtures__/projects/01-galgame/scripts/main.hoshi',
+    import.meta.url,
+  ),
   'utf8',
 )
 type LockInput = NonNullable<CompileInput['locks']>[number]

@@ -6,8 +6,12 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 
-# AI task queues in game projects (see docs/06-ai-services.md).
+# AI task queues in game projects.
 .hoshi/jobs/
 
 # Per-run debug server address and token (D166).
 **/.hoshi/debug.json
+
+# Design documents and agent workflow live in a separate private repository.
+/docs/
+/.claude/

@@ -1,6 +1,6 @@
 # @hoshigraph/plugin-sdk
 
-插件作者的类型、定义辅助函数和无头测试工具。规范见 [D139](../../docs/09-decisions.md)、[插件 API §14](../../docs/04-plugin-api.md#14-测试工具)。
+插件作者的类型、定义辅助函数和无头测试工具。规范见 D139、插件 API §14。
 
 ## 定义 API
 
