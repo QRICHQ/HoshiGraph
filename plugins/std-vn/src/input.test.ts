@@ -1,4 +1,4 @@
-import type { CommandContext, JsonValue } from '@hoshigraph/plugin-sdk'
+import type { JsonValue } from '@hoshigraph/plugin-sdk'
 import { runHeadless } from '@hoshigraph/plugin-sdk/testing'
 import { expect, it } from 'vitest'
 import vn from './index'
@@ -123,7 +123,7 @@ it('title emits the fully qualified operation and plain text', () => {
               api.command(name, {
                 ...command,
                 run(ctx) {
-                  const observed: CommandContext = Object.assign(Object.create(ctx), {
+                  const observed: typeof ctx = Object.assign(Object.create(ctx), {
                     effect(spec: JsonValue, options: { duration: number }) {
                       effects.push({ spec, ...options })
                       ctx.effect(spec, options)

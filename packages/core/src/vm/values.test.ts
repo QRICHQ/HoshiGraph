@@ -85,7 +85,7 @@ it('evaluates expression arguments for a text schema as read-only without storin
       'p.cmd': cmd,
     }),
   )
-  expect(seen).toBe('live')
+  expect(seen).toEqual([{ text: 'live' }])
   expect(vm.state.fibers[0]?.frames[0]?.path[0]?.args).toEqual({})
   const bad = Vm.start(
     options(program([node('p', 'p.cmd', { title: { expr: { call: 'random', args: [] } } }), end]), {
@@ -126,4 +126,105 @@ it('reads the saved seed in reactive arguments and prompt text after load', () =
     expect(game.prompt()?.prompt?.show).toEqual({ live: 42, text: [{ text: '42' }] })
     expect(game.state.rng).toEqual({ seed: 42, counter: 0 })
   }
+})
+
+it('saves normalized durations and reads them unchanged after load', () => {
+  const opts = options(
+    program([
+      node('test', 'p.test', {
+        times: { list: [lit(30), { expr: { lit: 0.5 } }] },
+      }),
+      end,
+    ]),
+    {
+      'p.test': {
+        foreground: true,
+        args: { times: { type: 'list', of: { type: 'duration' } } },
+        run: (ctx) => ctx.park(null),
+        prompt: (ctx) => ({ kind: 'times', show: ctx.args as JsonObject }),
+      },
+    },
+  )
+  const vm = Vm.start(opts)
+  const save = vm.save()
+  expect(save.state.fibers[0]?.frames[0]?.path[0]?.args).toEqual({ times: [30, 500] })
+  const restored = loadVm(opts, save)
+  expect(restored.prompt()?.prompt?.show).toEqual({ times: [30, 500] })
+  expect(restored.save()).toEqual(save)
+})
+
+it('rechecks a reactive argument before the next wake callback', () => {
+  let calls = 0
+  const vm = Vm.start(
+    options(
+      program(
+        [
+          node('test', 'p.test', {
+            live: { expr: { var: 'items', scope: 'state' } },
+          }),
+          end,
+        ],
+        { items: [1] },
+      ),
+      {
+        'p.test': {
+          args: { live: { type: 'list', of: { type: 'number' }, reactive: true } },
+          run(ctx) {
+            ctx.update('vars', (vars) => {
+              vars.items = ['bad']
+            })
+            return ctx.park(null)
+          },
+          wake() {
+            calls++
+          },
+        },
+      },
+    ),
+  )
+  vm.input({ kind: 'test' })
+  vm.advance(0)
+  expect(calls).toBe(0)
+  expect(vm.diagnostic).toMatchObject({
+    code: 'HS6053',
+    message: 'Argument live[0] expects number, received string',
+  })
+})
+
+it('normalizes inline command expressions on each text evaluation', () => {
+  const opts = options(
+    program(
+      [
+        node('line', 'p.line', {
+          text: {
+            text: [
+              {
+                command: { op: 'p.flash', args: { time: { expr: { var: 'n', scope: 'state' } } } },
+              },
+            ],
+          },
+        }),
+        end,
+      ],
+      { n: 1 },
+    ),
+    {
+      'p.flash': { inline: true, args: { time: { type: 'duration' } } },
+      'p.line': {
+        foreground: true,
+        args: { text: { type: 'text' } },
+        run(ctx) {
+          expect(ctx.args.text).toEqual([{ command: { op: 'p.flash', args: { time: 1000 } } }])
+          ctx.update('vars', (vars) => {
+            vars.n = 2
+          })
+          return ctx.park(null)
+        },
+        prompt: (ctx) => ({ kind: 'line', show: ctx.args as JsonObject }),
+      },
+    },
+  )
+  expect(Vm.start(opts).prompt()?.prompt?.show).toEqual({
+    text: [{ command: { op: 'p.flash', args: { time: 2000 } } }],
+  })
 })

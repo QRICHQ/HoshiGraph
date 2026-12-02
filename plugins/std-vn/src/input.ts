@@ -6,8 +6,7 @@ import {
   plainText,
 } from '@hoshigraph/plugin-sdk'
 
-function variable(ctx: CommandContext): string {
-  const name = String(ctx.args.variable)
+function variable(ctx: CommandContext, name: string): string {
   if (!Object.hasOwn(ctx.vars, name))
     throw new Error(`Input variable is not declared in @state: ${name}`)
   return name
@@ -25,7 +24,7 @@ export const input: CommandDefinition = defineCommand({
     default: { type: 'text' },
   },
   run(ctx) {
-    variable(ctx)
+    variable(ctx, ctx.args.variable)
     return ctx.park(null)
   },
   wake(ctx, data, signal) {
@@ -35,7 +34,7 @@ export const input: CommandDefinition = defineCommand({
       typeof signal.input.value !== 'string'
     )
       return ctx.park(data)
-    const name = variable(ctx)
+    const name = variable(ctx, ctx.args.variable)
     const value = signal.input.value || plainText(ctx.args.default)
     ctx.update('vars', (vars) => {
       vars[name] = value

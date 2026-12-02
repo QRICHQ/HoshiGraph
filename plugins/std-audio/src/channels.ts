@@ -18,12 +18,12 @@ export function channel(name: 'music' | 'ambient'): CommandDefinition {
       fade: { type: 'duration' },
     },
     run(ctx) {
-      const value = { asset: String(ctx.args.asset), loop: ctx.args.loop === true }
+      const value = { asset: ctx.args.asset, loop: ctx.args.loop === true }
       audio.update(ctx, (draft) => {
         draft[name] = value
       })
-      const fadeIn = Number(ctx.args.fade_in ?? 0)
-      const fade = Number(ctx.args.fade ?? 0)
+      const fadeIn = ctx.args.fade_in ?? 0
+      const fade = ctx.args.fade ?? 0
       ctx.effect(
         { op: `audio.${name}`, ...value, fade_in: fadeIn, fade },
         { duration: Math.max(fadeIn, fade) },
@@ -47,12 +47,12 @@ export const stop: CommandDefinition = defineCommand({
     fade: { type: 'duration' },
   },
   run(ctx) {
-    const channel = String(ctx.args.channel)
+    const channel = ctx.args.channel
     audio.update(ctx, (draft) => {
       if (channel === 'music' || channel === 'all') draft.music = null
       if (channel === 'ambient' || channel === 'all') draft.ambient = null
     })
-    ctx.effect({ op: 'audio.stop', channel }, { duration: Number(ctx.args.fade ?? 0) })
+    ctx.effect({ op: 'audio.stop', channel }, { duration: ctx.args.fade ?? 0 })
     return ctx.done()
   },
 })

@@ -1,15 +1,10 @@
 import {
   type CallValue,
-  type CharacterValue,
   type CommandContext,
+  type JsonValue,
   type ReadonlyJson,
-  type ReadonlyValue,
   sliceOf,
 } from '@hoshigraph/plugin-sdk'
-
-export function characterRef(value: ReadonlyValue | undefined): ReadonlyJson<CharacterValue> {
-  return value as ReadonlyJson<CharacterValue>
-}
 
 export type StageState = {
   background: string | null
@@ -64,10 +59,14 @@ export function motion(
     { duration: 0 },
   )
 }
-export function transition(ctx: CommandContext, op: string, target: string): void {
-  const value = ctx.args.transition as CallValue | undefined
+export function transition(
+  ctx: CommandContext<{ transition: { type: 'transition' } }>,
+  op: string,
+  target: string,
+): void {
+  const value = ctx.args.transition
   ctx.effect(
-    { op, target, transition: value ?? null },
+    { op, target, transition: (value ?? null) as JsonValue },
     { duration: (value?.args[0] as number) ?? 0 },
   )
 }

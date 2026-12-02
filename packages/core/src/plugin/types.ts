@@ -1,4 +1,5 @@
 import type {
+  ArgSchema,
   CommandSchema,
   FunctionSchema,
   JsonValue,
@@ -17,7 +18,7 @@ import type {
   ViewDefinition,
 } from '../render/types'
 import type { CharacterTable, Input, JsonObject, Prompt, ReadonlyJson } from '../vm/state'
-import type { CommandHandler, CommandItem } from '../vm/values'
+import type { CallValue, CharacterValue, CommandHandler, CommandItem, TextRun } from '../vm/values'
 
 declare const outcomeBrand: unique symbol
 export type Outcome = (
@@ -51,20 +52,66 @@ export interface FunctionContext extends ReadContext {
   readonly random: Random
   update: Update
 }
-export interface CommandReadContext extends ReadContext {
+type ArgMap = Record<string, ArgSchema>
+type ArgumentTypes = {
+  text: TextRun[]
+  string: string
+  item: string
+  color: string
+  asset: string
+  play: string
+  screen: string
+  label: string
+  number: number
+  duration: number
+  bool: boolean
+  character: CharacterValue
+  attrs: string[]
+  motion: CallValue
+  transition: CallValue
+  shape: CallValue
+  expr: JsonValue
+  any: JsonValue
+}
+
+type ArgValue<A extends ArgSchema> = A extends {
+  type: 'enum'
+  values: readonly (infer V extends string)[]
+}
+  ? V
+  : A extends { type: 'list'; of: infer E extends ArgSchema }
+    ? ArgValue<E>[]
+    : A['type'] extends 'list'
+      ? JsonValue[]
+      : A['type'] extends keyof ArgumentTypes
+        ? ArgumentTypes[A['type']]
+        : A['type'] extends 'enum'
+          ? string
+          : JsonValue
+
+type RequiredArg = { required: true } | { default: JsonValue }
+export type ArgsOf<S extends ArgMap> = string extends keyof S
+  ? ReadonlyJson<JsonObject>
+  : {
+      readonly [K in keyof S as S[K] extends RequiredArg ? K : never]: ReadonlyJson<ArgValue<S[K]>>
+    } & {
+      readonly [K in keyof S as S[K] extends RequiredArg ? never : K]?: ReadonlyJson<ArgValue<S[K]>>
+    }
+
+interface ReadCommand<A> extends ReadContext {
   readonly node: { readonly id: string; readonly op: string }
-  readonly args: ReadonlyJson<JsonObject>
+  readonly args: A
   readonly items: ReadonlyJson<CommandItem[]>
   readonly handlers: ReadonlyJson<CommandHandler[]>
   emit(name: string, ...args: JsonValue[]): void
 }
-export interface MountContext extends CommandReadContext {
+interface MountedCommand<A> extends ReadCommand<A> {
   readonly ui: UiSurface
   readonly stage: StageSurface
   readonly audio: AudioSurface
   dispatch(input: Input): void
 }
-export interface CommandContext extends CommandReadContext, FunctionContext {
+interface RunningCommand<A> extends ReadCommand<A>, FunctionContext {
   diagnostic(message: string): void
   effect(spec: JsonValue, options: { duration: number }): void
   done(value?: JsonValue): Outcome
@@ -73,15 +120,20 @@ export interface CommandContext extends CommandReadContext, FunctionContext {
   enterBody(data?: JsonValue): Outcome
   enterItem(id: string, data?: JsonValue): Outcome
 }
-export interface CommandLifecycle {
-  prompt?(ctx: CommandReadContext, data: JsonValue): Prompt | null | undefined
-  run?(ctx: CommandContext): Outcome | undefined
-  wake?(ctx: CommandContext, data: JsonValue, signal: Signal): Outcome | undefined
-  cancel?(ctx: CommandContext, data: JsonValue, reason: CancelReason): void
-  mount?(ctx: MountContext, data: JsonValue): void
-  unmount?(ctx: MountContext, data: JsonValue): void
+export type CommandReadContext<S extends ArgMap = ArgMap> = ReadCommand<ArgsOf<S>>
+export type MountContext<S extends ArgMap = ArgMap> = MountedCommand<ArgsOf<S>>
+export type CommandContext<S extends ArgMap = ArgMap> = RunningCommand<ArgsOf<S>>
+export interface CommandLifecycle<S extends ArgMap = ArgMap> {
+  prompt?(ctx: CommandReadContext<S>, data: JsonValue): Prompt | null | undefined
+  run?(ctx: CommandContext<S>): Outcome | undefined
+  wake?(ctx: CommandContext<S>, data: JsonValue, signal: Signal): Outcome | undefined
+  cancel?(ctx: CommandContext<S>, data: JsonValue, reason: CancelReason): void
+  mount?(ctx: MountContext<S>, data: JsonValue): void
+  unmount?(ctx: MountContext<S>, data: JsonValue): void
 }
-export type CommandDefinition = CommandSchema & CommandLifecycle
+export type CommandDefinition<S extends ArgMap = ArgMap> = Omit<CommandSchema, 'args'> & {
+  args?: S
+} & CommandLifecycle<S>
 export type ModifierDefinition = ModifierSchema
 export type TagDefinition = TagSchema
 export type MotionDefinition = Motion | Readonly<Record<string, never>>
@@ -100,7 +152,7 @@ export interface PluginApi {
   provide(name: string, service: object): void
   use<T extends object>(name: string): T
   useOptional<T extends object>(name: string): T | undefined
-  command(name: string, def: CommandDefinition): void
+  command<const S extends ArgMap>(name: string, def: CommandDefinition<S>): void
   modifier(name: string, def: ModifierDefinition): void
   tag(name: string, def: TagDefinition): void
   motion(name: string, def: MotionDefinition): void

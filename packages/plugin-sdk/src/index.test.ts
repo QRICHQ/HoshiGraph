@@ -1,5 +1,16 @@
-import { expect, it } from 'vitest'
-import { defineCommand, defineGame, definePlugin, plainText, sliceOf, type TextRun } from './index'
+import { expect, expectTypeOf, it } from 'vitest'
+import {
+  type ArgsOf,
+  type CallValue,
+  type CharacterValue,
+  defineCommand,
+  defineGame,
+  definePlugin,
+  plainText,
+  type ReadonlyJson,
+  sliceOf,
+  type TextRun,
+} from './index'
 import { runHeadless } from './testing'
 
 it('preserves object identity and inferred fields through definition helpers', () => {
@@ -112,4 +123,42 @@ it('types slot components with their declared props for plugin authors', () => {
     },
   })
   expect(definition.id).toBe('custom')
+})
+
+it('infers readonly arguments from both command registration forms', () => {
+  const args = {
+    mode: { type: 'enum', values: ['one', 'two'], required: true },
+    count: { type: 'number', default: 0 },
+    actor: { type: 'character' },
+    move: { type: 'motion' },
+    modes: { type: 'list', of: { type: 'enum', values: ['first', 'last'] } },
+  } as const
+  defineCommand({
+    args,
+    run(ctx) {
+      expectTypeOf(ctx.args).toEqualTypeOf<ArgsOf<typeof args>>()
+      expectTypeOf(ctx.args.mode).toEqualTypeOf<'one' | 'two'>()
+      expectTypeOf(ctx.args.count).toEqualTypeOf<number>()
+      expectTypeOf(ctx.args.actor).toEqualTypeOf<ReadonlyJson<CharacterValue> | undefined>()
+      expectTypeOf(ctx.args.move).toEqualTypeOf<ReadonlyJson<CallValue> | undefined>()
+      expectTypeOf(ctx.args.modes).toEqualTypeOf<readonly ('first' | 'last')[] | undefined>()
+      // @ts-expect-error Undeclared argument.
+      void ctx.args.typo
+      // @ts-expect-error The context is read-only.
+      ctx.args.count = 1
+    },
+  })
+  definePlugin({
+    id: 'typed',
+    setup(api) {
+      api.command('direct', {
+        args: { mode: { type: 'enum', values: ['a', 'b'], default: 'a' } },
+        mount(ctx) {
+          expectTypeOf(ctx.args.mode).toEqualTypeOf<'a' | 'b'>()
+          // @ts-expect-error Undeclared argument.
+          void ctx.args.other
+        },
+      })
+    },
+  })
 })

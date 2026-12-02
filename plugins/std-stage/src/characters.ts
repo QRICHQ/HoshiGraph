@@ -1,5 +1,5 @@
 import { type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
-import { characterRef, setAppearance, stage, transition } from './state'
+import { setAppearance, stage, transition } from './state'
 
 export const scene: CommandDefinition = defineCommand({
   ai: {
@@ -12,7 +12,7 @@ export const scene: CommandDefinition = defineCommand({
     transition: { type: 'transition', preposition: 'with' },
   },
   run(ctx) {
-    const background = String(ctx.args.background)
+    const background = ctx.args.background
     stage.update(ctx, (draft) => {
       draft.background = background
       draft.shown = []
@@ -39,13 +39,13 @@ export const show: CommandDefinition = defineCommand({
     layer: { type: 'enum', values: ['bg', 'main', 'fg'], default: 'main' },
   },
   run(ctx) {
-    const character = characterRef(ctx.args.character)
+    const character = ctx.args.character
     setAppearance(ctx, character.name, character.attrs)
     stage.update(ctx, (draft) => {
       const next = {
         character: character.name,
-        position: String(ctx.args.position),
-        layer: String(ctx.args.layer),
+        position: ctx.args.position,
+        layer: ctx.args.layer,
       }
       const index = draft.shown.findIndex((entry) => entry.character === character.name)
       if (index < 0) draft.shown.push(next)
@@ -65,7 +65,7 @@ export const hide: CommandDefinition = defineCommand({
     transition: { type: 'transition', preposition: 'with' },
   },
   run(ctx) {
-    const character = characterRef(ctx.args.character)
+    const character = ctx.args.character
     stage.update(ctx, (draft) => {
       draft.shown = draft.shown.filter((entry) => entry.character !== character.name)
     })
@@ -92,8 +92,8 @@ export const move: CommandDefinition = defineCommand({
     duration: { type: 'duration', positional: 1, default: 0 },
   },
   run(ctx) {
-    const character = characterRef(ctx.args.character)
-    const position = String(ctx.args.position)
+    const character = ctx.args.character
+    const position = ctx.args.position
     const state = stage.read(ctx)
     if (!state.shown.some((entry) => entry.character === character.name)) {
       ctx.diagnostic(`Cannot move character '${character.name}' because it is not shown`)
@@ -105,7 +105,7 @@ export const move: CommandDefinition = defineCommand({
     })
     ctx.effect(
       { op: 'stage.move', target: character.name, position },
-      { duration: Number(ctx.args.duration) },
+      { duration: ctx.args.duration },
     )
     return ctx.done()
   },

@@ -1,4 +1,5 @@
 import {
+  type ArgSchema,
   type CommandSchema,
   type IRModifier,
   type IRNode,
@@ -9,6 +10,7 @@ import {
 import { RuntimeError } from '../diagnostics'
 import { type EvalEnv, evaluate } from '../expr/evaluate'
 import { toText, truthy } from '../expr/values'
+import { normalizeArgument } from './argument'
 import type { Activation, GameState, JsonObject } from './state'
 
 export type CharacterValue = { name: string; attrs: string[] }
@@ -20,14 +22,26 @@ export type TextRun =
   | { motion: string; args?: JsonValue[] }
   | { command: { op: string; args: JsonObject; wait?: boolean } }
 
-export function value(ir: IRValue, env: EvalEnv): JsonValue {
+type Commands = Readonly<Record<string, CommandSchema>>
+
+export function value(
+  ir: IRValue,
+  env: EvalEnv,
+  commands?: Commands,
+  schema?: ArgSchema,
+  name = '',
+): JsonValue {
   if ('lit' in ir) return ir.lit
-  if ('expr' in ir) return evaluate(ir.expr, ir.reactive ? { ...env, allow: 'read' } : env)
+  if ('expr' in ir) {
+    const result = evaluate(ir.expr, ir.reactive ? { ...env, allow: 'read' } : env)
+    return schema ? normalizeArgument(name, schema, result) : result
+  }
   if ('ref' in ir)
     return ir.ref === 'character'
       ? ({ name: ir.name, attrs: ir.attrs ?? [] } satisfies CharacterValue)
       : ir.name
-  if ('list' in ir) return ir.list.map((v) => value(v, env))
+  if ('list' in ir)
+    return ir.list.map((v, i) => value(v, env, commands, schema?.of, `${name}[${i}]`))
   if ('call' in ir)
     return { call: ir.call, args: ir.args.map((v) => value(v, env)) } satisfies CallValue
   if ('text' in ir)
@@ -40,15 +54,23 @@ export function value(ir: IRValue, env: EvalEnv): JsonValue {
           motion: run.motion,
           ...(run.args ? { args: run.args.map((v) => value(v, read)) } : {}),
         }
-      if ('command' in run)
+      if ('command' in run) {
+        const args =
+          commands && Object.hasOwn(commands, run.command.op)
+            ? commands[run.command.op]?.args
+            : undefined
         return {
           command: {
             ...run.command,
             args: Object.fromEntries(
-              Object.entries(run.command.args).map(([k, v]) => [k, value(v, read)]),
+              Object.entries(run.command.args).map(([k, v]) => [
+                k,
+                value(v, read, commands, args && Object.hasOwn(args, k) ? args[k] : undefined, k),
+              ]),
             ),
           },
         }
+      }
       return run
     })
   throw new RuntimeError('HS6020', { detail: 'Wildcard used as an argument' })
@@ -64,17 +86,18 @@ export function argumentsFor(
   act: Activation,
   env: EvalEnv,
   first: boolean,
+  commands: Commands,
 ): JsonObject {
   const text = textArguments(schema)
   const saved: JsonObject = {}
   const args = Object.fromEntries(
     Object.entries(node.args).map(([name, ir]) => {
-      const reactive = ('expr' in ir && ir.reactive) || schema.args?.[name]?.reactive
+      const def = schema.args && Object.hasOwn(schema.args, name) ? schema.args[name] : undefined
+      const reactive = ('expr' in ir && ir.reactive) || def?.reactive
       const live = text.has(name) || reactive
-      const result = live
-        ? value(ir, { ...env, allow: 'read' })
-        : first
-          ? value(ir, env)
+      const result =
+        live || first
+          ? value(ir, live ? { ...env, allow: 'read' } : env, commands, def, name)
           : act.args?.[name]
       if (result === undefined)
         throw new RuntimeError('HS6020', { detail: `Missing saved argument: ${name}` })
@@ -106,11 +129,18 @@ export interface CommandItem {
   if: boolean
   spent: boolean
 }
-export function itemsFor(node: IRNode, state: GameState, env: EvalEnv): CommandItem[] {
+export function itemsFor(
+  node: IRNode,
+  state: GameState,
+  env: EvalEnv,
+  commands: Commands,
+): CommandItem[] {
   return (node.items ?? []).map((item) => ({
     id: item.id,
     label:
-      'wildcard' in item.label ? { wildcard: true } : value(item.label, { ...env, allow: 'read' }),
+      'wildcard' in item.label
+        ? { wildcard: true }
+        : value(item.label, { ...env, allow: 'read' }, commands),
     if: condition(item.mods, env),
     spent: Object.hasOwn(state.blocks, item.id) && state.blocks[item.id]?.once === true,
   }))

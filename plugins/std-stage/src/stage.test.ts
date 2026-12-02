@@ -60,7 +60,7 @@ it('appearance merges by group, survives hide/scene, and show updates in place',
 
 it('motion/transition effects carry operation, target, parameters; inline actions do not execute', () => {
   const effects: { spec: JsonValue; duration: number }[] = []
-  function capture(ctx: CommandContext): CommandContext {
+  function capture<C extends Pick<CommandContext, 'effect'>>(ctx: C): C {
     return Object.assign(Object.create(ctx), {
       effect(spec: JsonValue, options: { duration: number }) {
         effects.push({ spec, ...options })
@@ -261,7 +261,7 @@ it('moving a character that is not shown reports a diagnostic without a movement
           api.command(name, {
             ...command,
             run(ctx) {
-              const observed: CommandContext = Object.assign(Object.create(ctx), {
+              const observed: typeof ctx = Object.assign(Object.create(ctx), {
                 diagnostic(message: string) {
                   messages.push(message)
                   ctx.diagnostic(message)

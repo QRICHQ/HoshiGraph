@@ -52,8 +52,18 @@ export const DiagnosticCode = {
   InlineContext: 'HS6050',
   DisposedVm: 'HS6051',
   InvalidStreamName: 'HS6052',
+  ArgumentType: 'HS6053',
 } as const
 export const DiagnosticMessages = {
+  HS6053: ({
+    name,
+    expected,
+    actual,
+  }: {
+    name: string
+    expected: string
+    actual: string
+  }): string => `Argument ${name} expects ${expected}, received ${actual}`,
   HS6050: ({ operation }: { operation: string }): string =>
     `Inline rendering does not allow ${operation}`,
   HS6052: ({ name }: { name: string }): string => `Invalid random stream name: ${name}`,

@@ -1,5 +1,5 @@
 import { type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
-import { characterRef, stage } from './state'
+import { stage } from './state'
 
 export const camera: CommandDefinition = defineCommand({
   ai: { description: 'Set camera zoom and optional character target, or reset; waits by default.' },
@@ -15,13 +15,13 @@ export const camera: CommandDefinition = defineCommand({
       ctx.args.action === 'reset'
         ? { zoom: 1, target: null }
         : {
-            zoom: Number(ctx.args.zoom),
-            target: ctx.args.target === undefined ? null : characterRef(ctx.args.target).name,
+            zoom: ctx.args.zoom,
+            target: ctx.args.target?.name ?? null,
           }
     stage.update(ctx, (draft) => {
       draft.camera = next
     })
-    ctx.effect({ op: 'stage.camera', ...next }, { duration: Number(ctx.args.duration) })
+    ctx.effect({ op: 'stage.camera', ...next }, { duration: ctx.args.duration })
     return ctx.done()
   },
 })
@@ -35,7 +35,7 @@ export const shake: CommandDefinition = defineCommand({
   },
   run(ctx) {
     ctx.effect(
-      { op: 'stage.shake', target: String(ctx.args.target), strong: ctx.args.strong === true },
+      { op: 'stage.shake', target: ctx.args.target, strong: ctx.args.strong === true },
       { duration: 0 },
     )
     return ctx.done()
@@ -52,7 +52,7 @@ export const flash: CommandDefinition = defineCommand({
   run(ctx) {
     ctx.effect(
       { op: 'stage.flash', color: ctx.args.color as string },
-      { duration: Number(ctx.args.duration) },
+      { duration: ctx.args.duration },
     )
     return ctx.done()
   },
@@ -65,11 +65,11 @@ export const tint: CommandDefinition = defineCommand({
     duration: { type: 'duration', positional: 1, default: 0 },
   },
   run(ctx) {
-    const tint = ctx.args.tint === 'clear' ? null : String(ctx.args.tint)
+    const tint = ctx.args.tint === 'clear' ? null : ctx.args.tint
     stage.update(ctx, (draft) => {
       draft.tint = tint
     })
-    ctx.effect({ op: 'stage.tint', tint }, { duration: Number(ctx.args.duration) })
+    ctx.effect({ op: 'stage.tint', tint }, { duration: ctx.args.duration })
     return ctx.done()
   },
 })
@@ -81,11 +81,11 @@ export const weather: CommandDefinition = defineCommand({
     fade_in: { type: 'duration' },
   },
   run(ctx) {
-    const weather = ctx.args.weather === 'clear' ? null : String(ctx.args.weather)
+    const weather = ctx.args.weather === 'clear' ? null : ctx.args.weather
     stage.update(ctx, (draft) => {
       draft.weather = weather
     })
-    ctx.effect({ op: 'stage.weather', weather }, { duration: Number(ctx.args.fade_in ?? 0) })
+    ctx.effect({ op: 'stage.weather', weather }, { duration: ctx.args.fade_in ?? 0 })
     return ctx.done()
   },
 })

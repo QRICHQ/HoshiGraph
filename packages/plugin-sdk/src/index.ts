@@ -11,7 +11,7 @@ import type {
   ReadonlyJson,
   ReadonlyValue,
 } from '@hoshigraph/core'
-import type { JsonValue } from '@hoshigraph/script'
+import type { ArgSchema, JsonValue } from '@hoshigraph/script'
 import type { ComponentType } from 'react'
 
 export interface PluginApi extends Omit<CorePluginApi, 'ui'> {
@@ -22,6 +22,7 @@ export interface PluginDefinition extends Omit<CorePluginDefinition, 'setup'> {
 }
 
 export type {
+  ArgsOf,
   CallValue,
   CancelReason,
   CharacterTable,
@@ -56,7 +57,10 @@ export type { JsonValue } from '@hoshigraph/script'
 export function definePlugin<T extends PluginDefinition>(definition: T): T {
   return definition
 }
-export function defineCommand<T extends CommandDefinition>(definition: T): T {
+export function defineCommand<
+  const S extends Record<string, ArgSchema>,
+  T extends CommandDefinition<S>,
+>(definition: T & CommandDefinition<S>): NoInfer<T> {
   return definition
 }
 export function defineGame<T extends GameConfig>(config: T): T {

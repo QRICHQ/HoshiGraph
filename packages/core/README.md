@@ -100,6 +100,7 @@ const restored = new SeededRandom(saved)
 | HS6016 | 赋值目标不以 state/persistent 变量为根 |
 | HS6017 | 数组写入不存在的元素 |
 | HS6052 | 随机分流名称或键非法 |
+| HS6053 | 指令参数的表达式结果不符合声明的类型 |
 
 ## VM API
 

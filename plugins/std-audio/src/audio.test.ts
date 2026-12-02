@@ -1,4 +1,4 @@
-import { type CommandContext, definePlugin, type JsonValue } from '@hoshigraph/plugin-sdk'
+import { definePlugin, type JsonValue } from '@hoshigraph/plugin-sdk'
 import { checkReplay, checkSaveRoundTrip, runHeadless } from '@hoshigraph/plugin-sdk/testing'
 import { expect, it } from 'vitest'
 import vn from '../../std-vn/src/index'
@@ -71,7 +71,7 @@ it('all playback and stop effects describe their operation and assets', () => {
           api.command(name, {
             ...command,
             run(ctx) {
-              const observed: CommandContext = Object.assign(Object.create(ctx), {
+              const observed: typeof ctx = Object.assign(Object.create(ctx), {
                 effect(spec: JsonValue, options: { duration: number }) {
                   effects.push({ spec, ...options })
                   ctx.effect(spec, options)

@@ -262,7 +262,7 @@ export const DiagnosticMessages = {
   HS2102: ({ name, plugin }: { name: string; plugin: string }): string =>
     `Cannot bind ${name}: plugin ${plugin} is missing`,
   HS2103: ({ name }: { name: string }): string => `Unknown argument: ${name}`,
-  HS2104: ({ expected, values }: { expected: string; values?: string[] }): string =>
+  HS2104: ({ expected, values }: { expected: string; values?: readonly string[] }): string =>
     `Expected ${({ plainString: 'a plain string or identifier', attribute: 'an attribute identifier', nonWildcard: 'a value other than *', match: 'a literal or *', shape: 'rect(4 numbers), polygon(at least 3 points), or edge(top|bottom|left|right)', expr: '$(expression)' } as Record<string, string>)[expected] ?? expected}${values ? ` (${values.join(', ')})` : ''}`,
   HS2105: ({ name }: { name: string }): string => `Unknown modifier: ${name}`,
   HS2106: ({ name }: { name: string }): string => `${name} does not accept a statement body`,

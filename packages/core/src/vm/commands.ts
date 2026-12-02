@@ -280,9 +280,16 @@ export function commandContext(
   const schema = own(services.options.commands, site.node.op) ?? {}
   const env = services.env(readonly ? 'read' : 'random')
   const args = tx.view(
-    argumentsFor(site.node, schema, first ? site.act : tx.plain(site.act), env, first),
+    argumentsFor(
+      site.node,
+      schema,
+      first ? site.act : tx.plain(site.act),
+      env,
+      first,
+      services.options.commands,
+    ),
   )
-  const items = tx.view(itemsFor(site.node, tx.draft.state, env))
+  const items = tx.view(itemsFor(site.node, tx.draft.state, env, services.options.commands))
   const handlers = tx.view(handlersFor(site.node, tx.draft.state, services.env('read')))
   const instance = site.act.instance ?? ''
   const outcomes = new WeakSet<object>()

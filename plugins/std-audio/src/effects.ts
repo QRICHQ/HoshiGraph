@@ -6,7 +6,7 @@ export function oneShot(name: 'sfx' | 'voice'): CommandDefinition {
     ai: { description: `Emit a one-shot ${name} effect without storing channel state.` },
     args: { asset: { type: 'asset', kind: 'audio', positional: 0, required: true } },
     run(ctx) {
-      ctx.effect({ op: `audio.${name}`, asset: String(ctx.args.asset) }, { duration: 0 })
+      ctx.effect({ op: `audio.${name}`, asset: ctx.args.asset }, { duration: 0 })
       return ctx.done()
     },
   })

@@ -15,10 +15,7 @@ export const title: CommandDefinition = defineCommand({
     duration: { type: 'duration', default: 2000 },
   },
   run(ctx) {
-    ctx.effect(
-      { op: 'vn.title', text: plainText(ctx.args.text) },
-      { duration: Number(ctx.args.duration) },
-    )
+    ctx.effect({ op: 'vn.title', text: plainText(ctx.args.text) }, { duration: ctx.args.duration })
     return ctx.done()
   },
 })

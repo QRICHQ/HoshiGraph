@@ -59,7 +59,7 @@ export interface ArgSchema {
   prop?: boolean
   reactive?: boolean
   required?: boolean
-  values?: string[]
+  values?: readonly string[]
   kind?: string
   of?: ArgSchema
   wildcard?: boolean
