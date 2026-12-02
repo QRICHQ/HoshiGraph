@@ -1,4 +1,5 @@
 /** Device frames (D179): pure geometry so the overlay and its tests agree on every size. */
+import { DEVICES as CAPTURE_DEVICES, type Insets } from '@hoshigraph/core'
 
 export interface Rect {
   x: number
@@ -14,15 +15,29 @@ export interface Device {
   ratio?: number
   /** Phone presets use real CSS pixels so text size reads as on the device. */
   size?: { w: number; h: number }
+  /** Emulated notch and corner insets in CSS pixels (D204); free mode keeps the browser's env(). */
+  insets?: Insets
 }
+// The landscape phone is the one `hoshi screenshot --device phone` renders; portrait rotates it.
+const PHONE = CAPTURE_DEVICES.phone
 
 export const DEVICES: readonly Device[] = [
   { id: 'free', label: '自由' },
-  { id: '16:9', label: '16:9', ratio: 16 / 9 },
-  { id: '4:3', label: '4:3', ratio: 4 / 3 },
-  { id: '21:9', label: '21:9', ratio: 21 / 9 },
-  { id: 'phone-landscape', label: '手机横屏', size: { w: 844, h: 390 } },
-  { id: 'phone-portrait', label: '手机竖屏', size: { w: 390, h: 844 } },
+  { id: '16:9', label: '16:9', ratio: 16 / 9, insets: CAPTURE_DEVICES['16:9'].insets },
+  { id: '4:3', label: '4:3', ratio: 4 / 3, insets: CAPTURE_DEVICES['4:3'].insets },
+  { id: '21:9', label: '21:9', ratio: 21 / 9, insets: CAPTURE_DEVICES['21:9'].insets },
+  { id: 'phone-landscape', label: '手机横屏', size: PHONE.screen, insets: PHONE.insets },
+  {
+    id: 'phone-portrait',
+    label: '手机竖屏',
+    size: { w: PHONE.screen.h, h: PHONE.screen.w },
+    insets: {
+      top: PHONE.insets.left,
+      right: PHONE.insets.bottom,
+      bottom: PHONE.insets.right,
+      left: PHONE.insets.top,
+    },
+  },
 ]
 export const PANEL_WIDTH = 360
 /** Space kept around a fixed-size frame so its edge stays visible. */

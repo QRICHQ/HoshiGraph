@@ -13,7 +13,9 @@ import { newProject } from './commands/new'
 import { newPlugin } from './commands/plugin'
 import { run } from './commands/run'
 import { literalRunOptions, type RunOptions } from './commands/run-options'
+import { type VisualOptions, visualResult } from './commands/visual'
 import { type IO, UsageError } from './io'
+import { printResult } from './report'
 
 export async function main(argv: readonly string[], io: IO): Promise<number> {
   const cli = cac('hoshi')
@@ -90,6 +92,24 @@ export async function main(argv: readonly string[], io: IO): Promise<number> {
     .option('--record <file>', 'Write a recording')
     .option('--frozen', 'Fail instead of updating locks')
     .action((options: RunOptions) => run(io, literalRunOptions(argv, options)))
+  for (const kind of ['layout', 'screenshot'] as const) {
+    const cmd = cli
+      .command(kind, kind === 'layout' ? 'Inspect the scene layout' : 'Capture the scene as a PNG')
+      .option('--at <label>', 'Locate label[:line]')
+      .option('--preset <name>', 'Apply a saved preset')
+      .option('--choices <choices>', 'One-based option numbers')
+      .option('--inputs <file>', 'Read answers or a recording')
+      .option('--tick <tick>', 'Absolute recording tick')
+      .option('--seed <seed>', 'Random seed')
+      .option('--device <device>', '16:9, 4:3, 21:9 or phone')
+      .option('--frozen', 'Require current lock files')
+      .option('--json', 'Print one JSON object')
+    if (kind === 'layout') cmd.option('--no-ui', 'Skip browser measurement')
+    else cmd.option('--out <file>', 'Output PNG file')
+    cmd.action(async (options: VisualOptions) =>
+      printResult(io, await visualResult(io, kind, literalRunOptions(argv, options)), options.json),
+    )
+  }
   cli
     .command('docs [command]', 'Describe installed plugin commands')
     .option('--json', 'Print one JSON object')

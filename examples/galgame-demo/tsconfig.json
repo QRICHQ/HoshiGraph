@@ -1,6 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "jsx": "react-jsx"
+  },
   "include": ["playwright.config.ts", "e2e/**/*.ts"],
   "exclude": ["e2e/.site"]
 }

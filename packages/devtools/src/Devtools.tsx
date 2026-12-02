@@ -80,6 +80,9 @@ export function Devtools({
   const frame = frameRect(area, preset)
   const { x, y, w, h, scale } = frame
   useEffect(() => place({ x, y, w, h, scale }), [place, x, y, w, h, scale])
+  // Device presets emulate their insets (a phone's notch); free mode uses the browser's env().
+  const insets = preset.insets
+  useEffect(() => shell.setInsets(insets ?? null), [shell, insets])
 
   // One integer per animation frame tells whether anything visible changed (D177).
   const [changes, setChanges] = useState(-1)

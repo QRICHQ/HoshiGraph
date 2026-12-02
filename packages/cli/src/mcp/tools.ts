@@ -6,6 +6,7 @@ import { checkResult } from '../commands/check'
 import { compileForReport } from '../commands/compile'
 import { docsResult } from '../commands/docs'
 import { runResult } from '../commands/run'
+import { visualResult } from '../commands/visual'
 import { type IO, UsageError } from '../io'
 import { type CommandResult, loadProjectReport } from '../report'
 
@@ -60,7 +61,45 @@ async function projectInfo(io: IO): Promise<Output> {
   }
 }
 
+const visualArgs = {
+  at: z.string().optional(),
+  preset: z.string().optional(),
+  device: z.enum(['16:9', '4:3', '21:9', 'phone']).optional(),
+  choices: z.array(z.int().positive()).optional(),
+  answers: z.array(z.unknown()).optional(),
+  recording: z.record(z.string(), z.unknown()).optional(),
+  tick: z.int().nonnegative().optional(),
+  seed: z.int().nonnegative().optional(),
+}
 const definitions = {
+  layout: tool(
+    'Inspect stage geometry, visible UI slots and safe-area diagnostics at a script position or recording tick.',
+    { ...visualArgs, ui: z.boolean().optional() },
+    async (io, { seed, tick, ...args }) =>
+      (
+        await visualResult(
+          io,
+          'layout',
+          { ...args, seed: seed?.toString(), tick: tick?.toString() },
+          true,
+        )
+      ).output,
+  ),
+  screenshot: tool(
+    'Render a PNG at a script position or recording tick. Width scales the image while preserving the device layout.',
+    { ...visualArgs, width: z.int().positive().default(1280) },
+    async (io, { seed, tick, ...args }) => {
+      const { output, image } = await visualResult(
+        io,
+        'screenshot',
+        { ...args, seed: seed?.toString(), tick: tick?.toString() },
+        true,
+      )
+      return image
+        ? { ...output, extraContent: [{ type: 'image', mimeType: 'image/png', data: image }] }
+        : output
+    },
+  ),
   project_info: tool(
     'Describe the HoshiGraph project: title, entry label, plugins, script files, characters, logic files and debug presets. Call this first.',
     {},

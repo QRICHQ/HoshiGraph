@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Recording, VmOptions } from '../index'
-import { Recorder, replay, Vm } from '../index'
+import { Recorder, replay, replayTo, startReplay, Vm } from '../index'
 import { end, node, options, program, set } from '../vm/test-support'
 
 function setup(): VmOptions {
@@ -213,3 +213,37 @@ it.each([
     })
   },
 )
+
+it('steps creation and entries, including partial advances before resuming verification', () => {
+  const recorder = Recorder.start(setup())
+  step(recorder.vm)
+  recorder.vm.advance(25)
+  const recording = recorder.recording(),
+    cursor = startReplay(recording, setup())
+  expect(cursor.vm).toBeNull()
+  const seen: number[] = []
+  expect(() => replayTo(cursor, -1)).toThrow(RangeError)
+  expect(() => replayTo(cursor, 26)).toThrow(RangeError)
+  replayTo(cursor, 10, () => seen.push(cursor.vm?.state.clock.tick ?? -1))
+  expect(seen.at(-1)).toBe(10)
+  replayTo(cursor, 25, () => seen.push(cursor.vm?.state.clock.tick ?? -1))
+  expect(seen.length).toBe(recording.entries.length + 2)
+  expect(cursor.step()).toBe(false)
+  expect(cursor.result()).toMatchObject({ ok: true, applied: recording.entries.length })
+  expect(cursor.vm?.save()).toEqual(replay(recording, setup()).vm?.save())
+})
+
+it('stops on arrival before same-tick entries, including at the explicit end tick', () => {
+  const recorder = Recorder.start(setup())
+  recorder.vm.advance(1000)
+  step(recorder.vm)
+  step(recorder.vm)
+  const cursor = startReplay(recorder.recording(), setup())
+  replayTo(cursor, 1000)
+  expect(cursor.vm?.prompt()?.node.id).toBe('one')
+  expect(() => replayTo(cursor, 999)).toThrow(RangeError)
+  expect(cursor.vm?.state.clock.tick).toBe(1000)
+  replayTo(cursor)
+  expect(cursor.vm?.prompt()?.node.id).toBe('three')
+  expect(cursor.result().ok).toBe(true)
+})

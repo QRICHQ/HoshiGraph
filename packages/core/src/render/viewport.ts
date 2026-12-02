@@ -10,6 +10,39 @@ export interface Size {
   w: number
   h: number
 }
+export interface Insets {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+export type DeviceId = '16:9' | '4:3' | '21:9' | 'phone'
+export interface DeviceSpec {
+  id: DeviceId
+  screen: Size
+  dpr: number
+  insets: Insets
+}
+const zero = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 })
+export const DEVICES: Readonly<Record<DeviceId, DeviceSpec>> = {
+  '16:9': { id: '16:9', screen: { w: 1920, h: 1080 }, dpr: 1, insets: zero },
+  '4:3': { id: '4:3', screen: { w: 1440, h: 1080 }, dpr: 1, insets: zero },
+  '21:9': { id: '21:9', screen: { w: 2520, h: 1080 }, dpr: 1, insets: zero },
+  phone: {
+    id: 'phone',
+    screen: { w: 844, h: 390 },
+    dpr: 2,
+    insets: { top: 0, right: 47, bottom: 21, left: 47 },
+  },
+}
+export function insetsInDesign({ insets, scale }: Viewport): Insets {
+  return {
+    top: insets.top / scale,
+    right: insets.right / scale,
+    bottom: insets.bottom / scale,
+    left: insets.left / scale,
+  }
+}
 export type ScaleMode = 'extend' | 'contain' | 'cover'
 
 export interface ViewportOptions {
@@ -17,6 +50,7 @@ export interface ViewportOptions {
   screen: Size
   /** Design resolution; defaults to 1920×1080. */
   design?: Size
+  insets?: Insets
   dpr?: number
   mode?: ScaleMode
   /** Supported aspect range for `extend`; outside it the view is letterboxed. Defaults to 4:3–21:9. */
@@ -24,6 +58,7 @@ export interface ViewportOptions {
 }
 
 export interface Viewport {
+  insets: Insets
   design: Size
   /** Design pixels → CSS pixels. */
   scale: number
@@ -74,6 +109,7 @@ export function computeViewport(options: ViewportOptions): Viewport {
   return {
     design: { ...design },
     scale,
+    insets: { ...(options.insets ?? zero) },
     dpr: options.dpr ?? 1,
     safe,
     visible,

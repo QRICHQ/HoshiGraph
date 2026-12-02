@@ -47,6 +47,9 @@ it('renders the same sorted catalog, character groups and verbatim plugin fragme
       'Pitfalls',
     ].map((h) => `## ${h}`),
   )
+  expect(block).toContain(
+    'Look at the result: `hoshi screenshot --at <label>[:line] --device phone` writes a PNG to view; `hoshi layout --at <label>[:line] --json` gives exact boxes. HS4105 warns that a sprite leaves the safe area.',
+  )
   expect(block).not.toContain('`@common`')
   expect(block).toContain('`@first` · `first.first` — First line. Second line.')
   expect(block.indexOf('first.common')).toBeLessThan(block.indexOf('second.common'))

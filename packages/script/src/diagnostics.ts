@@ -203,6 +203,7 @@ export const DiagnosticCode = {
   /** A called label jumps to an outside-call target without resetting. */
   CallFrameJump: 'HS4103',
   /** Error recovery contains full-width code punctuation. */
+  OutsideSafeArea: 'HS4105',
   FullWidthCode: 'HS4104',
 } as const
 
@@ -383,6 +384,7 @@ export const DiagnosticMessages = {
     `Lines in a speaker block are always dialogue; outside the block this would be ${kind}. Move it out, or escape it with \\ to keep it as dialogue`,
   HS4103: ({ label, target }: { label: string; target: string }): string =>
     `${label} runs inside @call; this jump keeps the call frame, so ${target} returns to the caller when it ends. Add [reset] to leave the call`,
+  HS4105: ({ message }: { message: string }): string => message,
   HS4104: ({ chars }: { chars: string }): string =>
     `Full-width punctuation in code: ${chars}; use ASCII`,
 } as const
@@ -512,6 +514,7 @@ const severities = {
   HS4102: 'warning',
   HS4103: 'warning',
   HS4104: 'warning',
+  HS4105: 'warning',
 } as const
 export type LintDiagnosticCode = Extract<keyof typeof severities, `HS41${string}`>
 export const lintCodes: readonly LintDiagnosticCode[] = Object.keys(severities).filter(

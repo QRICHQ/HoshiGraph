@@ -179,7 +179,70 @@ JSON：
 
 ---
 
-## 6. `hoshi docs [指令] [--json]`
+## 6. `hoshi layout [--json] [--at 标签[:行]] [--preset 名字] [--device 16:9|4:3|phone|21:9] [--choices 1,2,1] [--inputs 文件] [--tick n] [--seed n] [--no-ui] [--frozen]`
+
+导出某个位置的场景布局（D204～D206）。编译、写锁与 `--frozen` 的规则同 `run`；编译有错误时不继续。
+
+**定位**（与 `screenshot` 共用）：
+
+- `--at 标签[:行]`：标签规则同 `run --from`（必须存在、不带参数）。从标签开头按 `scripted` 驱动，停在**该标签所在文件**中行号不小于目标行的第一个停靠处；不写行号时停在第一个停靠处。缺省为项目入口。
+- 途中到达需要决定的停靠（选项、输入）而回答已用完是用法错误，消息给出它的 `文件:行`，提示用 `--choices` 或回答列表。离开该文件仍未到达目标行、VM 结束或出错停止同样是错误。
+- `--preset`、`--choices`、`--seed` 同 `run`。`--inputs` 是数组时作为回答列表；是对象时作为录制，按 D136 重放到 `--tick n`（VM 的绝对逻辑刻；缺省为录制末尾；超出录制范围是用法错误，消息给出范围），此时不能同时使用 `--at`、`--preset`、`--choices`。`--tick` 只能与录制一起使用。
+- `--device` 缺省 `16:9`。设备表：`16:9` 1920×1080、`4:3` 1440×1080、`21:9` 2520×1080（dpr 1）；`phone` 844×390、dpr 2、insets 左右 47、下 21（均为 CSS 像素）。
+
+**坐标**：一律是设计像素，原点为安全区左上角；`visible` 可以为负。边界框是轴对齐的 `{ x, y, w, h }`，取静止姿态（不含转场、一次性动作与常驻动画的偏移）。`insets` 换算为设计像素。
+
+JSON：
+
+```json
+{
+  "ok": true,
+  "diagnostics": [],
+  "stop": { "label": "ch1_school", "at": { "file": "scripts/ch1-school.hoshi", "line": 12 }, "tick": 4200 },
+  "device": { "id": "phone", "screen": { "w": 844, "h": 390 }, "dpr": 2 },
+  "design": { "w": 1920, "h": 1080 },
+  "safe": { "x": 0, "y": 0, "w": 1920, "h": 1080 },
+  "visible": { "x": -208.6, "y": 0, "w": 2337.2, "h": 1080 },
+  "insets": { "top": 0, "right": 130.2, "bottom": 58.2, "left": 130.2 },
+  "nodes": [
+    { "key": "std-stage/char:hina", "layer": "stage", "z": 0, "cover": false,
+      "src": ["sprites/hina/base", "sprites/hina/face/smile"],
+      "box": { "x": 1100, "y": -40, "w": 680, "h": 1120 },
+      "outside": { "safe": ["top"], "visible": ["top"] }, "missing": false }
+  ],
+  "hotspots": [],
+  "slots": [
+    { "slot": "dialog.say", "box": { "x": -78.4, "y": 702, "w": 2076.8, "h": 320 },
+      "covers": ["std-stage/char:hina"] }
+  ]
+}
+```
+
+- `stop.at` 是实际停下的位置；重放录制时 `stop.label` 为停下时主执行流所在的段落。
+- `nodes` 按绘制顺序（层、`z`、投影顺序）排列；`key` 为 `插件/键`。`outside.safe` / `outside.visible` 列出越出的边（`top`、`right`、`bottom`、`left`），没有越出时为空数组。`missing` 表示素材缺失、按占位尺寸计算。`cover` 表示覆盖可见区域的节点（`fit: cover` 的背景与纯色背景），它们不做越界判断（两个数组恒为空），也不计入插槽的 `covers`。
+- `hotspots`：热区随 M3 的 std-room 提供，M2 恒为空数组。
+- `slots`：当前显示的 UI 插槽（含系统插槽），在无头浏览器中由 DOM 测得，按叠放顺序排列；`covers` 列出与它相交的舞台节点。`--no-ui` 不启动浏览器，`slots` 为 `null`。
+- 诊断包括停下位置的 HS4105（D205）。浏览器无法启动时是一条错误诊断，消息给出安装命令，并提示可以用 `--no-ui`。
+
+人类可读的输出：一行设备与位置，随后每个节点、插槽一行 `键  x,y w×h`，越界的节点标出越出的边。
+
+---
+
+## 7. `hoshi screenshot [--json] [--out 文件] [定位参数同 layout]`
+
+渲染某个位置的画面并写成 PNG（D206）。定位参数、设备表与编译规则同 §6。
+
+- 输出文件缺省为 `.hoshi/screenshots/<标签>-<行>-<设备>.png`（设备名中的 `:` 换成 `x`；重放录制时为 `<录制文件名>-<tick>-<设备>.png`），目录不存在时创建，原子写入。图像尺寸是设备的 CSS 尺寸乘以 dpr。
+- **最终画面**：在 Node 中定位得到存档，交给无头浏览器中的截图页面，按读档路径 `Vm.load` 后画一帧 `restore`；显示时钟取 `max(当前刻, prompt.ready)`，不推进 VM，所以台词完整显示、计时器不会触发。素材、字体与界面都就绪后截图。
+- **中间帧**：`--inputs 录制 --tick n` 在页面中分步重放，每个操作后画一帧，转场与一次性动作经真实的调和器播放，推进到第 `n` 刻后截图。
+- 音频不播放；开场与标题画面跳过，直接显示游戏画面。
+- 浏览器：使用 `playwright-core`，先找 Playwright 缓存中的 Chromium，再找系统 Chrome；不会自动下载。找不到时报错并给出 `npx playwright install chromium`。每次命令启动一个浏览器，结束时关闭。
+
+JSON：`{ ok, diagnostics, file, stop, device, size: { w, h } }`，`file` 为项目相对路径；出错时 `file` 为 `null`。人类可读的输出：一行写出的文件、尺寸、设备与停下的位置。
+
+---
+
+## 8. `hoshi docs [指令] [--json]`
 
 `loadProject`（执行插件的 `setup`），不编译剧本（D152）。
 
@@ -192,13 +255,13 @@ JSON：
 
 ---
 
-## 7. `hoshi agents sync [--json]`
+## 9. `hoshi agents sync [--json]`
 
 同步根目录的 `AGENTS.md`。两条标记之间是工具维护的英文项目说明，包含工作流、目录、语法、已安装指令、函数、角色和插件陷阱。首次创建时附有可手写的项目说明区。已有文件没有标记时在末尾追加生成区；标记残缺、颠倒或重复时报告 HS5304 错误并保留原文。项目加载有错误时不生成。缺少 `CLAUDE.md` 时创建一行 `@AGENTS.md`，已有文件由作者维护。JSON 返回 `{ ok, diagnostics }`。
 
 `hoshi new` 的模板包含这两个文件，跳过安装时同样可读；安装成功后会按实际项目重新同步。`hoshi check` 对有完整标记且已过期的生成区报 HS5303 警告。`hoshi dev` 在配置、插件、角色或逻辑代码变化且重新编译成功后更新已有生成区。
 
-## 8. `hoshi mcp`
+## 10. `hoshi mcp`
 
 从游戏目录或其子目录启动 stdio 服务。以使用 pnpm 的项目为例，将以下条目加入 MCP 客户端配置，并将工作目录设为游戏目录。
 
@@ -210,7 +273,7 @@ JSON：
 }
 ```
 
-每次工具调用重新加载配置、插件、逻辑及其依赖。结果同时提供 JSON 文本与同值的 `structuredContent`；参数或项目出错时返回 `isError`，后续调用可继续使用。
+每次工具调用重新加载配置、插件、逻辑及其依赖。`screenshot` 与 `layout` 需要的浏览器由服务进程启动并在各次调用间复用，空闲 5 分钟后关闭（D207）。结果同时提供 JSON 文本与同值的 `structuredContent`；参数或项目出错时返回 `isError`，后续调用可继续使用。
 
 | 工具 | 参数与结果 |
 |---|---|
@@ -219,8 +282,10 @@ JSON：
 | `validate` | `file` 为项目相对的 `scripts/` 下的 `.hoshi` 路径，`text` 为完整文件内容。在内存中替换或新增该文件，编译整个项目，返回 `{ ok, diagnostics }`。磁盘剧本和锁文件保持原样 |
 | `check` | 结果和锁文件写入规则同 `hoshi check --json` |
 | `run_headless` | 可传 `from`、`preset`、`seed`，以及从 1 起的选项编号数组 `choices` 或 D141 回答列表 `answers`。结果同 `hoshi run --headless --json` |
+| `layout` | 可传 `at`（`标签` 或 `标签:行`）、`preset`、`device`、`seed`、`choices`、`answers`、`recording`（录制的 JSON 值）与 `tick`、`ui`（缺省 `true`）。结果同 `hoshi layout --json` |
+| `screenshot` | 参数同 `layout`（没有 `ui`），另有 `width`（输出宽度，缺省 1280，通过降低 dpr 实现，不改变布局）。返回一段图片内容（PNG）与一段 JSON 文本 `{ ok, diagnostics, stop, device, size }`，不写文件 |
 
-## 9. 目录
+## 11. 目录
 
 ```
 templates/default/ 随包分发的默认项目模板

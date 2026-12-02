@@ -86,15 +86,18 @@ export function UiRoot(props: UiRootProps): ReactNode {
           >
             {entries
               .filter((entry) => layerOf(entry.slot) === layer)
-              .map((entry) =>
-                layer === 'system' ? (
-                  <div key={entry.key} className="hg-slot-host" inert={entry !== top}>
-                    <Slot slots={slots} slot={entry.slot} props={entry.props} />
-                  </div>
-                ) : (
-                  <Slot key={entry.key} slots={slots} slot={entry.slot} props={entry.props} />
-                ),
-              )}
+              .map((entry) => (
+                // The host takes no layout; it marks covered system screens inert and names the
+                // slot for `hoshi layout` (D206).
+                <div
+                  key={entry.key}
+                  className="hg-slot-host"
+                  data-hg-slot={entry.slot}
+                  inert={layer === 'system' && entry !== top}
+                >
+                  <Slot slots={slots} slot={entry.slot} props={entry.props} />
+                </div>
+              ))}
           </div>
         ))}
       </div>

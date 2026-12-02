@@ -16,12 +16,24 @@ export interface RunOptions {
   record?: string
 }
 /** CAC coerces numeric-looking values; retain spelling for paths and integer lists. */
-export function literalRunOptions(argv: readonly string[], options: RunOptions): RunOptions {
+export function literalRunOptions<T extends RunOptions>(argv: readonly string[], options: T): T {
   const result = { ...options }
-  for (const key of ['from', 'choices', 'inputs', 'seed', 'preset', 'record'] as const) {
+  for (const key of [
+    'from',
+    'choices',
+    'inputs',
+    'seed',
+    'preset',
+    'record',
+    'at',
+    'tick',
+    'device',
+    'out',
+  ] as const) {
     for (const [index, arg] of argv.entries()) {
-      if (arg === `--${key}`) result[key] = argv[index + 1]
-      else if (arg.startsWith(`--${key}=`)) result[key] = arg.slice(key.length + 3)
+      if (arg === `--${key}`) Object.assign(result, { [key]: argv[index + 1] })
+      else if (arg.startsWith(`--${key}=`))
+        Object.assign(result, { [key]: arg.slice(key.length + 3) })
     }
   }
   return result

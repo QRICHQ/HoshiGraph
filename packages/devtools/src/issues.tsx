@@ -180,7 +180,7 @@ export function SafeArea({
   viewport: Viewport
   size: { w: number; h: number }
 }): ReactNode {
-  const { box, safe, visible, scale, origin } = viewport
+  const { box, safe, visible, scale, origin, insets } = viewport
   const toCss = (rect: { x: number; y: number; w: number; h: number }) => ({
     left: origin.x + rect.x * scale,
     top: origin.y + rect.y * scale,
@@ -201,6 +201,18 @@ export function SafeArea({
       ) : null}
       <div className="box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />
       <div className="safe-rect" style={safeCss} />
+      {insets.top + insets.right + insets.bottom + insets.left > 0 ? (
+        <div
+          className="insets"
+          style={{
+            left: box.x + insets.left,
+            top: box.y + insets.top,
+            width: box.w - insets.left - insets.right,
+            height: box.h - insets.top - insets.bottom,
+          }}
+          title="设备 insets 之内（刘海、圆角）"
+        />
+      ) : null}
       <span className="tag" style={{ left: box.x + 4, top: box.y + 4 }}>
         可见 {Math.round(visible.w)}×{Math.round(visible.h)}
       </span>

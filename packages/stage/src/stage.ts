@@ -1,15 +1,23 @@
 /** PixiJS binding: syncs sampled pictures into the Canvas layers of the layer stack (05 §1). */
-import type { Motion, RenderFrame, StageNode, Viewport } from '@hoshigraph/core'
+import {
+  type Motion,
+  type Rect,
+  type RenderFrame,
+  SPRITE_PLACEHOLDER,
+  type StageNode,
+  solidColor,
+  type Viewport,
+} from '@hoshigraph/core'
 import { Application, Container, Graphics, Sprite, type Texture } from 'pixi.js'
 import { type Picture, type PresentedSprite, Reconciler } from './present'
 import {
   type AssetLookup,
   backgroundPlaceholder,
-  SPRITE_PLACEHOLDER,
-  solidColor,
   spritePlaceholder,
   TextureCache,
 } from './textures'
+
+const DEFAULT_VISIBLE = { x: 0, y: 0, w: 1920, h: 1080 }
 
 export interface StageOptions {
   /** Element that receives the canvas; it should fill the game area. */
@@ -169,7 +177,7 @@ export class Stage {
         display.container,
         Math.min(counters[layer]++, parent.children.length - 1),
       )
-      this.place(display.container, sprite)
+      place(display.container, sprite, this.viewport?.visible ?? DEFAULT_VISIBLE)
     }
     for (const [id, display] of this.displays)
       if (!used.has(id)) {
@@ -219,7 +227,7 @@ export class Stage {
     const root = new Container()
     const names = sources(node)
     const color = names.length === 1 && names[0] !== undefined ? solidColor(names[0]) : undefined
-    const visible = this.viewport?.visible ?? { x: 0, y: 0, w: 1920, h: 1080 }
+    const visible = this.viewport?.visible ?? DEFAULT_VISIBLE
     if (color) {
       root.addChild(new Graphics().rect(0, 0, visible.w, visible.h).fill(color))
       root.label = 'size:cover'
@@ -251,30 +259,33 @@ export class Stage {
     this.warned.add(message)
     this.warn(message)
   }
-
-  private place(container: Container, sprite: PresentedSprite): void {
-    const node = sprite.node
-    const size = container.children.length ? container.getLocalBounds() : { width: 0, height: 0 }
-    const w = size.width || SPRITE_PLACEHOLDER.w
-    const h = size.height || SPRITE_PLACEHOLDER.h
-    const visible = this.viewport?.visible ?? { x: 0, y: 0, w: 1920, h: 1080 }
-    if (node.fit === 'cover' || container.label === 'size:cover') {
-      // Cover the visible area, centered on the node position; anchor is ignored.
-      const scale = Math.max(visible.w / w, visible.h / h) * sprite.scale
-      container.pivot.set(w / 2, h / 2)
-      container.scale.set(scale)
-      container.position.set(sprite.x, sprite.y)
-    } else {
-      const anchor = node.anchor ?? { x: 0.5, y: 1 }
-      container.pivot.set(w * anchor.x, h * anchor.y)
-      container.scale.set(sprite.scale)
-      container.position.set(sprite.x, sprite.y)
-    }
-    container.angle = sprite.rotate
-    container.alpha = sprite.alpha
-  }
 }
 
 function sources(node: StageNode): string[] {
   return typeof node.src === 'string' ? [node.src] : [...node.src]
+}
+
+/**
+ * Places a node's display tree (children stacked at its origin). At rest — no motion offsets,
+ * rotation or alpha — its bounds equal core's `nodeBounds` (D204); `stage.test.ts` checks that.
+ */
+export function place(container: Container, sprite: PresentedSprite, visible: Rect): void {
+  const node = sprite.node
+  const placeholder =
+    !container.children.length || container.children[0]?.label === 'size:placeholder'
+  const size = placeholder ? null : container.getLocalBounds()
+  const w = size?.width || SPRITE_PLACEHOLDER.w
+  const h = size?.height || SPRITE_PLACEHOLDER.h
+  if (node.fit === 'cover' || container.label === 'size:cover') {
+    // Cover the visible area, centered on the node position; anchor is ignored.
+    container.pivot.set(w / 2, h / 2)
+    container.scale.set(Math.max(visible.w / w, visible.h / h) * sprite.scale)
+  } else {
+    const anchor = node.anchor ?? { x: 0.5, y: 1 }
+    container.pivot.set(w * anchor.x, h * anchor.y)
+    container.scale.set(sprite.scale)
+  }
+  container.position.set(sprite.x, sprite.y)
+  container.angle = sprite.rotate
+  container.alpha = sprite.alpha
 }

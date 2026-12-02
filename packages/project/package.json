@@ -26,7 +26,8 @@
     "@hoshigraph/plugin-sdk": "workspace:*",
     "rolldown": "1.2.15",
     "semver": "^7.8.5",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "image-size": "2.0.2"
   },
   "devDependencies": {
     "@types/semver": "^7.8.0",

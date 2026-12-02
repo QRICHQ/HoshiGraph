@@ -26,7 +26,8 @@
     "vite": "^8.3.5",
     "@hoshigraph/core": "workspace:*",
     "ws": "^8.23.0",
-    "@hoshigraph/devtools": "workspace:*"
+    "@hoshigraph/devtools": "workspace:*",
+    "playwright-core": "1.58.2"
   },
   "devDependencies": {
     "@types/node": "^24.19.2"

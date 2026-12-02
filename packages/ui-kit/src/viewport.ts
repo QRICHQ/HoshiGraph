@@ -1,8 +1,9 @@
 /** Viewport → CSS variables on the UI root (05 §2.3): anchoring lives in theme CSS, not JS. */
-import type { Viewport } from '@hoshigraph/core'
+import { insetsInDesign, type Viewport } from '@hoshigraph/core'
 
 export function viewportStyle(viewport: Viewport): Record<string, string | number> {
   const { visible, safe, box, scale } = viewport
+  const insets = insetsInDesign(viewport)
   return {
     position: 'absolute',
     left: `${box.x}px`,
@@ -21,5 +22,10 @@ export function viewportStyle(viewport: Viewport): Record<string, string | numbe
     '--hg-safe-height': `${safe.h}px`,
     '--hg-safe-right': `${visible.x + visible.w - (safe.x + safe.w)}px`,
     '--hg-safe-bottom': `${visible.y + visible.h - (safe.y + safe.h)}px`,
+    // Device insets (notches, rounded corners) in design pixels; UI anchored to an edge adds them.
+    '--hg-inset-top': `${insets.top}px`,
+    '--hg-inset-right': `${insets.right}px`,
+    '--hg-inset-bottom': `${insets.bottom}px`,
+    '--hg-inset-left': `${insets.left}px`,
   }
 }

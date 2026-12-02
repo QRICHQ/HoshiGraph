@@ -67,6 +67,7 @@ export function attachDevtools({ handle, element, root }: DevtoolsOptions): () =
     document.removeEventListener('fullscreenchange', fullscreen)
     shell.externalErrors(false)
     react.unmount()
+    shell.setInsets(null)
     host.remove()
     if (previousStyle === null) element.removeAttribute('style')
     else element.setAttribute('style', previousStyle)

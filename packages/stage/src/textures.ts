@@ -1,16 +1,9 @@
 /** Texture loading by logical asset name (D162), with generated placeholders. */
+import { SPRITE_PLACEHOLDER } from '@hoshigraph/core'
 import { Assets, Container, Graphics, Text, type Texture } from 'pixi.js'
 
 /** Resolves a logical asset name to a URL, or `undefined` when the asset does not exist. */
 export type AssetLookup = (name: string) => string | undefined
-
-const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
-/** Reserved background names that mean a solid color instead of a file. */
-export function solidColor(name: string): string | undefined {
-  if (name === 'black') return '#000000'
-  if (name === 'white') return '#ffffff'
-  return COLOR.test(name) ? name : undefined
-}
 
 export class TextureCache {
   private readonly textures = new Map<string, Texture | null>()
@@ -128,12 +121,12 @@ export function backgroundPlaceholder(label: string, w: number, h: number): Cont
   return root
 }
 
-export const SPRITE_PLACEHOLDER = { w: 560, h: 940 }
-
 /** Character-colored silhouette, anchored by the caller like a real sprite. */
 export function spritePlaceholder(label: string, color = '#8a8fa3'): Container {
   const { w, h } = SPRITE_PLACEHOLDER
   const root = new Container()
+  // Placed by its nominal size: the stroke and a long caption overhang it (D204 bounds).
+  root.label = 'size:placeholder'
   const body = new Graphics()
     .circle(w / 2, 170, 120)
     .fill({ color })

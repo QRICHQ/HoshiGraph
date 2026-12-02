@@ -3,7 +3,17 @@
  * `splash → title → game`, with menu / saveload / settings / gallery / backlog screens over it.
  * VM lifecycle lives in `session.ts`; this file only asks it for frames and forwards actions.
  */
-import { computeViewport, type RenderFrame } from '@hoshigraph/core'
+import {
+  type CaptureReport,
+  computeViewport,
+  type Insets,
+  type Recording,
+  type RenderFrame,
+  replayTo,
+  type SaveData,
+  type StageNode,
+  toDesign,
+} from '@hoshigraph/core'
 import type {
   BacklogEntry,
   BacklogProps,
@@ -18,7 +28,7 @@ import { createClock, defaultSlots, type PlayMode, type UiHost, UiRoot } from '@
 import { createElement } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { createAudioPlayer } from './audio'
+import { type AudioPlayer, createAudioPlayer } from './audio'
 import { createHowlerBackend } from './howler'
 import { type GameInput, mapInput } from './input'
 import { createSession, message, type Session, type TitleSession } from './session'
@@ -26,7 +36,7 @@ import { settingGroups } from './shell/settings'
 import { staticTitleFrame, withMusic } from './shell/title'
 import { type GalleryIndex, observeUnlocks } from './shell/unlocks'
 import { createIndexedDBStorage } from './storage'
-import type { GameHandle, StartGameOptions } from './types'
+import type { CaptureControl, GameHandle, StartGameOptions } from './types'
 
 type Phase = 'splash' | 'title' | 'game'
 type Screen = 'menu' | 'save' | 'load' | 'settings' | 'gallery' | 'backlog'
@@ -39,6 +49,8 @@ const VIDEO = /\.(mp4|webm|ogv|mov)$/i
 
 export async function startGame(options: StartGameOptions): Promise<GameHandle> {
   const { game, element, dev = false } = options
+  // Capture mode (D206): no splash, title, audio or animation loop; frames come only from capture().
+  const capturing = options.capture === true
   const storage =
     options.storage ?? (await createIndexedDBStorage(game.game?.id ?? game.content.ir))
   const closeStorage = (): void => {
@@ -86,13 +98,15 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   root.append(uiElement)
   const react = createRoot(uiElement),
     clock = createClock()
-  const audio = createAudioPlayer(
-    createHowlerBackend(),
-    (name) => game.assets[name],
-    (text) => {
-      if (dev) console.warn(text)
-    },
-  )
+  const audio: AudioPlayer = capturing
+    ? { sync() {}, unlock() {}, destroy() {} }
+    : createAudioPlayer(
+        createHowlerBackend(),
+        (name) => game.assets[name],
+        (text) => {
+          if (dev) console.warn(text)
+        },
+      )
   // Derived from the bundle and plugin registrations; recomputed after a hot reload.
   let slotComponents = defaultSlots,
     gallery: GalleryIndex = { cg: new Set(), endings: new Set(), music: new Set() },
@@ -133,6 +147,10 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     externalErrors = false,
     knownVm: ReturnType<Session['vm']> = null
   let viewport = computeViewport({ screen: { w: 1, h: 1 } })
+  /** Injected device insets (capture, devtools device presets); `null` reads CSS env(). */
+  let insetsOverride: Insets | null = null
+  /** Capture only: the tick the stage and UI are drawn at, ahead of the VM clock (D206). */
+  let displayNow: number | null = null
   let shownPlayMode: PlayMode = null
   let raf = 0,
     lastTime: number | undefined
@@ -562,10 +580,19 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   }
   function resize(): void {
     const size = { w: Math.max(1, root.clientWidth), h: Math.max(1, root.clientHeight) }
-    viewport = computeViewport({ screen: size, dpr: devicePixelRatio || 1 })
+    viewport = computeViewport({
+      screen: size,
+      dpr: devicePixelRatio || 1,
+      insets: insetsOverride ?? envInsets(probe),
+    })
     stage.resize(viewport, size)
     dirty()
   }
+  // Reads env(safe-area-inset-*); the page needs viewport-fit=cover for non-zero values.
+  const probe = document.createElement('div')
+  probe.style.cssText =
+    'position:absolute;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+  root.append(probe)
   const observer = new ResizeObserver(resize)
   observer.observe(root)
   resize()
@@ -573,7 +600,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   /** The frame for the current phase; system screens and the splash pause the game clock. */
   function nextFrame(dt: number): RenderFrame | null {
     if (phase === 'game') {
-      const paused = stack.length > 0 || !!confirmation || !!errorText || busy
+      const paused = capturing || stack.length > 0 || !!confirmation || !!errorText || busy
       const next = session.frame(dt, paused)
       const vm = session.vm()
       if (next && vm && (next.revision !== previousRevision || next.mode === 'restore'))
@@ -597,6 +624,11 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     if (destroyed) return
     const dt = lastTime === undefined ? 0 : Math.min(100, Math.max(0, time - lastTime))
     lastTime = time
+    draw(dt)
+    raf = requestAnimationFrame(frame)
+  }
+  /** One shell frame: asks the session for a frame and hands it to the stage, UI and audio. */
+  function draw(dt: number): RenderFrame | null {
     const current = session.vm()
     if (current !== knownVm) {
       knownVm = current
@@ -606,7 +638,11 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
         enter('game')
       }
     }
-    const next = nextFrame(dt)
+    const rendered = nextFrame(dt)
+    const next =
+      rendered && displayNow !== null
+        ? { ...rendered, now: Math.max(rendered.now, displayNow) }
+        : rendered
     if (session.playMode() !== shownPlayMode) {
       shownPlayMode = session.playMode()
       shellDirty = true
@@ -637,7 +673,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       shellDirty = false
     }
     renderPanel()
-    raf = requestAnimationFrame(frame)
+    return next
   }
   function input(event: GameInput, original: Event): void {
     audio.unlock()
@@ -699,10 +735,69 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   root.addEventListener('contextmenu', contextmenu)
   root.addEventListener('wheel', wheel, { passive: false })
   window.addEventListener('pagehide', pagehide)
-  if (game.screens.splash && game.screens.splash.length > 0) enter('splash')
-  else afterSplash()
-  root.focus()
-  raf = requestAnimationFrame(frame)
+  if (capturing) enter('game')
+  else {
+    if (game.screens.splash && game.screens.splash.length > 0) enter('splash')
+    else afterSplash()
+    root.focus()
+    raf = requestAnimationFrame(frame)
+  }
+
+  /** Frames of a capture: drawn on demand, never advancing the VM themselves. */
+  const captureControl: CaptureControl = {
+    setInsets(next) {
+      insetsOverride = next
+      resize()
+    },
+    show(save: SaveData, carried) {
+      session.load(save, carried)
+      enter('game')
+      // The final frame shows the prompt as a player sees it once text has fully revealed,
+      // without advancing the VM (timers must not fire).
+      const vm = session.vm()
+      const ready = vm?.prompt()?.prompt?.ready
+      displayNow = typeof ready === 'number' ? ready : null
+      draw(0)
+    },
+    async replay(recording: Recording, tick: number) {
+      // A transition snapshots the outgoing picture when it starts, so every texture shown on
+      // the way must be loaded before drawing: a first pass only collects the nodes.
+      const shown: StageNode[] = []
+      const collect = (): void => {
+        shown.push(...(session.frame(0, true)?.stage.nodes ?? []))
+      }
+      const first = session.replay(recording)
+      collect()
+      replayTo(first, tick, collect)
+      await stage.preload(shown)
+      const cursor = session.replay(recording)
+      enter('game')
+      displayNow = null
+      draw(0)
+      replayTo(cursor, tick, () => draw(0))
+    },
+    async settle() {
+      const first = draw(0)
+      await Promise.all([
+        first ? stage.preload(first.stage.nodes) : undefined,
+        document.fonts.ready,
+        ...[...root.querySelectorAll('img')].map((image) => image.decode().catch(() => {})),
+      ])
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      // Redraw with loaded textures; the frame itself is unchanged.
+      shellDirty = true
+      draw(0)
+      return { slots: measureSlots(root, uiElement, viewport), diagnostics: captureDiagnostics() }
+    },
+  }
+  function captureDiagnostics(): CaptureReport['diagnostics'] {
+    const issues = session.issues()
+    return [...issues.compile, ...issues.runtime].map(({ code, severity, message }) => ({
+      code,
+      severity: severity === 'error' || severity === 'warning' ? severity : 'info',
+      message,
+    }))
+  }
   return {
     reload(bundle) {
       const report = session.reload(bundle)
@@ -728,10 +823,18 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       dirty()
     },
     debug: () => session.debug(),
+    capture() {
+      if (!capturing) throw new Error('Capture controls require capture mode')
+      return captureControl
+    },
     dev() {
       if (!dev) throw new Error('Development controls require dev mode')
       return {
         viewport: () => viewport,
+        setInsets(next) {
+          insetsOverride = next
+          resize()
+        },
         changes: () => changes,
         externalErrors(on) {
           externalErrors = on
@@ -784,4 +887,52 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
 
 function emptySlots(): SaveSlotInfo[] {
   return Array.from({ length: SLOT_COUNT }, (_, index) => ({ index, summary: null }))
+}
+
+function envInsets(probe: HTMLElement): Insets {
+  const style = getComputedStyle(probe)
+  const px = (value: string): number => Number.parseFloat(value) || 0
+  return {
+    top: px(style.paddingTop),
+    right: px(style.paddingRight),
+    bottom: px(style.paddingBottom),
+    left: px(style.paddingLeft),
+  }
+}
+
+/**
+ * Visible UI slots in stacking order with design-pixel boxes: the union of the rendered boxes
+ * of each slot's elements, since slot hosts take no layout themselves (`display: contents`).
+ */
+function measureSlots(
+  root: HTMLElement,
+  ui: HTMLElement,
+  viewport: import('@hoshigraph/core').Viewport,
+): CaptureReport['slots'] {
+  const origin = root.getBoundingClientRect()
+  const slots: CaptureReport['slots'] = []
+  for (const host of ui.querySelectorAll<HTMLElement>('[data-hg-slot]')) {
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity
+    for (const element of host.querySelectorAll('*')) {
+      const style = getComputedStyle(element)
+      if (style.visibility === 'hidden' || style.display === 'contents') continue
+      const rect = element.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) continue
+      left = Math.min(left, rect.left)
+      top = Math.min(top, rect.top)
+      right = Math.max(right, rect.right)
+      bottom = Math.max(bottom, rect.bottom)
+    }
+    if (left === Infinity) continue
+    const a = toDesign(viewport, { x: left - origin.left, y: top - origin.top })
+    const b = toDesign(viewport, { x: right - origin.left, y: bottom - origin.top })
+    slots.push({
+      slot: host.dataset.hgSlot ?? '',
+      box: { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y },
+    })
+  }
+  return slots
 }

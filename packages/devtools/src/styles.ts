@@ -90,6 +90,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .safe { position: absolute; inset: 0; overflow: hidden; }
 .safe .box { position: absolute; outline: 1px solid rgba(108,182,255,.9); }
 .safe .safe-rect { position: absolute; outline: 1px dashed rgba(242,193,78,.95); }
+.safe .insets { position: absolute; outline: 1px dotted rgba(196,140,255,.95); }
 .safe .bars { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255,107,107,.18) 0 6px, transparent 6px 12px); }
 .safe .tag {
   position: absolute; padding: 1px 5px; font-family: var(--mono); font-size: 11px;

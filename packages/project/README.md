@@ -384,6 +384,7 @@ function writeLocks(
 | HS5302 | 错误 | `--frozen` 下锁文件需要更新 |
 | HS5303 | 警告 | AGENTS.md 生成区过期，应运行 `hoshi agents sync` |
 | HS5304 | 错误 | AGENTS.md 生成标记残缺、颠倒或重复 |
+| HS5402 | 错误 | 截图浏览器启动失败或页面渲染出错 |
 
 ---
 

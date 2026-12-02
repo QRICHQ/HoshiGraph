@@ -14,10 +14,13 @@ import {
   type PluginRuntime,
   type PromptSite,
   type ReadonlyJson,
+  type Recording,
   type RenderFrame,
+  type ReplayCursor,
   type SaveData,
   type SourceLocation,
   sourceLocation,
+  startReplay,
   Vm,
   type VmOptions,
 } from '@hoshigraph/core'
@@ -73,7 +76,12 @@ export interface Session {
   /** Discards the current VM and starts from the entry label. */
   restart(): void
   /** Throws when the save cannot be resumed (in dev mode a restartable save is restarted). */
-  load(save: ReadonlyJson<SaveData>): void
+  load(save: ReadonlyJson<SaveData>, carried?: Pick<VmOptions, 'persistent' | 'read'>): void
+  /**
+   * Capture only (D206): replaces the VM with a step-wise replay of `recording`, created and
+   * ready for `replayTo`. Throws when the replay cannot create its VM.
+   */
+  replay(recording: Recording): ReplayCursor
   backlog(): BacklogEntry[]
   rollback(steps?: number): boolean
   playMode(): 'skip' | 'auto' | null
@@ -446,15 +454,41 @@ export async function createSession(options: SessionOptions): Promise<Session> {
       retire()
       replaced((development ?? Vm).start(vmOptions()))
     },
-    load(save) {
+    load(save, carried) {
       retire()
-      const loaded = (development ?? Vm).load(vmOptions(), save as SaveData)
+      const options = vmOptions()
+      if (carried?.persistent) options.persistent = structuredClone(carried.persistent)
+      if (carried?.read) options.read = [...carried.read]
+      const loaded = (development ?? Vm).load(options, save as SaveData)
       if (loaded.kind === 'resumed') replaced(loaded.vm)
       else if (dev && loaded.restart) {
         console.warn('Save content changed:', loaded.report)
         replaced(loaded.restart())
       } else
         throw new Error(`Save content changed; cannot resume. ${JSON.stringify(loaded.report)}`)
+    },
+    replay(recording) {
+      retire()
+      const {
+        seed: _seed,
+        entry: _entry,
+        persistent: _persistent,
+        read: _read,
+        settings: _settings,
+        rollback: _rollback,
+        stepLimit: _stepLimit,
+        dev: _dev,
+        host: _host,
+        ...content
+      } = vmOptions()
+      const cursor = startReplay(recording, content, { host: renderHost.hooks })
+      cursor.step()
+      if (!cursor.vm)
+        throw new Error(
+          `Recording cannot be replayed: ${JSON.stringify(cursor.result().divergence)}`,
+        )
+      replaced(cursor.vm)
+      return cursor
     },
     backlog: () => current?.backlog() ?? [],
     playMode: () => playMode,

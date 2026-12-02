@@ -60,11 +60,29 @@ export interface StartGameOptions {
   storage?: GameStorage
   slots?: SlotComponents
   dev?: boolean
+  /** Headless capture page (D206): see `startCapture`. */
+  capture?: boolean
+}
+/** Capture-mode frames (D206); every call draws synchronously, `settle` waits for assets. */
+export interface CaptureControl {
+  /** Device insets in CSS pixels, as on the emulated device. */
+  setInsets(insets: import('@hoshigraph/core').Insets): void
+  /** Loads a save through the save/load path; draws at the prompt's `ready` tick. */
+  show(
+    save: import('@hoshigraph/core').SaveData,
+    carried?: Pick<import('@hoshigraph/core').VmOptions, 'persistent' | 'read'>,
+  ): void
+  /** Step-replays a recording to the absolute `tick`, drawing every step. */
+  replay(recording: import('@hoshigraph/core').Recording, tick: number): Promise<void>
+  /** Waits for textures, fonts and images, redraws, and measures the UI slots. */
+  settle(): Promise<import('@hoshigraph/core').CaptureReport>
 }
 /** Shell controls for the development overlay (D176–D179); only available with `dev: true`. */
 export interface DevShell {
   /** The viewport the stage and UI currently use; a new object after every resize. */
   viewport(): import('@hoshigraph/core').Viewport
+  /** Emulates device insets in CSS pixels (device presets); `null` returns to CSS env(). */
+  setInsets(insets: import('@hoshigraph/core').Insets | null): void
   /** Bumped whenever the game's rendered state or the shell's screens change. */
   changes(): number
   /** Hands error display to an overlay (or back); the ending is a system slot either way (D197). */
@@ -83,6 +101,8 @@ export interface GameHandle {
   diagnostics(list: BundleDiagnostic[]): void
   debug(): DebugSession
   dev(): DevShell
+  /** Only with `capture: true`. */
+  capture(): CaptureControl
   vm(): Vm
   destroy(): void
   setPreference(name: string, value: import('@hoshigraph/core').JsonValue): void

@@ -36,7 +36,7 @@ async function connect(cwd: string) {
   return { client, call }
 }
 
-it('advertises six tools, compiles cross-file in-memory scripts and returns CLI-equivalent results', async () => {
+it('advertises eight tools, compiles cross-file in-memory scripts and returns CLI-equivalent results', async () => {
   const main = '# start\n-> finish\n'
   const root = await project({
     'hoshi.config.ts':
@@ -52,9 +52,11 @@ it('advertises six tools, compiles cross-file in-memory scripts and returns CLI-
   expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([
     'check',
     'get_command',
+    'layout',
     'list_commands',
     'project_info',
     'run_headless',
+    'screenshot',
     'validate',
   ])
   expect(await call('project_info')).toMatchObject({
@@ -150,6 +152,31 @@ it('returns structured argument and project errors and continues serving', async
     ok: false,
     diagnostics: expect.arrayContaining([expect.objectContaining({ severity: 'error' })]),
   })
+  for (const tool of ['layout', 'screenshot']) {
+    expect(await call(tool)).toMatchObject({
+      ok: false,
+      diagnostics: expect.arrayContaining([expect.objectContaining({ severity: 'error' })]),
+    })
+  }
   await write(root, 'characters/mio.yaml', 'name: Mio')
   expect(await call('project_info')).toMatchObject({ ok: true, characters: ['mio'] })
+})
+
+it('keeps screenshot bytes in MCP image content and the report in structuredContent', async () => {
+  const data = Buffer.from('fixture').toString('base64')
+  const report = { ok: true, size: { w: 1280, h: 720 } }
+  const image = { type: 'image', data, mimeType: 'image/png' }
+  const server = createMcpServer(async () => ({ ...report, extraContent: [image] }))
+  const client = new Client({ name: 'capture-test', version: '1' })
+  const [left, right] = InMemoryTransport.createLinkedPair()
+  await server.connect(left)
+  await client.connect(right)
+  try {
+    const result = await client.callTool({ name: 'screenshot', arguments: {} })
+    expect(result.structuredContent).toEqual(report)
+    expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(report) }, image])
+  } finally {
+    await client.close()
+    await server.close()
+  }
 })

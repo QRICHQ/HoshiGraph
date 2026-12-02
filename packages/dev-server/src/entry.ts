@@ -25,7 +25,7 @@ export const escapeHtml = (text: string): string =>
     .replaceAll('"', '&quot;')
 
 export function htmlShell(title: string, body: string): string {
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>html,body,#game{width:100%;height:100%;margin:0}body{background:#111;color:white}</style></head><body>${body}</body></html>`
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(title)}</title><style>html,body,#game{width:100%;height:100%;margin:0}body{background:#111;color:white}</style></head><body>${body}</body></html>`
 }
 
 function gameImports(themes: string): string {
@@ -80,4 +80,11 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => { detach(); unsubscribe(); socket.close(); handle.destroy(); });
 }
 `
+}
+
+export function captureEntry(themes: string): string {
+  return `import '@hoshigraph/ui-kit/default.css'; ${themes}
+import { startCapture } from '@hoshigraph/runtime';
+import game from 'virtual:hoshi/game';
+await startCapture({ element: document.getElementById('game'), game });`
 }

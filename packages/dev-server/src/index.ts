@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer, type Plugin, searchForWorkspaceRoot } from 'vite'
 import { diagnosticText, type GeneratedBundle, generateBundle, isInside } from './bundle'
 import { createDebugBridge } from './debug'
-import { developmentEntry, escapeHtml, htmlShell, themeImports } from './entry'
+import { captureEntry, developmentEntry, escapeHtml, htmlShell, themeImports } from './entry'
 
 export { scanAssets } from './assets'
 export { buildGame, OutputDirectoryError } from './build'
@@ -22,6 +22,14 @@ export interface DevServer {
 const GAME = 'virtual:hoshi/game',
   ENTRY = 'virtual:hoshi/entry'
 export async function createDevServer(options: DevServerOptions): Promise<DevServer> {
+  return serve(options, false)
+}
+export function createCaptureServer(options: {
+  root: string
+}): Promise<DevServer & { diagnostics: GeneratedBundle['diagnostics'] }> {
+  return serve({ ...options, port: 0 }, true)
+}
+async function serve(options: DevServerOptions, capture: boolean) {
   const workspace = searchForWorkspaceRoot(fileURLToPath(new URL('..', import.meta.url)))
   const warnings = new Set<string>()
   const warn = (message: string): void => {
@@ -40,7 +48,14 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     syncAgents = false,
   ): Promise<GeneratedBundle> {
     try {
-      return await generateBundle(root, { workspace, warn, fresh: true, loadModule, syncAgents })
+      return await generateBundle(root, {
+        workspace,
+        warn,
+        fresh: true,
+        loadModule,
+        syncAgents,
+        write: !capture,
+      })
     } catch (error) {
       return {
         root,
@@ -59,7 +74,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
   let bundle = await compile(path.resolve(options.root))
   let latest = bundle
   const root = bundle.root
-  const debug = await createDebugBridge(root)
+  const debug = capture ? null : await createDebugBridge(root)
   let closed = false,
     pending: Promise<void> = Promise.resolve(),
     timer: ReturnType<typeof setTimeout> | undefined
@@ -111,7 +126,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
       }
       if (id === `\0${ENTRY}`) {
         // Plain CSS imports: Vite hot-swaps an edited theme file without reloading the game.
-        return developmentEntry(await themeImports(root), debug, root)
+        const themes = await themeImports(root)
+        return debug ? developmentEntry(themes, debug, root) : captureEntry(themes)
       }
     },
     configureServer(server) {
@@ -119,7 +135,9 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const pathname = req.url?.split('?')[0] ?? '/'
         if (pathname === '/' || pathname === '/index.html') {
           try {
-            const page = await server.transformIndexHtml(req.url ?? '/', html(latest))
+            const page = capture
+              ? html(latest)
+              : await server.transformIndexHtml(req.url ?? '/', html(latest))
             res.setHeader('Content-Type', 'text/html; charset=utf-8')
             res.end(page)
           } catch (error) {
@@ -161,6 +179,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
           res.end()
         }
       })
+      if (capture) return
       server.watcher.add([
         path.join(root, 'hoshi.config.ts'),
         ...bundle.plugins.map((plugin) => plugin.dir),
@@ -246,6 +265,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     },
   }
   const server = await createServer({
+    logLevel: capture ? 'error' : undefined,
     configFile: false,
     oxc: { jsx: { runtime: 'automatic', importSource: 'react' } },
     root,
@@ -257,6 +277,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     // cannot evaluate CommonJS (React, Howler) that project plugins import while registering.
     ssr: { noExternal: [/^@hoshigraph\//] },
     server: {
+      hmr: capture ? false : undefined,
       port: options.port ?? 5173,
       host: options.host ?? 'localhost',
       fs: { allow: [root, workspace] },
@@ -267,7 +288,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
       },
     },
   }).catch(async (error: unknown) => {
-    await debug.close()
+    await debug?.close()
     throw error
   })
   loadModule = async (file) => {
@@ -294,23 +315,26 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     await server.listen()
   } catch (error) {
     await server.close()
-    await debug.close()
+    await debug?.close()
     throw error
   }
   const url = server.resolvedUrls?.local[0] ?? server.resolvedUrls?.network[0]
   if (!url) {
     await server.close()
-    await debug.close()
+    await debug?.close()
     throw new Error('Development server has no listening URL')
   }
   return {
     url,
+    diagnostics: latest.diagnostics,
     async close() {
       closed = true
       clearTimeout(timer)
       await pending
       await server.close()
-      await debug.close()
+      await debug?.close()
     },
   }
 }
+
+export { capture, launchBrowser, launchBrowserServer } from './capture'

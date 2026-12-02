@@ -1,3 +1,4 @@
+export { startCapture } from './capture'
 export type {
   DebugIssues,
   DebugMethods,
@@ -14,6 +15,7 @@ export type { GameStorage, GlobalData, StoredSave, Unlocks } from './storage'
 export { createIndexedDBStorage, createMemoryStorage } from './storage'
 export type {
   BundleDiagnostic,
+  CaptureControl,
   DevShell,
   GameBundle,
   GameHandle,

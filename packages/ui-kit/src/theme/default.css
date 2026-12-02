@@ -1,6 +1,7 @@
 /*
  * HoshiGraph default theme. Sizes are design pixels (1920×1080); the UI root is scaled by
- * --hg-scale. Anchor to the visible edges; keep important content inside the safe-area vars.
+ * --hg-scale. Anchor to the visible edges plus --hg-inset-* (notches, rounded corners); keep
+ * important content inside the safe-area vars.
  * Runtime-safe subset: animate only transform and opacity, no backdrop-filter (01 §8).
  */
 :root {
@@ -34,7 +35,7 @@
   position: absolute;
   inset: 0;
 }
-/* Wraps each system screen only to mark covered ones inert; it takes no layout. */
+/* Wraps each slot to name it and mark covered system screens inert; it takes no layout. */
 .hg-slot-host {
   display: contents;
 }
@@ -53,7 +54,7 @@
   --hg-nameplate-bg: var(--hg-speaker-color, var(--hg-accent));
   position: absolute;
   left: calc(var(--hg-safe-left) + (var(--hg-safe-width) - var(--hg-textbox-width)) / 2);
-  bottom: 36px;
+  bottom: calc(36px + var(--hg-inset-bottom));
   width: var(--hg-textbox-width);
   min-height: var(--hg-textbox-height);
   box-sizing: border-box;
@@ -205,11 +206,11 @@
   cursor: pointer;
 }
 
-/* HUD: quick menu on the top-right visible corner. */
+/* HUD: quick menu on the top-right visible corner, clear of device insets. */
 .hg-quickmenu {
   position: absolute;
-  top: 24px;
-  right: 32px;
+  top: calc(24px + var(--hg-inset-top));
+  right: calc(32px + var(--hg-inset-right));
   display: flex;
   gap: 12px;
 }
@@ -239,7 +240,9 @@
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: calc(var(--hg-safe-top) + 72px) calc(var(--hg-safe-left) + 120px);
+  padding: calc(max(var(--hg-safe-top), var(--hg-inset-top)) + 72px)
+    calc(max(var(--hg-safe-left), var(--hg-inset-left), var(--hg-inset-right)) + 120px)
+    calc(max(var(--hg-safe-bottom), var(--hg-inset-bottom)) + 72px);
   background: var(--hg-screen-bg);
   overflow: auto;
   animation: hg-screen-in 0.18s ease-out;
@@ -320,8 +323,8 @@
 }
 .hg-missing-slot {
   position: absolute;
-  bottom: 40px;
-  left: 40px;
+  bottom: calc(40px + var(--hg-inset-bottom));
+  left: calc(40px + var(--hg-inset-left));
   padding: 12px 20px;
   font-size: 24px;
   background: #b3261e;
@@ -379,8 +382,8 @@
 /* Title: the stage shows through; name and entries sit in the lower-left safe area. */
 .hg-title {
   position: absolute;
-  left: calc(var(--hg-safe-left) + 140px);
-  bottom: calc(var(--hg-safe-bottom) + 120px);
+  left: calc(max(var(--hg-safe-left), var(--hg-inset-left)) + 140px);
+  bottom: calc(max(var(--hg-safe-bottom), var(--hg-inset-bottom)) + 120px);
   display: flex;
   flex-direction: column;
   gap: 56px;

@@ -4,6 +4,7 @@ export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun'
 
 /** Process boundary injected into commands so tests drive them without a child process. */
 export interface IO {
+  browserEndpoint?: () => Promise<string>
   userAgent?: string
   install?(pm: PackageManager, cwd: string): Promise<void>
   cwd: string
