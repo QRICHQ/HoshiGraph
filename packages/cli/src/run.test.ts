@@ -318,3 +318,56 @@ describe('hoshi run', () => {
     })
   })
 })
+
+it('applies a preset before the first command and records the applied start save', async () => {
+  const root = await runProject(
+    '@state\n  score = 0\n@persistent\n  wins = 0\n# start\n$ score += 1\n@end start\n# bonus\n$ score += 10\n@end bonus\n',
+  )
+  await write(
+    root,
+    '.hoshi/presets/007.yaml',
+    'from: bonus\nvars: {score: 8}\npersistent: {wins: 3}\n',
+  )
+  const preset = [...command, '--preset', '007']
+  expect(json(await hoshi(root, preset))).toMatchObject({
+    ending: 'bonus',
+    state: { vars: { score: 18 }, persistent: { wins: 3 } },
+  })
+  const result = await hoshi(root, [...preset, '--from', 'start', '--record', 'recording.json'])
+  expect(json(result)).toMatchObject({
+    ok: true,
+    ending: 'start',
+    state: { vars: { score: 9 }, persistent: { wins: 3 } },
+  })
+  const file = await recording(root)
+  expect(file.initial).toMatchObject({
+    save: { state: { vars: { score: 8 } } },
+    persistent: { vars: { wins: 3 } },
+  })
+  expect(json(await hoshi(root, [...command, '--inputs', 'recording.json']))).toMatchObject({
+    ok: true,
+    ending: 'start',
+    state: json(result).state,
+  })
+  expect(await hoshi(root, [...preset, '--inputs', 'recording.json'])).toMatchObject({
+    code: 2,
+    stdout: '',
+  })
+})
+
+it('accepts scripted answers with a preset and rejects missing or invalid presets as usage errors', async () => {
+  const root = await runProject()
+  await write(root, 'answers.json', '[{"option":1}]')
+  await write(root, '.hoshi/presets/empty.yaml', '{}')
+  expect(
+    json(await hoshi(root, [...command, '--inputs', 'answers.json', '--preset', 'empty'])),
+  ).toMatchObject({ ok: true, ending: 'bad' })
+  await write(root, '.hoshi/presets/invalid.yaml', 'vars: []')
+  await write(root, '.hoshi/presets/unknown.yaml', 'persistent: {missing: 1}')
+  await write(root, '.hoshi/presets/bad-label.yaml', 'from: parameter')
+  for (const name of ['missing', '../empty', 'invalid', 'unknown', 'bad-label']) {
+    const result = await hoshi(root, [...command, '--preset', name])
+    expect(result).toMatchObject({ code: 2, stdout: '' })
+    expect(result.stderr).toContain('preset')
+  }
+})

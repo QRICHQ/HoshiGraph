@@ -6,8 +6,7 @@ import {
   type Vm,
 } from '@hoshigraph/core'
 import type { IRNode, IRProgram, SrcRef } from '@hoshigraph/script'
-import type { IO } from '../io'
-import { type Report, writeJson } from '../report'
+import type { CommandResult, Report } from '../report'
 
 export type RunResult = Omit<DriveResult, 'outcome'> & {
   outcome: DriveResult['outcome'] | 'diverged'
@@ -18,14 +17,12 @@ function sourcePosition(program: IRProgram, src: SrcRef | undefined) {
 }
 
 export async function reportRun(
-  io: IO,
   report: Report,
   program: IRProgram,
   vm: Vm | null,
   result: RunResult,
-  json: boolean,
   replay?: Omit<ReplayResult, 'vm' | 'ok'>,
-): Promise<number> {
+): Promise<CommandResult> {
   const sources = new Map<string, SrcRef>()
   function walk(nodes: IRNode[]): void {
     for (const node of nodes) {
@@ -108,28 +105,28 @@ export async function reportRun(
       : null,
     ...(replay ? { replay } : {}),
   }
-  if (json) writeJson(io, output)
-  else {
-    io.stdout.write(await report.human())
-    for (const entry of transcript) {
-      const answer =
-        entry.input?.kind === 'action' ? entry.input.name : JSON.stringify(entry.answer)
-      io.stdout.write(
-        `${report.display(entry.at.file)}:${entry.at.line}  ${entry.kind ?? entry.op}  ${JSON.stringify(entry.show)}  → ${answer}\n`,
-      )
-    }
-    if (stop) {
-      io.stdout.write(
-        `Stopped at ${stop.label} (${report.display(stop.at.file)}:${stop.at.line})\n`,
-      )
-      for (const [i, option] of (stop.prompt?.options ?? []).entries())
-        io.stdout.write(
-          `  ${i + 1}. ${typeof option.label === 'string' ? option.label : JSON.stringify(option.label)}\n`,
+  return {
+    output,
+    human: async () => {
+      const lines = [await report.human()]
+      for (const entry of transcript) {
+        const answer =
+          entry.input?.kind === 'action' ? entry.input.name : JSON.stringify(entry.answer)
+        lines.push(
+          `${report.display(entry.at.file)}:${entry.at.line}  ${entry.kind ?? entry.op}  ${JSON.stringify(entry.show)}  → ${answer}\n`,
         )
-    }
-    io.stdout.write(
-      `${result.outcome}${result.ending ? `: ${result.ending}` : ''}${result.reason ? ` (${result.reason === 'driver' ? 'answers exhausted' : result.reason})` : ''} at tick ${result.tick}\n`,
-    )
+      }
+      if (stop) {
+        lines.push(`Stopped at ${stop.label} (${report.display(stop.at.file)}:${stop.at.line})\n`)
+        for (const [i, option] of (stop.prompt?.options ?? []).entries())
+          lines.push(
+            `  ${i + 1}. ${typeof option.label === 'string' ? option.label : JSON.stringify(option.label)}\n`,
+          )
+      }
+      lines.push(
+        `${result.outcome}${result.ending ? `: ${result.ending}` : ''}${result.reason ? ` (${result.reason === 'driver' ? 'answers exhausted' : result.reason})` : ''} at tick ${result.tick}\n`,
+      )
+      return lines.join('')
+    },
   }
-  return report.ok ? 0 : 1
 }

@@ -19,7 +19,7 @@ export const choice: CommandDefinition = defineCommand({
     description: 'Choose a visible, unspent item, optionally with a timeout.',
     pitfalls: [
       'Items with false [if] conditions are hidden; [once] items disappear after selection.',
-      'Answer with the item id, not an index.',
+      'Only open items are numbered: `--choices` (one-based) and `{option}` (zero-based) skip hidden and spent items. Raw input is `{kind: "choice", item: <item id>}`.',
       'Timeout runs an available timeout handler, otherwise continues.',
     ],
   },

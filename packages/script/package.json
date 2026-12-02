@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": ".hoshi 剧本语言：解析、编译、格式化",
+  "description": "The .hoshi script language: parsing, compiling, formatting",
   "license": "MIT",
   "exports": {
     ".": {

@@ -3,7 +3,7 @@ import { loadCharacters } from './characters'
 import { loadConfig } from './config'
 import { ProjectDiagnostics } from './diagnostics'
 import { discoverFiles } from './discover'
-import { relativePath } from './internal'
+import { comparePaths, relativePath } from './internal'
 import { findProject } from './locate'
 import { loadLogic } from './logic'
 import { loadPlugins } from './plugins'
@@ -35,6 +35,7 @@ export async function loadProject(
   )
   diagnostics.items.push(...characters.diagnostics, ...plugins.diagnostics)
   const logic = await loadLogic(location.root, options)
+  diagnostics.items.push(...logic.diagnostics)
   const env = {
     characters: characters.characters,
     registry: createRegistry(
@@ -67,6 +68,7 @@ export async function loadProject(
 }
 export async function compileProject(
   project: Project,
+  override?: { path: string; text: string },
 ): Promise<{ compile?: CompileResult; diagnostics: ProjectDiagnostic[] }> {
   const diagnostics = new ProjectDiagnostics()
   async function read(paths: string[]): Promise<{ path: string; text: string }[]> {
@@ -80,7 +82,11 @@ export async function compileProject(
   }
   // Discovery already reported these; an unlisted directory hides scripts just like a failed read.
   if (project.files.unreadable.length) return { diagnostics: diagnostics.items }
-  const files = await read(project.files.scripts)
+  const files = await read(project.files.scripts.filter((file) => file !== override?.path))
+  if (override) {
+    files.push(override)
+    files.sort((a, b) => comparePaths(a.path, b.path))
+  }
   const locks = await read(project.files.locks)
   // An incomplete input set would migrate unreadable files' IDs as deleted.
   if (diagnostics.items.some((diagnostic) => diagnostic.code === 'HS5101'))

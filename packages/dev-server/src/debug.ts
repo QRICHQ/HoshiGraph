@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { validatePreset } from '@hoshigraph/core'
-import { parsePreset, serializePreset } from '@hoshigraph/project'
+import { listPresets, presetPath, readPreset, serializePreset } from '@hoshigraph/project'
 import { type Socket, sockets } from './socket'
 
 export interface DebugBridge {
@@ -24,7 +24,6 @@ const send = (socket: Socket, value: unknown): void => {
 export async function createDebugBridge(root: string): Promise<DebugBridge> {
   const token = randomBytes(32).toString('hex')
   const directory = path.join(root, '.hoshi')
-  const presetDirectory = path.join(directory, 'presets')
   const server = createServer((_request, response) => {
     response.writeHead(404).end()
   })
@@ -42,31 +41,16 @@ export async function createDebugBridge(root: string): Promise<DebugBridge> {
     }
     pending.clear()
   }
-  function presetPath(name: unknown): string {
-    if (typeof name !== 'string' || !/^[\p{L}\p{N}_-]+$/u.test(name))
-      throw new TypeError('Preset name must contain only letters, numbers, underscores or hyphens')
-    return path.join(presetDirectory, `${name}.yaml`)
-  }
   async function presets(method: string, params: unknown): Promise<unknown> {
     if (!params || typeof params !== 'object' || Array.isArray(params))
       throw new TypeError('Expected object parameters')
     const args = params as Record<string, unknown>
-    if (method === 'presets.list') {
-      try {
-        return (await readdir(presetDirectory))
-          .filter((name) => name.endsWith('.yaml'))
-          .map((name) => name.slice(0, -5))
-          .sort()
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-        throw error
-      }
-    }
-    const file = presetPath(args.name)
-    if (method === 'presets.read') return parsePreset(await readFile(file, 'utf8'))
+    if (method === 'presets.list') return listPresets(root)
+    if (method === 'presets.read') return readPreset(root, args.name)
+    const file = presetPath(root, args.name)
     if (method === 'presets.write') {
       validatePreset(args.preset)
-      await mkdir(presetDirectory, { recursive: true })
+      await mkdir(path.dirname(file), { recursive: true })
       const temporary = `${file}.${randomBytes(6).toString('hex')}.tmp`
       try {
         await writeFile(temporary, serializePreset(args.preset))

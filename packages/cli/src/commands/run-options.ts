@@ -4,11 +4,13 @@ import { type Answer, parseAnswers } from '@hoshigraph/core'
 import { UsageError } from '../io'
 
 export interface RunOptions {
+  preset?: string
+  answers?: unknown[]
   headless?: boolean
   json?: boolean
   frozen?: boolean
   from?: string
-  choices?: string
+  choices?: string | number[]
   inputs?: string
   seed?: string
   record?: string
@@ -16,7 +18,7 @@ export interface RunOptions {
 /** CAC coerces numeric-looking values; retain spelling for paths and integer lists. */
 export function literalRunOptions(argv: readonly string[], options: RunOptions): RunOptions {
   const result = { ...options }
-  for (const key of ['from', 'choices', 'inputs', 'seed', 'record'] as const) {
+  for (const key of ['from', 'choices', 'inputs', 'seed', 'preset', 'record'] as const) {
     for (const [index, arg] of argv.entries()) {
       if (arg === `--${key}`) result[key] = argv[index + 1]
       else if (arg.startsWith(`--${key}=`)) result[key] = arg.slice(key.length + 3)
@@ -35,9 +37,14 @@ export async function runInputs(
   const seed = options.seed === undefined ? 0 : Number(options.seed)
   if (!Number.isSafeInteger(seed) || seed < 0 || String(options.seed ?? '0').trim() === '')
     throw new UsageError('--seed must be a non-negative safe integer')
+  if (options.answers !== undefined) {
+    if (options.choices !== undefined)
+      throw new UsageError('choices and answers cannot be combined')
+    return { seed, answers: parseAnswers(options.answers) }
+  }
   if (options.choices !== undefined) {
-    const choices = String(options.choices).split(',')
-    if (!choices.every((c) => /^[1-9]\d*$/.test(c) && Number.isSafeInteger(Number(c))))
+    const choices = Array.isArray(options.choices) ? options.choices : options.choices.split(',')
+    if (!choices.every((c) => /^[1-9]\d*$/.test(String(c)) && Number.isSafeInteger(Number(c))))
       throw new UsageError('--choices must be comma-separated positive integers')
     return { seed, answers: choices.map((c) => ({ option: Number(c) - 1 })) }
   }
@@ -49,6 +56,8 @@ export async function runInputs(
     throw new UsageError(`Cannot read --inputs ${options.inputs} as JSON`)
   }
   if (Array.isArray(value)) return { seed, answers: parseAnswers(value) }
+  if (options.preset !== undefined)
+    throw new UsageError('A recording cannot be combined with --preset')
   if (options.from !== undefined || options.record !== undefined)
     throw new UsageError('A recording cannot be combined with --from, --choices or --record')
   return { seed, answers: [], recording: value }

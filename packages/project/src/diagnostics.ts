@@ -60,6 +60,7 @@ export const DiagnosticCode = {
   /** An attribute belongs to more than one group. */
   CharacterAttribute: 'HS5107',
   DataJson: 'HS5108',
+  LogicLoad: 'HS5109',
   /** No package manifest was found in ancestor node_modules. */
   PluginMissing: 'HS5201',
   /** A plugin manifest field is invalid. */
@@ -82,6 +83,8 @@ export const DiagnosticCode = {
   WriteFailed: 'HS5301',
   /** A lock file needs updating under --frozen. */
   LockOutdated: 'HS5302',
+  AgentsOutdated: 'HS5303',
+  AgentsMarkers: 'HS5304',
 } as const
 function serviceProblem(issue: ServiceIssue): string {
   switch (issue.kind) {
@@ -100,6 +103,7 @@ function serviceProblem(issue: ServiceIssue): string {
 export const DiagnosticMessages = {
   HS5108: ({ path }: { path: string }): string =>
     `Data value at ${path} is not representable as JSON`,
+  HS5109: ({ reason }: { reason: string }): string => `Cannot load logic module: ${reason}`,
   HS5209: ({ id }: { id: string }): string => `Duplicate plugin id ${id}`,
   HS5210: ({ id, ...issue }: ServiceIssue & { id: string }): string =>
     `Plugin ${id}: ${serviceProblem(issue)}`,
@@ -160,6 +164,8 @@ export const DiagnosticMessages = {
     `Cannot write ${file}: ${reason}`,
   HS5302: ({ file }: { file: string }): string =>
     `${file} is out of date; run hoshi check without --frozen and commit the result`,
+  HS5303: (): string => 'AGENTS.md is out of date; run hoshi agents sync',
+  HS5304: (): string => 'Expected exactly one ordered pair of generated markers in AGENTS.md',
 } as const
 export type ProjectCode = keyof typeof DiagnosticMessages
 export type MessageParameters<K extends ProjectCode> = Parameters<(typeof DiagnosticMessages)[K]>[0]
@@ -179,6 +185,7 @@ const severities: Record<ProjectCode, ProjectDiagnostic['severity']> = {
   HS5106: 'error',
   HS5107: 'error',
   HS5108: 'error',
+  HS5109: 'error',
   HS5201: 'error',
   HS5202: 'error',
   HS5203: 'error',
@@ -191,6 +198,8 @@ const severities: Record<ProjectCode, ProjectDiagnostic['severity']> = {
   HS5210: 'error',
   HS5301: 'error',
   HS5302: 'error',
+  HS5303: 'warning',
+  HS5304: 'error',
 }
 export class ProjectDiagnostics {
   readonly items: ProjectDiagnostic[] = []

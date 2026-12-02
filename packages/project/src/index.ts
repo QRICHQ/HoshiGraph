@@ -1,5 +1,7 @@
 /** Node-only, independently usable project loading stages. */
 
+export { agentsSyntax, generateAgentsBlock, updateAgents } from './agents'
+export { commandIdentity, projectCatalog } from './catalog'
 export { loadCharacters } from './characters'
 export { loadConfig } from './config'
 export { byDiagnosticSource } from './diagnostics'
@@ -7,7 +9,7 @@ export { discoverFiles } from './discover'
 export { findProject } from './locate'
 export { loadPlugins } from './plugins'
 export type { PluginManifest } from './plugins/manifest'
-export { parsePreset, serializePreset } from './presets'
+export { listPresets, parsePreset, presetPath, readPreset, serializePreset } from './presets'
 export { compileProject, loadProject } from './project'
 export { type RuntimeOptions, runtimeOptions } from './run'
 export { readSource } from './source'

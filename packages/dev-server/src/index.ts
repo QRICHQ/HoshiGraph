@@ -34,9 +34,13 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
   const codeFiles = new Set<string>()
   const changedFiles = new Set<string>()
   let loadModule: ((file: string) => Promise<Record<string, unknown>>) | undefined
-  async function compile(root: string, title = 'HoshiGraph'): Promise<GeneratedBundle> {
+  async function compile(
+    root: string,
+    title = 'HoshiGraph',
+    syncAgents = false,
+  ): Promise<GeneratedBundle> {
     try {
-      return await generateBundle(root, { workspace, warn, fresh: true, loadModule })
+      return await generateBundle(root, { workspace, warn, fresh: true, loadModule, syncAgents })
     } catch (error) {
       return {
         root,
@@ -66,6 +70,24 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         ? '<div id="game"></div><script type="module" src="/@id/virtual:hoshi/entry"></script>'
         : `<pre style="white-space:pre-wrap;padding:24px">${escapeHtml(game.diagnostics.map(diagnosticText).join('\n') || 'Project compilation failed')}</pre>`,
     )
+  const affectsAgents = (file: string): boolean => {
+    const relative = path.relative(root, file).split(path.sep).join('/')
+    return (
+      relative === 'hoshi.config.ts' ||
+      codeFiles.has(file) ||
+      bundle.plugins.some((plugin) => isInside(plugin.dir, file)) ||
+      /^(characters|logic|plugins)\//.test(relative)
+    )
+  }
+  const relevant = (file: string): boolean => {
+    const relative = path.relative(root, file).split(path.sep).join('/')
+    return (
+      affectsAgents(file) ||
+      (/^(scripts|data|assets)\//.test(relative) &&
+        !relative.endsWith('.lock') &&
+        !path.basename(relative).startsWith('.'))
+    )
+  }
   const plugin: Plugin = {
     name: 'hoshigraph',
     async resolveId(id, importer) {
@@ -139,17 +161,6 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
           res.end()
         }
       })
-      const relevant = (file: string): boolean => {
-        const relative = path.relative(root, file).split(path.sep).join('/')
-        return (
-          relative === 'hoshi.config.ts' ||
-          codeFiles.has(file) ||
-          bundle.plugins.some((plugin) => isInside(plugin.dir, file)) ||
-          (/^(scripts|characters|data|assets|logic|plugins)\//.test(relative) &&
-            !relative.endsWith('.lock') &&
-            !path.basename(relative).startsWith('.'))
-        )
-      }
       server.watcher.add([
         path.join(root, 'hoshi.config.ts'),
         ...bundle.plugins.map((plugin) => plugin.dir),
@@ -164,25 +175,29 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         timer = setTimeout(() => {
           pending = pending
             .then(async () => {
-              if (closed) return
+              if (closed || !changedFiles.size) return
               server.environments.ssr?.moduleGraph.invalidateAll()
-              latest = await compile(root, bundle.title)
+              const files = [...changedFiles]
+              changedFiles.clear()
+              latest = await compile(root, bundle.title, files.some(affectsAgents))
               server.ws.send({
                 type: 'custom',
                 event: 'hoshi:diagnostics',
                 data: latest.diagnostics,
               })
-              if (!latest.code) return
+              if (!latest.code) {
+                for (const file of files) changedFiles.add(file)
+                return
+              }
               const initiallyBroken = !bundle.code
               bundle = latest
               server.watcher.add(bundle.plugins.map((plugin) => plugin.dir))
               const graph = server.environments.client?.moduleGraph
               const stamp = Date.now()
-              for (const file of changedFiles) {
+              for (const file of files) {
                 for (const module of graph?.getModulesByFile(file) ?? [])
                   graph?.invalidateModule(module, new Set(), stamp, true)
               }
-              changedFiles.clear()
               const game = graph?.getModuleById(`\0${GAME}`)
               if (game) await server.environments.client?.reloadModule(game)
               else if (initiallyBroken) server.ws.send({ type: 'full-reload' })
@@ -227,13 +242,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     },
     hotUpdate(ctx) {
       const relative = path.relative(root, ctx.file).split(path.sep).join('/')
-      if (
-        relative === 'hoshi.config.ts' ||
-        codeFiles.has(ctx.file) ||
-        bundle.plugins.some((plugin) => isInside(plugin.dir, ctx.file)) ||
-        /^(scripts|characters|data|assets|logic|plugins)\//.test(relative)
-      )
-        return []
+      if (affectsAgents(ctx.file) || /^(scripts|data|assets)\//.test(relative)) return []
     },
   }
   const server = await createServer({
@@ -253,7 +262,9 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
       fs: { allow: [root, workspace] },
       // `hoshi build` stages next to its output and writes `dist/` by default; its index.html
       // must not reload a game being played in development.
-      watch: { ignored: ['**/.hoshi-build-*/**', path.join(root, 'dist/**')] },
+      watch: {
+        ignored: ['**/.hoshi-build-*/**', path.join(root, 'dist/**'), path.join(root, 'AGENTS.md')],
+      },
     },
   }).catch(async (error: unknown) => {
     await debug.close()

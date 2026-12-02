@@ -1,5 +1,5 @@
-// 第二章：回家的路上，以及那场雨。
-// ## 开头的是局部标签，属于前一个全局标签，用 -> .名字 跳转。
+// Chapter 2: the walk home, and the rain.
+// Labels starting with ## are local to the preceding global label; jump to them with -> .name.
 
 # walk_home
 @scene bg/street_evening with fade(1s)
@@ -125,4 +125,4 @@ hina.surprised ~shake: {@voice voice/hina/ch2_25}呀！下雨了！
         跑到街角时我回头看了一眼。
         她还站在原地，没有动。
         $ affection -= 1
-// 走到段落末尾就返回到 @call 的下一行。
+// Reaching the end of the section returns to the line after @call.

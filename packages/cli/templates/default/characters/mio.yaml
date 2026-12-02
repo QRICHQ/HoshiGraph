@@ -1,4 +1,4 @@
-# 一个文件一个角色，文件名就是剧本里的名字（mio）。
-# 还没有立绘时，舞台用角色颜色画一个剪影占位。
+# One file per character; the file name is the name used in scripts (mio).
+# Until there is a sprite, the stage draws a silhouette placeholder in the character's color.
 name: 澪
 color: "#7fb4e6"

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "运行时内核：剧情 VM、状态、存档与回滚、事件、时钟",
+  "description": "Runtime core: story VM, state, saves and rollback, events, clock",
   "license": "MIT",
   "exports": {
     ".": {

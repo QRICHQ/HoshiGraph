@@ -3,7 +3,10 @@ import { constants } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { findPackageJSON } from 'node:module'
 import path from 'node:path'
+import { agentsSyntax } from '@hoshigraph/project'
 import { type IO, type PackageManager, UsageError } from '../io'
+
+import { syncAgents } from './agents'
 
 export function packageManager(agent?: string): PackageManager {
   const name = agent?.split('/')[0]
@@ -33,6 +36,13 @@ export async function copyTemplate(
     const to = path.join(target, dir, name)
     if (entry.isDirectory()) {
       await mkdir(to, { recursive: true })
+    } else if (!dir && entry.name === 'AGENTS.md') {
+      const guide = await readFile(from, 'utf8')
+      await writeFile(
+        to,
+        guide.replace('__HOSHI_SYNTAX__', () => agentsSyntax),
+        { flag: 'wx' },
+      )
     } else if (!dir && entry.name === 'hoshi.config.ts') {
       const config = await readFile(from, 'utf8')
       // Escape controls plus the delimiters used by single-quoted and template literals.
@@ -104,6 +114,9 @@ export async function newProject(io: IO, dir: string, install: boolean): Promise
       )
       return 1
     }
+    const report = await syncAgents({ ...io, cwd: target })
+    if (report.diagnostics.length) io.stderr.write(await report.human())
+    if (!report.ok) return 1
   }
   io.stdout.write(
     `Created ${title}\n  ${cd}\n${install ? '' : `  ${pm} install\n`}  ${pm} run dev\n`,

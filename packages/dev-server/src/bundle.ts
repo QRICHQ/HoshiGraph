@@ -8,6 +8,7 @@ import {
   loadProject,
   type ProjectDiagnostic,
   runtimeOptions,
+  updateAgents,
   writeLocks,
 } from '@hoshigraph/project'
 import type { GameBundle } from '@hoshigraph/runtime'
@@ -33,6 +34,7 @@ export interface GeneratedBundle {
 
 export interface BundleOptions extends AssetScanOptions {
   workspace?: string
+  syncAgents?: boolean
   write?: boolean
   frozen?: boolean
   fresh?: boolean
@@ -186,6 +188,7 @@ async function buildBundle(root: string, options: BundleOptions): Promise<Genera
   if (runtime.migrate)
     imports.push(`import config from ${JSON.stringify(project.location.configPath)};`)
   result.code = `${imports.join('\n')}\nconst game = ${JSON.stringify(result.data)};\ngame.plugins = [${result.plugins.map((plugin, index) => `{ definition: plugin${index}, meta: ${JSON.stringify(plugin.meta)} }`).join(',')}];\ngame.functions = functions;\n${runtime.migrate ? 'game.migrate = config.migrate;\n' : ''}export default game;\n`
+  if (options.syncAgents) result.diagnostics.push(...(await updateAgents(project, 'reload')))
   return result
 }
 

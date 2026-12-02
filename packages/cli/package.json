@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "\u547d\u4ee4\u884c\u5de5\u5177 hoshi",
+  "description": "The hoshi command-line tool",
   "license": "MIT",
   "files": [
     "dist",
@@ -15,10 +15,12 @@
   },
   "dependencies": {
     "@hoshigraph/core": "workspace:*",
+    "@hoshigraph/dev-server": "workspace:*",
     "@hoshigraph/project": "workspace:*",
     "@hoshigraph/script": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "cac": "^7.1.0",
-    "@hoshigraph/dev-server": "workspace:*"
+    "zod": "^4.6.7"
   },
   "bin": {
     "hoshi": "./dist/index.mjs"

@@ -1,19 +1,34 @@
 import path from 'node:path'
-import { drive, Recorder, RuntimeError, replay, scripted, Vm } from '@hoshigraph/core'
-import { loadProject, runtimeOptions, writeSource } from '@hoshigraph/project'
+import {
+  applyPreset,
+  drive,
+  jumpState,
+  Recorder,
+  RuntimeError,
+  replay,
+  scripted,
+  Vm,
+  type VmOptions,
+} from '@hoshigraph/core'
+import { readPreset, runtimeOptions, writeSource } from '@hoshigraph/project'
 import { type IO, UsageError } from '../io'
-import { Report, writeJson } from '../report'
+import {
+  type CommandResult,
+  diagnosticsResult,
+  loadProjectReport,
+  printResult,
+  Report,
+} from '../report'
 import { compileAndWrite } from './compile'
 import { type RunOptions, runInputs } from './run-options'
 import { type RunResult, reportRun } from './run-report'
 
-export async function run(io: IO, options: RunOptions): Promise<number> {
+export async function runResult(io: IO, options: RunOptions): Promise<CommandResult> {
   let report = new Report(io)
   try {
     const inputs = await runInputs(io.cwd, options)
-    const loaded = await loadProject(io.cwd)
-    report = new Report(io, loaded.location?.root)
-    report.add(loaded.diagnostics)
+    const loaded = await loadProjectReport(io)
+    report = loaded.report
     const project = loaded.project
     if (project) {
       const compiled = await compileAndWrite(project, report, options)
@@ -47,15 +62,13 @@ export async function run(io: IO, options: RunOptions): Promise<number> {
               ...(vm?.status === 'ended' ? { ending: vm.state.ended?.ending ?? null } : {}),
               ...(vm?.diagnostic ? { diagnostic: vm.diagnostic } : {}),
             }
-            return reportRun(io, report, program, vm, result, options.json ?? false, verification)
+            return reportRun(report, program, vm, result, verification)
           }
-          const vmOptions = {
-            ...assembled.options,
-            seed: inputs.seed,
-            ...(options.from === undefined ? {} : { entry: options.from }),
-          }
-          const recorder = options.record === undefined ? undefined : Recorder.start(vmOptions)
-          const vm = recorder?.vm ?? Vm.start(vmOptions)
+          const { vm, recorder } = await startRun(
+            project.location.root,
+            { ...assembled.options, seed: inputs.seed },
+            options,
+          )
           const result = drive(vm, scripted(inputs.answers))
           if (recorder && options.record !== undefined) {
             const file = path
@@ -70,7 +83,7 @@ export async function run(io: IO, options: RunOptions): Promise<number> {
               ),
             )
           }
-          return reportRun(io, report, program, vm, result, options.json ?? false)
+          return reportRun(report, program, vm, result)
         }
       }
     }
@@ -78,7 +91,39 @@ export async function run(io: IO, options: RunOptions): Promise<number> {
     if (!(error instanceof RuntimeError)) throw error
     report.add([{ code: error.code, severity: 'error', message: error.message }])
   }
-  if (options.json) writeJson(io, { ok: report.ok, diagnostics: await report.json() })
-  else io.stdout.write(await report.human())
-  return report.ok ? 0 : 1
+  return diagnosticsResult(report)
+}
+
+async function startRun(
+  root: string,
+  base: VmOptions,
+  options: RunOptions,
+): Promise<{ vm: Vm; recorder?: Recorder }> {
+  if (options.preset === undefined) {
+    const vmOptions = { ...base, entry: options.from ?? base.entry }
+    const recorder = options.record === undefined ? undefined : Recorder.start(vmOptions)
+    return { vm: recorder?.vm ?? Vm.start(vmOptions), recorder }
+  }
+  try {
+    const applied = applyPreset(base, await readPreset(root, options.preset))
+    const save =
+      options.from === undefined
+        ? applied.save
+        : jumpState(base.program, applied.save, options.from)
+    const vmOptions = { ...base, persistent: applied.persistent }
+    const loaded =
+      options.record === undefined ? Vm.load(vmOptions, save) : Recorder.load(vmOptions, save)
+    if (loaded.kind !== 'resumed') throw new Error('Unable to resume the preset save')
+    return 'recorder' in loaded
+      ? { vm: loaded.recorder.vm, recorder: loaded.recorder }
+      : { vm: loaded.vm }
+  } catch (error) {
+    throw new UsageError(
+      `Cannot apply preset ${options.preset}: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+}
+
+export async function run(io: IO, options: RunOptions): Promise<number> {
+  return printResult(io, await runResult(io, options), options.json)
 }

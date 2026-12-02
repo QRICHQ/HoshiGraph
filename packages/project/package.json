@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "项目加载：hoshi.config.ts、文件发现、角色、插件 schema（仅 Node）",
+  "description": "Project loading: hoshi.config.ts, file discovery, characters, plugin schemas (Node only)",
   "license": "MIT",
   "exports": {
     ".": {
@@ -13,7 +13,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "agents"
   ],
   "scripts": {
     "build": "tsdown",

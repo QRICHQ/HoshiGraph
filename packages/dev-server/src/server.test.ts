@@ -126,12 +126,17 @@ it('serves virtual HTML, browser modules, assets and recompiles script/config ch
   expect(response.status).toBe(200)
   expect(await response.text()).toContain('definitions')
   expect(await fetch(`${server.url}assets/test.png`).then((r) => r.text())).toBe('image')
+  const agents = path.join(root, 'AGENTS.md')
+  const markers = 'Notes\n<!-- hoshi:generated:start -->old<!-- hoshi:generated:end -->'
+  await writeFile(agents, markers)
   const config = path.join(root, 'hoshi.config.ts')
   await writeFile(config, (await readFile(config, 'utf8')).replace('放学后的雨', 'New title'))
   await vi.waitFor(
     async () => expect(await fetch(server.url).then((r) => r.text())).toContain('New title'),
     { timeout: 5000 },
   )
+  expect(await readFile(agents, 'utf8')).toContain('## Commands')
+  await writeFile(agents, markers)
   await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@notInstalled\n')
   await vi.waitFor(
     async () => {
@@ -147,6 +152,7 @@ it('serves virtual HTML, browser modules, assets and recompiles script/config ch
     { timeout: 5000 },
   )
   expect(await fetch(gameUrl).then((r) => r.text())).toContain('Recovered')
+  expect(await readFile(agents, 'utf8')).toBe(markers)
 })
 it('serves initial project errors instead of a broken game', async () => {
   const root = await project()
@@ -445,4 +451,28 @@ export default definePlugin({ id: 'box', setup(api) { api.ui.slot('dialog.textbo
   expect(html).toContain('id="game"')
   const game = await fetch(`${server.url}@id/__x00__virtual:hoshi/game`).then((r) => r.text())
   expect(game).toContain('plugins/box.tsx')
+})
+
+it('synchronizes only existing marked instructions after a successful project reload', async () => {
+  const root = await project()
+  const agents = path.join(root, 'AGENTS.md')
+  const claude = path.join(root, 'CLAUDE.md')
+  const reload = () => generateBundle(root, { workspace, fresh: true, syncAgents: true })
+  expect((await reload()).code).toBeDefined()
+  await expect(readFile(agents)).rejects.toMatchObject({ code: 'ENOENT' })
+  await writeFile(agents, 'Handwritten only.')
+  await reload()
+  expect(await readFile(agents, 'utf8')).toBe('Handwritten only.')
+  const initial = 'Notes\n<!-- hoshi:generated:start -->old<!-- hoshi:generated:end -->\nTail'
+  await writeFile(agents, initial)
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@unknown\n')
+  expect((await reload()).code).toBeUndefined()
+  expect(await readFile(agents, 'utf8')).toBe(initial)
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@end\n')
+  await writeFile(path.join(root, 'characters/hina.yaml'), 'name: Changed')
+  expect((await reload()).code).toBeDefined()
+  const synced = await readFile(agents, 'utf8')
+  expect(synced).toMatch(/^Notes\n<!--[\s\S]*<!-- hoshi:generated:end -->\nTail$/)
+  expect(synced).toContain('`hina` — Changed')
+  await expect(readFile(claude)).rejects.toMatchObject({ code: 'ENOENT' })
 })

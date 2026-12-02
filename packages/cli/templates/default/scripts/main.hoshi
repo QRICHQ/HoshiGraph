@@ -1,6 +1,6 @@
-// 从这里开始。`hoshi dev` 打开预览，保存文件后画面会自动更新。
-// 背景暂时用纯色；把 station_evening.png 放进 assets/，再写成 `@scene station_evening` 就会换成图片。
-// 立绘还没有图片时显示带名字的占位图。
+// Start here. `hoshi dev` opens a preview that updates whenever you save.
+// The background is a solid color for now; put station_evening.png in assets/ and write `@scene station_evening` to use the image.
+// Characters without sprite images show a named placeholder.
 
 @state
     met_before = false

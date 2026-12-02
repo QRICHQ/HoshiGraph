@@ -2,6 +2,7 @@
 import { RUNTIME_VERSION } from '@hoshigraph/core'
 import { LANGUAGE_VERSION } from '@hoshigraph/script'
 import { cac } from 'cac'
+import { agents } from './commands/agents'
 import { build } from './commands/build'
 import { check } from './commands/check'
 import { type DevOptions, dev } from './commands/dev'
@@ -82,6 +83,7 @@ export async function main(argv: readonly string[], io: IO): Promise<number> {
     .option('--headless', 'Run without a renderer')
     .option('--json', 'Print one JSON object')
     .option('--from <label>', 'Start at a parameterless label')
+    .option('--preset <name>', 'Start from a saved state preset')
     .option('--choices <choices>', 'Answer with 1-based option numbers')
     .option('--inputs <file>', 'Read answers or a recording')
     .option('--seed <seed>', 'Use a non-negative safe integer seed')
@@ -94,6 +96,16 @@ export async function main(argv: readonly string[], io: IO): Promise<number> {
     .action((command: string | undefined, options: { json?: boolean }) =>
       docs(io, command, options),
     )
+  cli
+    .command('agents <action>', 'Synchronize project instructions (agents sync)')
+    .option('--json', 'Print one JSON object')
+    .action((action: string, options: { json?: boolean }) =>
+      agents(io, action, options.json ?? false),
+    )
+  cli.command('mcp', 'Serve project tools over MCP stdio').action(async () => {
+    const { serveMcp } = await import('./mcp/server')
+    return serveMcp(io.cwd)
+  })
   cli.version(`${RUNTIME_VERSION} (.hoshi ${LANGUAGE_VERSION})`)
   cli.help()
   try {

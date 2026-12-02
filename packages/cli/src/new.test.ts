@@ -44,7 +44,7 @@ it('copies the shipped template into an empty directory and plays both endings w
   expect(install).not.toHaveBeenCalled()
   const template = fileURLToPath(new URL('../templates/default/', import.meta.url))
   for (const entry of await readdir(template, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || entry.name === 'hoshi.config.ts') continue
+    if (!entry.isFile() || ['hoshi.config.ts', 'AGENTS.md'].includes(entry.name)) continue
     const file = path.join(entry.parentPath, entry.name)
     const relative = path.relative(template, file)
     const target = path.join(
@@ -54,6 +54,9 @@ it('copies the shipped template into an empty directory and plays both endings w
     )
     expect(await readFile(target)).toEqual(await readFile(file))
   }
+  expect(await read(root, 'CLAUDE.md')).toBe('@AGENTS.md\n')
+  expect(await read(root, 'AGENTS.md')).toContain('## Syntax quick reference')
+  expect(await read(root, 'AGENTS.md')).toContain('`@choice`')
   const pkg = JSON.parse(await read(root, 'package.json'))
   const version = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
@@ -116,4 +119,19 @@ it('keeps the files and prints the manual command after an installation failure'
   expect(result.code).toBe(1)
   expect(result.stderr).toMatch(/offline[\s\S]*bun install/)
   expect(JSON.parse(await read(cwd, '星/package.json')).name).toMatch(/^game-[0-9a-f]{8}$/)
+})
+
+it('refreshes the starter guide against the installed project', async () => {
+  const cwd = await project({})
+  const result = await hoshi(cwd, ['new', 'demo'], undefined, {
+    install: async (_pm, root) => {
+      await symlink(
+        fileURLToPath(new URL('../../project/node_modules', import.meta.url)),
+        path.join(root, 'node_modules'),
+      )
+      await write(root, 'logic/route.ts', 'export const route = (score) => score')
+    },
+  })
+  expect(result.code, result.stderr).toBe(0)
+  expect(await read(cwd, 'demo/AGENTS.md')).toContain('`route` (logic/route.ts)')
 })

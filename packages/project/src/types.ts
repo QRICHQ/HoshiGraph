@@ -28,6 +28,7 @@ export interface ProjectConfig {
   lint: LintOptions
 }
 export interface LoadedPlugin {
+  agentsFragment?: string
   id: string
   version: string
   package: string

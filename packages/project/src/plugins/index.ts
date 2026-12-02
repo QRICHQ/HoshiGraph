@@ -131,6 +131,13 @@ export async function loadPlugins(
       if (!schemas) continue
       plugin.schemas = schemas
     }
+    const fragment = await readSource(
+      root,
+      relativePath(root, path.join(dir, 'AGENTS.fragment.md')),
+      { optional: true },
+    )
+    diagnostics.items.push(...fragment.diagnostics)
+    if (fragment.text !== undefined) plugin.agentsFragment = fragment.text
     plugins.push(plugin)
   }
   const loaded = new Set(plugins.map((plugin) => plugin.id))

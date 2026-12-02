@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "React DOM 层：插槽、默认对话框与选项、系统画面与默认主题",
+  "description": "React DOM layer: slots, default dialogue and choices, system screens and the default theme",
   "license": "MIT",
   "exports": {
     ".": {

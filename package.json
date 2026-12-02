@@ -2,7 +2,7 @@
   "name": "hoshigraph",
   "private": true,
   "type": "module",
-  "description": "插件优先、模型无关、跨端的 2D 剧情游戏制作器与游玩器",
+  "description": "Plugin-first, model-agnostic, cross-platform maker and player for 2D story games",
   "license": "MIT",
   "packageManager": "pnpm@10.34.7",
   "engines": {

@@ -51,6 +51,7 @@ interface ProjectConfig {         // 校验并补齐默认值之后
 }
 
 interface LoadedPlugin {
+  agentsFragment?: string         // 包根目录 AGENTS.fragment.md 的原文
   id: string
   version: string                 // package.json 的 version
   package: string                 // 包名
@@ -80,7 +81,7 @@ interface ProjectDiagnostic {
 
 function loadProject(from: string): Promise<{ location?: ProjectLocation; project?: Project; diagnostics: ProjectDiagnostic[] }>
 // 配置加载失败时仍返回 location，调用方可以继续显示相对路径
-function compileProject(project: Project): Promise<{ compile?: CompileResult; diagnostics: ProjectDiagnostic[] }>
+function compileProject(project: Project, override?: { path: string; text: string }): Promise<{ compile?: CompileResult; diagnostics: ProjectDiagnostic[] }>
 function runtimeOptions(project: Project, program: IRProgram): Promise<{ options?: RuntimeOptions; diagnostics: ProjectDiagnostic[] }>
 // RuntimeOptions = Pick<VmOptions, 'program' | 'entry' | 'commands' | 'functions' | 'slices' | 'data' | 'game' | 'content' | 'migrate'>（§6.8）
 function loadPlugins(root: string, packages: string[], sourceFile?: string, options?: ProjectLoadOptions, entries?: string[]): Promise<{ plugins: LoadedPlugin[]; projectPlugins: Project['projectPlugins']; runtime: PluginRuntime; diagnostics: ProjectDiagnostic[] }>
@@ -368,6 +369,7 @@ function writeLocks(
 | HS5106 | 错误 | 角色文件名不是标识符 |
 | HS5107 | 错误 | 同一个角色的不同属性组中有同名属性 |
 | HS5108 | 错误 | 数据文件中有不能表示为 JSON 的值 |
+| HS5109 | 错误 | 逻辑模块导入失败或导出无效函数 |
 | HS5201 | 错误 | 找不到插件包（`file` 指向 `hoshi.config.ts`，包名写在那里） |
 | HS5202 | 错误 | 插件清单不合法 |
 | HS5203 | 错误 | 插件 runtime 入口无法导入 |
@@ -380,6 +382,8 @@ function writeLocks(
 | HS5210 | 错误 | 服务问题（D132） |
 | HS5301 | 错误 | 文件无法写入或删除 |
 | HS5302 | 错误 | `--frozen` 下锁文件需要更新 |
+| HS5303 | 警告 | AGENTS.md 生成区过期，应运行 `hoshi agents sync` |
+| HS5304 | 错误 | AGENTS.md 生成标记残缺、颠倒或重复 |
 
 ---
 
@@ -408,4 +412,20 @@ src/
 
 `loadProject` 的可选 `loadModule(file)` 供开发服务器注入 Vite 的依赖缓存与重新加载能力，配置、插件入口和 `logic/*.ts` 共用；未注入时仍使用 Node 导入，`fresh` 为入口追加修订号。`logic/*.ts` 的普通导出按名字注册为只读函数，调用时仅传入 JSON 参数。`random(fn)` 或 `random(名字, fn)` 包装的导出注册为随机函数，首参为 `logic.<名字>` 分流，名字默认为导出名，其余参数由剧本传入；名称冲突交由既有 schema 诊断处理。浏览器 bundle 保留函数模块导入，不序列化函数。
 
-`parsePreset(text)` / `serializePreset(preset)` 读写文档 11 §4 的 YAML：`from?`、`vars?`、`slices?`、`persistent?`，其中 `persistent` 是持久变量映射。拒绝重复 YAML 键、非 JSON 值和未知顶层字段；变量声明校验由 core 的 `validatePresetVars` / `applyPreset` 执行，可供后续 CLI 复用。路径与文件读写由 dev-server 管理，本包解析器不接触文件系统。
+`parsePreset(text)` / `serializePreset(preset)` 读写文档 11 §4 的 YAML：`from?`、`vars?`、`slices?`、`persistent?`，其中 `persistent` 是持久变量映射。拒绝重复 YAML 键、非 JSON 值和未知顶层字段；变量声明校验由 core 的 `validatePresetVars` / `applyPreset` 执行，CLI 与调试服务共用。
+
+`presetPath(root, name)` 校验名称并定位 `.hoshi/presets/<name>.yaml`，`readPreset(root, name)` 读取并解析，`listPresets(root)` 返回排序后的预设名。
+
+## Agent 协作
+
+`readSource(root, path, { optional: true })` 用于读取可选的项目说明和插件片段；文件缺失时省略文本，其他读取或编码错误仍报 HS5101。
+
+`projectCatalog(project)` 与 `commandIdentity(entry)` 投影编译器注册表，供 CLI、MCP 和说明生成器共用。`generateAgentsBlock(project)` 只使用已加载的项目快照和随包发布的 [英文语法速查](agents/syntax.md)，返回含首尾标记的完整生成区；`agentsSyntax` 提供同一份速查文字供新项目模板使用。
+
+`updateAgents(project, mode)` 返回项目诊断。
+
+- `sync` 创建或更新说明并补齐缺少的 CLAUDE.md。
+- `reload` 仅更新已有且标记完整的 AGENTS.md。
+- `check` 只检查已有且标记完整的生成区，过期时报 HS5303。
+
+`compileProject(project, { path, text })` 按项目相对路径在内存中替换或新增一个剧本，返回全项目编译结果与诊断。和普通编译一样，锁更新只存在于结果中，调用方决定是否写入。MCP 的 `validate` 使用此入口。

@@ -2,7 +2,7 @@
 
 命令行工具 `hoshi`。CLI 负责参数、交互、输出与脚手架写入，项目加载、编译与锁文件写入由 [`project`](../project/README.md) 包负责，网页构建由 [`dev-server`](../dev-server/README.md) 包负责（D86、D93）。
 
-本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。命令包括 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs`、`hoshi new`、`hoshi plugin new`、`hoshi dev` 和 `hoshi build`。
+本文是**规范性文档**：实现与本文不一致时以本文为准并修正实现；需要改变行为时，先改本文。命令包括 `hoshi fmt`、`hoshi check`、`hoshi ids resolve`、`hoshi run --headless`、`hoshi docs`、`hoshi new`、`hoshi plugin new`、`hoshi dev`、`hoshi build`、`hoshi agents sync` 和 `hoshi mcp`。
 
 ## `hoshi new <目录> [--no-install]`
 
@@ -136,12 +136,13 @@ JSON（`--json`）：不带参数时只列出歧义、不询问：`{ ok, diagnos
 
 ---
 
-## 5. `hoshi run --headless [--json] [--from 标签] [--choices 1,2,1] [--inputs 文件] [--seed n] [--record 文件] [--frozen]`
+## 5. `hoshi run --headless [--json] [--from 标签] [--preset 名字] [--choices 1,2,1] [--inputs 文件] [--seed n] [--record 文件] [--frozen]`
 
 `loadProject` → `compileProject` → 像 `check` 一样写入锁文件（`--frozen` 不写入，需要更新时报 HS5302）→ `runtimeOptions` → 运行（D150、D151）。编译有错误时不运行。
 
 - M1 只有无头模式，不带 `--headless` 是用法错误。
 - `--from 标签`：以它为入口；标签不存在或带参数是用法错误。
+- `--preset 名字`：读取项目的 `.hoshi/presets/<名字>.yaml`，在第一条指令执行前叠加预设。与 `--from` 合用时，先应用完整预设，再跳到指定标签。预设缺失或无效是用法错误。可与回答列表合用；与录制重放互斥。`--record` 将叠加后的存档与持久变量写入录制起点（D201）。
 - `--choices 1,2,1`：从 1 开始编号，等于回答列表 `[{option:0},{option:1},{option:0}]`。
 - `--inputs 文件`：JSON 数组是回答列表（`Answer[]`，由 `parseAnswers` 校验，HS6044），对象是录制。`--choices` 与 `--inputs` 不能同时使用。
 - 回答列表按 `scripted` 驱动：只在决策点（D134）取回答，其余停靠自动回答 `default`；回答用完时在当前决策点停下。不给任何回答时停在第一个决策点。
@@ -191,7 +192,35 @@ JSON：
 
 ---
 
-## 7. 目录
+## 7. `hoshi agents sync [--json]`
+
+同步根目录的 `AGENTS.md`。两条标记之间是工具维护的英文项目说明，包含工作流、目录、语法、已安装指令、函数、角色和插件陷阱。首次创建时附有可手写的项目说明区。已有文件没有标记时在末尾追加生成区；标记残缺、颠倒或重复时报告 HS5304 错误并保留原文。项目加载有错误时不生成。缺少 `CLAUDE.md` 时创建一行 `@AGENTS.md`，已有文件由作者维护。JSON 返回 `{ ok, diagnostics }`。
+
+`hoshi new` 的模板包含这两个文件，跳过安装时同样可读；安装成功后会按实际项目重新同步。`hoshi check` 对有完整标记且已过期的生成区报 HS5303 警告。`hoshi dev` 在配置、插件、角色或逻辑代码变化且重新编译成功后更新已有生成区。
+
+## 8. `hoshi mcp`
+
+从游戏目录或其子目录启动 stdio 服务。以使用 pnpm 的项目为例，将以下条目加入 MCP 客户端配置，并将工作目录设为游戏目录。
+
+```json
+{
+  "mcpServers": {
+    "hoshigraph": { "command": "pnpm", "args": ["exec", "hoshi", "mcp"] }
+  }
+}
+```
+
+每次工具调用重新加载配置、插件、逻辑及其依赖。结果同时提供 JSON 文本与同值的 `structuredContent`；参数或项目出错时返回 `isError`，后续调用可继续使用。
+
+| 工具 | 参数与结果 |
+|---|---|
+| `project_info` | 返回根目录、标题、游戏 id、入口、包插件与单文件插件、逻辑文件、角色、剧本文件和预设名 |
+| `list_commands` / `get_command` | 列表以及按 `name` 查询的单项，结果同 `hoshi docs --json` |
+| `validate` | `file` 为项目相对的 `scripts/` 下的 `.hoshi` 路径，`text` 为完整文件内容。在内存中替换或新增该文件，编译整个项目，返回 `{ ok, diagnostics }`。磁盘剧本和锁文件保持原样 |
+| `check` | 结果和锁文件写入规则同 `hoshi check --json` |
+| `run_headless` | 可传 `from`、`preset`、`seed`，以及从 1 起的选项编号数组 `choices` 或 D141 回答列表 `answers`。结果同 `hoshi run --headless --json` |
+
+## 9. 目录
 
 ```
 templates/default/ 随包分发的默认项目模板
@@ -201,6 +230,8 @@ src/
 ├─ main.ts         参数解析、命令分派、退出码、内部错误
 ├─ io.ts           IO 接口（cwd、标准流、依赖安装），测试注入
 ├─ report.ts       诊断的位置换算、JSON 与人类可读的渲染、汇总
-├─ commands/       fmt.ts、check.ts、ids.ts、run.ts、docs.ts、dev.ts、new.ts、build.ts
+├─ mcp/            stdio 服务、工具参数和分派
+├─ mcp-worker.ts   单次工具调用的独立进程入口
+├─ commands/       格式化、检查、试玩、指令查询、脚手架与说明同步等命令
 └─ *.test.ts       以临时目录中的项目为夹具，直接调用 main
 ```

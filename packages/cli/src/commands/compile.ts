@@ -29,15 +29,25 @@ export async function compileAndWrite(
   report: Report,
   options: { frozen?: boolean } = {},
 ): Promise<Compiled> {
-  const result = await compileProject(project)
+  const { compile, diagnostics } = await compileForReport(project, report)
+  if (!compile) return { diagnostics, writes: [], locks: [] }
+  await report.snapshot(compile.locks.map((u) => u.path))
+  const written = await persist(project.location.root, compile.locks, options)
+  return { compile, diagnostics, ...written }
+}
+
+export async function compileForReport(
+  project: Project,
+  report: Report,
+  override?: { path: string; text: string },
+): Promise<Pick<Compiled, 'diagnostics' | 'compile'>> {
+  const result = await compileProject(project, override)
   const problems = project.env.registry.problems.map((p) => ({ ...p, severity: 'error' as const }))
   const diagnostics: AnyDiagnostic[] = [...result.diagnostics, ...problems]
-  if (!result.compile) return { diagnostics, writes: [], locks: [] }
+  if (!result.compile) return { diagnostics }
   for (const file of result.compile.files) report.source(file.path, print(file.parse))
   diagnostics.push(...[...result.compile.diagnostics].sort(byDiagnosticSource))
-  await report.snapshot(result.compile.locks.map((u) => u.path))
-  const written = await persist(project.location.root, result.compile.locks, options)
-  return { compile: result.compile, diagnostics, ...written }
+  return { compile: result.compile, diagnostics }
 }
 
 export async function persist(

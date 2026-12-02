@@ -81,7 +81,7 @@ export type IRValue =
 export type IRTextRun =
   | { text: string } // Escapes decoded.
   | { expr: IRExpr } // {$…}
-  | { tag: string; arg?: IRValue } // {w=0.5}、{b}
+  | { tag: string; arg?: IRValue } // {w=0.5}, {b}
   | { close: string } // {/b}
   | { motion: string; args?: IRValue[] } // {~nod}
   | { command: { op: string; args: Record<string, IRValue>; wait?: boolean } } // {@flash red 0.1s}

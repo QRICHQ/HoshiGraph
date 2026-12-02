@@ -1,7 +1,7 @@
 /** Diagnostic positions, JSON and human rendering shared by every command. */
 import path from 'node:path'
 import { styleText } from 'node:util'
-import { readSource } from '@hoshigraph/project'
+import { loadProject, type Project, readSource } from '@hoshigraph/project'
 import { type DiagnosticFix, LineIndex, type TextRange } from '@hoshigraph/script'
 import type { IO } from './io'
 
@@ -191,4 +191,28 @@ export function width(text: string): number {
 
 export function writeJson(io: IO, value: unknown): void {
   io.stdout.write(`${JSON.stringify(value)}\n`)
+}
+
+/** Both front ends consume the same output object. Render terminal text only for human CLI calls. */
+export interface CommandResult {
+  output: { ok: boolean; diagnostics: JsonDiagnostic[]; [key: string]: unknown }
+  human(): Promise<string>
+}
+export async function printResult(io: IO, result: CommandResult, json?: boolean): Promise<number> {
+  if (json) writeJson(io, result.output)
+  else io.stdout.write(await result.human())
+  return result.output.ok ? 0 : 1
+}
+export async function diagnosticsResult(report: Report): Promise<CommandResult> {
+  return {
+    output: { ok: report.ok, diagnostics: await report.json() },
+    human: () => report.human(),
+  }
+}
+
+export async function loadProjectReport(io: IO): Promise<{ project?: Project; report: Report }> {
+  const { project, location, diagnostics } = await loadProject(io.cwd)
+  const report = new Report(io, location?.root)
+  report.add(diagnostics)
+  return { project, report }
 }

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "开发模式的浏览器调试浮层：位置、变量、跳转、预设、错误、安全区与设备切换",
+  "description": "Development browser debug overlay: position, variables, jumps, presets, errors, safe area and device switching",
   "license": "MIT",
   "exports": {
     ".": {

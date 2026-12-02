@@ -1,6 +1,6 @@
-// 第一章：放学后的教室与校门。
-// 全局标签（# start）在整个项目内唯一，别的文件可以直接跳过来；
-// @state 与 @persistent 也是全局的，写在哪个文件里都可以。
+// Chapter 1: the classroom and the school gate after class.
+// Global labels (# start) are unique across the project, so other files can jump here directly;
+// @state and @persistent are global too and may live in any file.
 
 @state
     affection = 0
