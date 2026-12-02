@@ -1,0 +1,10 @@
+# Tanaka: 302, a tired office worker coming home late. A real resident.
+name: 田中
+color: "#9fb7d9"
+sprite:
+  type: single
+  root: sprites/tanaka
+  groups:
+    face: [normal, tired, smile]
+motions:
+  sigh: preset:shrink(0.98)

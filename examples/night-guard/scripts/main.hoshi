@@ -1,0 +1,269 @@
+// 夜班守则：门禁检查（识别伪人）+ 值班室停电（房间解谜）
+// 证件、名册、值班日志与热区位置在 data/night.yaml；@inspect 与 @room 在 plugins/。
+
+@state
+    verdict = ""
+    card_shown = false
+    let_in_impostor = false
+    refused = []
+    pocket = []
+    has_light = false
+    has_key = false
+    power = false
+    escaped = false
+    code = ""
+
+@data night from "night.yaml"
+
+
+# start
+@scene bg/booth_night with fade(1s)
+九月十四日，晚上十一点五十分。
+今天是我在青枫公寓当夜班门卫的第一天。
+前任的老周把钥匙交给我时，只留下一本值班日志，和一句话。
+"夜里来的人，先对证件，再对名册，最后看人。"
+"对不上的，别开门。"
+我当时以为他在开玩笑。
+@nvl
+    值班守则（老周手写）
+    一、二十三点后大门落锁，来人一律核对证件与住户名册。
+    二、它们会学住户的样子，学得很像，但总有对不上的地方。
+    三、对不上，就别开门。开错了门，比在门外冻一夜糟得多。
+    四、停电的时候，别慌。东西都在老地方。
+桌上的电子钟跳到了零点。
+门铃响了。
+-> tanaka
+
+
+# tanaka
+@scene bg/entrance_night with fade(0.6s)
+@show tanaka.tired at left
+值班窗口外站着一个穿西装的男人，领带松垮垮地挂在脖子上。
+tanaka.tired: 晚上好……302 的田中。加班回来晚了，麻烦开下门。
+@inspect card=$(card_shown ? night.cards.tanaka : null) roster=$(night.roster) log=$(night.log) until=$(verdict != "")
+    - 「请出示一下证件。」 [once]
+        $ card_shown = true
+        tanaka.normal: 证件？{w=0.3}哦，给。
+        他把卡片贴在玻璃上。照片里的他比现在精神多了。
+    - 「这么晚才回来？」 [once]
+        tanaka.tired ~sigh: 项目上线，你懂的。{w=0.4}我已经三天没在十二点前到家了。
+    - 「你家门口放着什么？」 [once]
+        tanaka.normal: 门口？{w=0.3}……一盆快死的绿萝吧。我老婆说再浇不活就扔了。
+        他回答得很快，像真的在想自己家门口。
+    - 开门
+        $ verdict = "open"
+    - 不开
+        $ verdict = "refuse"
+@if verdict == "open"
+    tanaka.smile: 谢了，晚安。{w=0.3}你是新来的？老周终于退休了啊。
+    他打着哈欠走进了电梯。
+@else
+    tanaka.tired: ……啊？{w=0.5}我真住这儿啊！
+    他在门外站了很久，最后掏出手机，大概是在找附近的网吧。
+    $ refused = refused + ["田中"]
+$ verdict = ""
+$ card_shown = false
+@hide tanaka
+不到二十分钟，门铃又响了。
+-> sato
+
+
+# sato
+@scene bg/entrance_night with fade(0.6s)
+@show sato.normal at left
+一个穿开衫的年轻女人站在值班窗口外，双手提着包，安安静静的。
+太安静了。连呼吸带出的白气都没有。
+sato.smile: 晚上好。我是 301 的佐藤。{w=0.6}可以，开门吗？
+@inspect card=$(card_shown ? night.cards.sato : null) roster=$(night.roster) log=$(night.log) until=$(verdict != "")
+    - 「请出示一下证件。」 [once]
+        $ card_shown = true
+        sato.normal: 证件。{w=0.5}证件，{w=0.3}在这里。
+        她把卡片举起来，举得端端正正，一动不动。
+    - 「这么晚才回来？」 [once]
+        sato.smile: 嗯。{w=0.4}今天，很晚。{w=0.4}月亮很好看。
+    - 「日志上写着，佐藤小姐十点四十就回来了。」 [once]
+        sato.normal ~twitch: ……
+        sato.normal: 那是，{w=0.6}另一个我。
+        她笑了一下。嘴角停在那里，没有落下来。
+        @show sato.wrong
+    - 「你住几楼？」 [once]
+        sato.smile: 三楼。{w=0.3}最里面，有窗户的那间。
+        三楼的每一间都有窗户。
+    - 开门
+        $ verdict = "open"
+    - 不开
+        $ verdict = "refuse"
+@if verdict == "open"
+    @show sato.smile
+    sato.smile: 谢谢你。{w=0.8}你人真好。
+    她走进大堂，没有去按电梯，而是推开了楼梯间的门。
+    脚步声一级一级往上，然后在某一层停了。
+    $ let_in_impostor = true
+@else
+    @show sato.wrong
+    她没有说话，也没有走。
+    隔着玻璃，她一直看着我，看了很久很久。
+    我低头去翻日志，再抬头的时候，门外已经没有人了。
+$ verdict = ""
+$ card_shown = false
+@hide sato
+一点钟。门铃第三次响了。
+-> lin
+
+
+# lin
+@scene bg/entrance_night with fade(0.6s)
+@show lin.smile at left
+窗口外是一位头发花白的老太太，怀里抱着一个用花布包着的饭盒。
+lin.smile: 哎，小伙子，开开门。我是 201 的老林。
+lin.normal: 咦，今天怎么不是老周？
+@inspect card=$(card_shown ? night.cards.lin : null) roster=$(night.roster) log=$(night.log) until=$(verdict != "")
+    - 「请出示一下证件。」 [once]
+        $ card_shown = true
+        lin.normal: 证件啊……你等等。{w=0.5}这张行不行？好多年没换了。
+    - 「这么晚了，您去哪了？」 [once]
+        lin.smile: 去我闺女家包饺子了。{w=0.3}今天九月十四，老周生日嘛。
+        lin.smile: 我年年给他送饺子，送了快二十年了。这盒本来就是给他的。
+    - 「您认识老周？」 [once]
+        lin.normal: 认识？他刚来的时候，连门禁卡都是我教他用的。
+        lin.normal: 他那个铁柜子的密码，还是拿生日设的呢，一点都不防人。
+    - 开门
+        $ verdict = "open"
+    - 不开
+        $ verdict = "refuse"
+@if verdict == "open"
+    lin.smile: 好孩子。{w=0.3}饺子你替老周吃了吧，还热着呢。
+    $ pocket = pocket + ["饺子"]
+    她把饭盒塞给我，慢慢地走进了电梯。
+@else
+    lin.normal: 证件过期了是吧……{w=0.5}唉，规矩就是规矩。
+    lin.normal: 那我去闺女家凑合一晚。饺子你拿着，别凉了。
+    她把饭盒放在门口的台阶上，慢慢走远了。
+    $ refused = refused + ["林婆婆"]
+$ verdict = ""
+$ card_shown = false
+@hide lin
+-> blackout
+
+
+# blackout
+@scene bg/booth_night with fade(0.6s)
+一点十三分。
+我刚坐回值班室，头顶的灯管"啪"地响了一声。
+@scene black with fade(0.3s)
+整栋楼都黑了。
+值班室的电子门锁"咔哒"一声落了锁。{w=0.5}停电的时候，它会把门锁死。
+@if let_in_impostor
+    楼上传来脚步声。{w=0.5}很慢，一层一层，在往下走。
+@else
+    楼里很安静。只有应急灯微弱的嗡嗡声。
+"停电的时候，别慌。东西都在老地方。"
+-> booth
+
+
+# booth
+@scene bg/booth_dark with fade(1s)
+@room spots=$(night.booth) dark=$(!power) light=$(has_light) until=$(escaped)
+    - 抽屉
+        @if has_light
+            抽屉里还有半包烟、一卷胶带，和一张老周的工资条。
+        @else
+            我摸黑拉开抽屉，指尖碰到一个冰凉的圆筒。
+            是手电筒。
+            $ has_light = true
+            $ pocket = pocket + ["手电筒"]
+    - 门
+        @if power
+            电子锁的指示灯变绿了。我拉开了门。
+            $ escaped = true
+        @else
+            门把手纹丝不动。电子锁断电以后就是一块铁。
+            得先让电回来。
+    - 日历 [if has_light]
+        墙上的日历翻在九月。
+        十四号被红笔圈了起来，旁边写着两个字：{b}饺子{/b}。
+    - 值班日志 [if has_light]
+        日志最后一页，是老周的字：
+        "配电箱钥匙锁在铁柜里。柜子密码是我生日，月日四位数。"
+        "别告诉别人。（反正也没人记得）"
+    - 窗 [if has_light]
+        @if let_in_impostor
+            手电光扫过玻璃的一瞬间，我看见玻璃外面，贴着一张脸。
+            @flash #ffffff 0.1s
+            再看时，什么都没有了。
+        @else
+            窗外是漆黑的大堂。应急灯把信箱照得发绿。
+    - 铁柜 [if has_light]
+        @if has_key
+            铁柜已经空了。
+        @else
+            柜门上有一个四位数的密码锁。
+            @input code prompt="铁柜密码（四位数）"
+            @if code == "0914"
+                "滴"的一声，柜门弹开了。
+                里面挂着一把贴着胶布的小钥匙，胶布上写着：配电箱。
+                $ has_key = true
+                $ pocket = pocket + ["配电箱钥匙"]
+            @else
+                密码锁"嘀嘀"响了两声。不对。
+    - 配电箱 [if has_light]
+        @if power
+            总闸已经推上去了。
+        @elif has_key
+            我打开配电箱，把跳下来的总闸推了回去。
+            $ power = true
+            @scene bg/booth_night with fade(0.5s)
+            灯管闪了几下，亮了。
+        @else
+            配电箱上着锁。钥匙不在我身上。
+    - 监控 [if power]
+        @if let_in_impostor
+            监控画面恢复了。三楼走廊，301 的门口。
+            门开着。{w=0.5}门里站着一个穿开衫的女人，正对着摄像头。
+            画面下方又有一个人影，从楼梯口慢慢走过来，穿着一模一样的开衫。
+        @else
+            监控画面恢复了。每一层的走廊都空荡荡的，安安静静。
+-> morning
+
+
+# morning
+@if let_in_impostor
+    -> ending_inside
+@elif len(refused) > 0
+    -> ending_cold
+-> ending_dawn
+
+
+# ending_dawn
+@scene bg/dawn with fade(2s)
+天亮了。
+六点整，接班的人来了。我把值班日志交给他，在最后一行写上：
+"零点后来访三人，均核对无误。夜间停电一次，已恢复。"
+走出大门的时候，201 的窗户里飘出一股饺子的香味。
+@end dawn
+
+
+# ending_cold
+@scene bg/dawn with fade(2s)
+天亮了。
+楼里没有混进"它们"。{w=0.5}这是好事。
+@if "林婆婆" in refused
+    可是门口的台阶上，还放着一个用花布包着的饭盒。
+@if "田中" in refused
+    302 的田中先生，大概在网吧趴了一整夜。
+我在日志上写下一行字——{$refused[0]}，证件存疑，未予放行。
+写完之后，我对着那一行字坐了很久。
+@end cold
+
+
+# ending_inside
+@scene bg/booth_night with fade(1s)
+我走出值班室，站在大堂里。
+四点。{w=0.5}五点。{w=0.5}天快亮了。
+"咚。"
+"咚、咚。"
+有人在敲门。
+@shake screen strong
+不是大门。{w=0.6}声音是从楼{b}里面{/b}传来的。
+@scene black with fade(2s)
+@end inside

@@ -1,0 +1,8 @@
+# Granny Lin: 201, has lived here for thirty years. A real resident.
+name: 林婆婆
+color: "#c9b48a"
+sprite:
+  type: single
+  root: sprites/lin
+  groups:
+    face: [normal, smile]

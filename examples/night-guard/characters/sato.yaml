@@ -1,0 +1,10 @@
+# "Sato": claims to be the resident of 301. An impostor.
+name: 佐藤
+color: "#d9a3b3"
+sprite:
+  type: single
+  root: sprites/sato
+  groups:
+    face: [normal, smile, wrong]
+motions:
+  twitch: preset:shiver(small)

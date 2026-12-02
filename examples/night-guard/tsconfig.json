@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "isolatedDeclarations": false,
+    "declaration": false
+  },
+  "include": [
+    "hoshi.config.ts",
+    "plugins/**/*.ts",
+    "plugins/**/*.tsx",
+    "logic/**/*.ts",
+    "lib/**/*.ts",
+    "lib/**/*.tsx"
+  ]
+}

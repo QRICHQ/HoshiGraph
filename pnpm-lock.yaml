@@ -55,6 +55,40 @@ importers:
         specifier: 1.58.2
         version: 1.58.2
 
+  examples/night-guard:
+    dependencies:
+      '@hoshigraph/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
+      '@hoshigraph/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      '@hoshigraph/plugin-std-audio':
+        specifier: workspace:*
+        version: link:../../plugins/std-audio
+      '@hoshigraph/plugin-std-stage':
+        specifier: workspace:*
+        version: link:../../plugins/std-stage
+      '@hoshigraph/plugin-std-vn':
+        specifier: workspace:*
+        version: link:../../plugins/std-vn
+      '@hoshigraph/ui-kit':
+        specifier: workspace:*
+        version: link:../../packages/ui-kit
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+    devDependencies:
+      '@hoshigraph/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@hoshigraph/dev-server':
+        specifier: workspace:*
+        version: link:../../packages/dev-server
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+
   packages/cli:
     dependencies:
       '@hoshigraph/core':

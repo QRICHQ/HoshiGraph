@@ -6,6 +6,10 @@ export default defineConfig({
   // Since Vite 6, resolve.conditions only covers the client; Vitest runs in the SSR environment.
   ssr: { resolve: { conditions: ['@hoshigraph/source'] } },
   test: {
-    include: ['packages/*/src/**/*.test.{ts,tsx}', 'plugins/*/src/**/*.test.{ts,tsx}'],
+    include: [
+      'packages/*/src/**/*.test.{ts,tsx}',
+      'plugins/*/src/**/*.test.{ts,tsx}',
+      'examples/*/lib/**/*.test.{ts,tsx}',
+    ],
   },
 })

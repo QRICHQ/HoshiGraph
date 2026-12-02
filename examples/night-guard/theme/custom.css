@@ -1,0 +1,482 @@
+/* 夜班守则: cold night palette, plus the inspection desk and the booth room. Design pixels. */
+:root {
+  --hg-accent: #8fb8e8;
+  --hg-panel: rgba(10, 14, 24, 0.82);
+  --hg-choice-bg: rgba(12, 18, 30, 0.88);
+  --hg-choice-hover: rgba(143, 184, 232, 0.9);
+  --ng-paper: #efe9dc;
+  --ng-ink: #2a2a33;
+  --ng-red: #c4483e;
+  --ng-green: #3f8f6a;
+}
+
+/* ---------- Inspection desk: right of the visitor, inside the safe area ---------- */
+.ng-inspect {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ng-desk {
+  position: absolute;
+  pointer-events: auto;
+  top: calc(var(--hg-safe-top) + 110px);
+  right: calc(var(--hg-safe-right) + 70px);
+  width: 780px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ng-tabs {
+  display: flex;
+  gap: 10px;
+}
+.ng-tab {
+  padding: 10px 30px;
+  border: 1px solid var(--hg-panel-edge);
+  border-radius: 12px 12px 0 0;
+  background: rgba(10, 14, 24, 0.7);
+  color: rgba(246, 243, 238, 0.7);
+  font-size: 30px;
+}
+.ng-tab[aria-selected="true"] {
+  background: var(--ng-paper);
+  color: var(--ng-ink);
+}
+.ng-sheet {
+  min-height: 400px;
+  margin-top: -18px;
+  padding: 26px 40px;
+  border-radius: 0 16px 16px 16px;
+  background: var(--ng-paper);
+  color: var(--ng-ink);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  font-size: 30px;
+  line-height: 1.6;
+}
+
+/* The ID card: a laminated plastic card loose on the counter; drag it anywhere. */
+.ng-card {
+  position: absolute;
+  width: 620px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(160deg, #fbfbf8, #e3e8ee);
+  color: var(--ng-ink);
+  font-size: 30px;
+  line-height: 1.6;
+  box-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.8) inset,
+    0 14px 30px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transform: rotate(-2deg);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+.ng-card[data-dragging] {
+  cursor: grabbing;
+  transform: rotate(0deg) scale(1.03);
+  box-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.8) inset,
+    0 28px 50px rgba(0, 0, 0, 0.55);
+}
+.ng-card-head {
+  padding: 14px 30px;
+  background: #2f5d8a;
+  color: #fff;
+  font-size: 28px;
+  letter-spacing: 0.2em;
+}
+.ng-card dl {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 24px 30px 10px;
+}
+.ng-card dt {
+  color: #6a7380;
+}
+.ng-card dd {
+  margin: 0;
+  font-weight: 600;
+}
+.ng-card-number {
+  padding: 0 30px 20px;
+  text-align: right;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 24px;
+  color: #6a7380;
+}
+
+/* Roster: a typed list on the sheet. */
+.ng-roster {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ng-roster th,
+.ng-roster td {
+  padding: 1px 12px;
+  border-bottom: 1px solid rgba(42, 42, 51, 0.15);
+  text-align: left;
+}
+.ng-roster th {
+  width: 120px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: #2f5d8a;
+}
+
+/* Handover log: handwritten-feeling lines. */
+.ng-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", serif;
+  font-size: 31px;
+}
+.ng-log li {
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(42, 42, 51, 0.25);
+}
+.ng-log li:first-child {
+  font-weight: 600;
+}
+
+/* Questions and the two verdict buttons. */
+.ng-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.ng-ask {
+  flex: 1 1 100%;
+  padding: 12px 28px;
+  border: 1px solid var(--hg-panel-edge);
+  border-radius: 14px;
+  background: var(--hg-choice-bg);
+  color: var(--hg-text-color);
+  font-size: 32px;
+  text-align: left;
+  transition: transform 120ms ease;
+}
+.ng-ask:hover,
+.ng-ask:focus-visible {
+  transform: translateX(6px);
+  border-color: var(--hg-accent);
+}
+.ng-ask[data-chosen] {
+  color: rgba(246, 243, 238, 0.6);
+}
+.ng-ask[data-verdict] {
+  flex: 1 1 0;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  background: var(--ng-green);
+}
+.ng-ask[data-verdict]:last-child {
+  background: var(--ng-red);
+}
+
+/* ---------- The booth: hotspots, darkness and the flashlight ---------- */
+.ng-room {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+.ng-dark {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(2, 4, 10, 0.94);
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+.ng-room[data-dark] .ng-dark {
+  opacity: 1;
+}
+.ng-room[data-light] .ng-dark {
+  background: rgba(2, 4, 10, 0.9);
+  mask-image: radial-gradient(
+    circle 300px at var(--ng-x) var(--ng-y),
+    transparent 0,
+    transparent 45%,
+    #000 100%
+  );
+}
+.ng-spot {
+  position: absolute;
+  padding: 0;
+  border: 3px dashed transparent;
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+.ng-spot-name {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(10, 14, 24, 0.85);
+  color: var(--hg-text-color);
+  font-size: 28px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.9);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+.ng-spot:hover,
+.ng-spot:focus-visible {
+  border-color: rgba(143, 184, 232, 0.8);
+}
+.ng-spot:hover .ng-spot-name,
+.ng-spot:focus-visible .ng-spot-name {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.ng-spot[data-chosen] .ng-spot-name::after {
+  content: " ✓";
+  color: var(--hg-accent);
+}
+/* Touch screens have no hover: keep the names visible. */
+@media (hover: none) {
+  .ng-spot .ng-spot-name {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* ---------- Backpack: button top left, pickup toast, inventory panel ---------- */
+.ng-icon {
+  display: block;
+  background: center / contain no-repeat;
+}
+.ng-icon[data-icon="bag"] {
+  background-image: url("../assets/ui/bag.webp");
+}
+.ng-icon[data-icon="flashlight"] {
+  background-image: url("../assets/ui/flashlight.webp");
+}
+.ng-icon[data-icon="fusebox_key"] {
+  background-image: url("../assets/ui/fusebox_key.webp");
+}
+.ng-icon[data-icon="dumplings"] {
+  background-image: url("../assets/ui/dumplings.webp");
+}
+
+.ng-bag {
+  position: absolute;
+  left: calc(var(--hg-safe-left) + 40px);
+  top: calc(var(--hg-safe-top) + 30px);
+  width: 132px;
+  height: 132px;
+  padding: 14px;
+  border: 2px solid var(--hg-panel-edge);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, rgba(40, 52, 76, 0.95), rgba(10, 14, 24, 0.92));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease;
+}
+.ng-bag .ng-icon {
+  width: 100%;
+  height: 100%;
+}
+.ng-bag:hover,
+.ng-bag:focus-visible,
+.ng-bag[aria-expanded="true"] {
+  transform: scale(1.06);
+  border-color: var(--hg-accent);
+}
+.ng-bag[data-new] {
+  animation: ng-bag-bump 600ms ease 2;
+}
+@keyframes ng-bag-bump {
+  40% {
+    transform: scale(1.14) rotate(-6deg);
+  }
+}
+.ng-bag-count {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 10px;
+  border-radius: 23px;
+  background: var(--hg-accent);
+  color: #0c1220;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 46px;
+}
+
+/* "获得 …" slides out of the bag. */
+.ng-toast {
+  position: absolute;
+  left: calc(var(--hg-safe-left) + 190px);
+  top: calc(var(--hg-safe-top) + 46px);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 34px 10px 14px;
+  border: 1px solid var(--hg-panel-edge);
+  border-radius: 999px;
+  background: var(--hg-panel);
+  font-size: 32px;
+  pointer-events: none;
+  animation: ng-toast 2600ms ease forwards;
+}
+.ng-toast .ng-icon {
+  width: 80px;
+  height: 80px;
+}
+.ng-toast small {
+  margin-right: 12px;
+  color: var(--hg-accent);
+  font-size: 26px;
+}
+@keyframes ng-toast {
+  0% {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The open bag: slots on the left, the selected item on the right. */
+.ng-bag-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: ng-fade 160ms ease;
+}
+.ng-bag-backdrop {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: rgba(2, 4, 10, 0.55);
+  cursor: default;
+}
+@keyframes ng-fade {
+  from {
+    opacity: 0;
+  }
+}
+.ng-bag-panel {
+  position: relative;
+  width: 1180px;
+  padding: 30px 44px 44px;
+  border: 1px solid var(--hg-panel-edge);
+  border-radius: 28px;
+  background: linear-gradient(170deg, rgba(30, 38, 56, 0.97), rgba(12, 16, 26, 0.97));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+.ng-bag-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.ng-bag-panel h2 {
+  margin: 0;
+  font-size: 40px;
+  letter-spacing: 0.3em;
+}
+.ng-bag-close {
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--hg-text-color);
+  font-size: 48px;
+  line-height: 1;
+}
+.ng-bag-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.ng-bag-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 44px;
+}
+.ng-bag-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 140px);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ng-slot {
+  height: 140px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.ng-slot[data-empty] {
+  border: 2px dashed rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+.ng-slot button {
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+.ng-slot button .ng-icon {
+  width: 100%;
+  height: 100%;
+  transition: transform 120ms ease;
+}
+.ng-slot button:hover .ng-icon {
+  transform: scale(1.08);
+}
+.ng-slot button[aria-pressed="true"] {
+  border-color: var(--hg-accent);
+  background: rgba(143, 184, 232, 0.12);
+}
+.ng-bag-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.ng-bag-picture {
+  width: 200px;
+  height: 200px;
+}
+.ng-bag-detail h3 {
+  margin: 8px 0 10px;
+  font-size: 38px;
+  color: var(--hg-accent);
+}
+.ng-bag-detail p {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.6;
+  color: rgba(246, 243, 238, 0.85);
+}
+.ng-bag-detail .ng-bag-empty {
+  margin-top: 120px;
+}

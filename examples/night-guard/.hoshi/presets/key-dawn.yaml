@@ -1,0 +1,8 @@
+# In the dark booth with the flashlight and the fuse-box key; leads to the "dawn" ending.
+from: booth
+vars:
+  has_light: true
+  has_key: true
+  pocket: [手电筒, 配电箱钥匙]
+  let_in_impostor: false
+  refused: []

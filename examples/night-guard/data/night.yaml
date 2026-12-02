@@ -1,0 +1,55 @@
+# Everything the inspection desk and the booth show. Dialogue lives in scripts/; this file is data only.
+
+# Resident roster, shown at the inspection desk.
+roster:
+  - { room: "101", name: 空房 }
+  - { room: "102", name: 王 建国 }
+  - { room: "201", name: 林 秀兰 }
+  - { room: "202", name: 空房 }
+  - { room: "301", name: 佐藤 美咲 }
+  - { room: "302", name: 田中 健一 }
+  - { room: "401", name: 陈 一鸣 }
+  - { room: "402", name: 森 遥 }
+
+# The previous guard's handover log for tonight, shown at the inspection desk.
+log:
+  - "9月14日 交接 —— 老周"
+  - "20:15  102 王先生 出门夜跑，21:05 回"
+  - "22:40  301 佐藤小姐 回来了，说明天要早起"
+  - "23:00  大门落锁。之后来人一律核对证件和名册"
+  - "记住：它们会学住户的样子，但总有对不上的地方。对不上，就别开门。"
+
+# ID cards, one per visitor. Fields are shown as written; the anomalies are deliberate.
+cards:
+  tanaka:
+    name: 田中 健一
+    room: "302"
+    born: 1993年4月2日
+    issued: 2021年6月10日
+    expires: 2031年6月10日
+    number: QF-302-0417
+  sato:
+    name: 佐藤 美咲
+    room: "301"
+    born: 1999年11月8日
+    issued: 2023年2月30日
+    expires: 2033年2月30日
+    number: QF-301-1108
+  lin:
+    name: 林 秀兰
+    room: "201"
+    born: 1951年3月3日
+    issued: 2009年5月1日
+    expires: 2019年5月1日
+    number: QF-201-0303
+
+# Clickable areas in the guard booth, in pixels of the 1920×1080 background image.
+booth:
+  抽屉: { x: 285, y: 940, w: 360, h: 100 }
+  值班日志: { x: 725, y: 760, w: 465, h: 135 }
+  日历: { x: 262, y: 135, w: 238, h: 385 }
+  窗: { x: 520, y: 140, w: 700, h: 550 }
+  监控: { x: 1230, y: 578, w: 270, h: 265 }
+  铁柜: { x: 1545, y: 255, w: 375, h: 825 }
+  配电箱: { x: 1620, y: 25, w: 270, h: 210 }
+  门: { x: 0, y: 20, w: 235, h: 1060 }
