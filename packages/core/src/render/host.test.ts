@@ -33,6 +33,53 @@ it('preserves null projector props so the UI can hide a mounted slot', () => {
   ])
   vm.dispose()
 })
+it('projects UI once per revision and restores slot visibility from saved state', () => {
+  const props = { items: ['key'], select: () => 'key' }
+  const project = vi.fn(
+    (visible: boolean): Record<string, unknown> =>
+      visible ? { 'hud.bag': props, 'hud.timer': 5 } : { 'hud.bag': null },
+  )
+  const runtime = setup([
+    {
+      id: 'bag',
+      setup(api) {
+        api.view({ ui: (view) => project(view.vars.visible === true) })
+        api.command('wait', {
+          foreground: true,
+          run: (ctx) => ctx.park(null),
+          wake(ctx) {
+            ctx.update('vars', (vars) => {
+              vars.visible = false
+            })
+            return ctx.park(null)
+          },
+        })
+      },
+    },
+  ])
+  const host = createRenderHost({ runtime, characters: {} })
+  const opts = options(program([node('wait', 'bag.wait')], { visible: true }), runtime.commands)
+  const vm = Vm.start(opts)
+  const save = vm.save()
+  const first = host.frame(vm, 'live').ui
+  expect(first).toEqual([
+    { instance: 'view:bag', slot: 'hud.bag', props },
+    { instance: 'view:bag', slot: 'hud.timer', props: 5 },
+  ])
+  expect(first[0]?.props).not.toBe(props)
+  vm.advance(10)
+  expect(host.frame(vm, 'live').ui).toBe(first)
+  expect(project).toHaveBeenCalledTimes(1)
+  vm.input({ kind: 'go' })
+  vm.advance(0)
+  expect(host.frame(vm, 'live').ui).toEqual([])
+  expect(project).toHaveBeenCalledTimes(2)
+  vm.dispose()
+  const loaded = Vm.load(opts, save)
+  if (loaded.kind !== 'resumed') throw new Error('Expected resumed VM')
+  expect(host.frame(loaded.vm, 'restore').ui).toEqual(first)
+  loaded.vm.dispose()
+})
 it('routes effects by spec prefix, qualifies local keys, and preserves ticks and duration', () => {
   const routed = vi.fn()
   const runtime = setup([
@@ -173,6 +220,9 @@ it('isolates throwing projections/effects/projectors and reports channel collisi
       id: 'bad',
       setup(api) {
         api.view({
+          ui() {
+            throw new Error('ui failed')
+          },
           stage() {
             throw new Error('stage failed')
           },
@@ -202,9 +252,16 @@ it('isolates throwing projections/effects/projectors and reports channel collisi
       id: 'good',
       setup(api) {
         api.view({
+          ui: () => ({ good: 'first' }),
           stage: () => [{ key: 'external/key', src: 'bg', x: 1, y: 2 }],
           audio: () => ({ music: { asset: 'second', loop: true }, ambient: null }),
         })
+      },
+    },
+    {
+      id: 'later',
+      setup(api) {
+        api.view({ ui: () => ({ good: 'second' }) })
       },
     },
   ])
@@ -217,8 +274,20 @@ it('isolates throwing projections/effects/projectors and reports channel collisi
   expect(frame.stage.nodes.map((n) => n.key)).toEqual(['external/key'])
   expect(frame.stage.intents).toEqual([])
   expect(frame.audio.channels).toEqual({ music: { asset: 'first', loop: true }, ambient: null })
-  expect(frame.ui.map((s) => s.slot)).toEqual(['good'])
-  expect(log).toHaveBeenCalledTimes(4)
+  expect(frame.ui).toEqual([
+    { instance: 'view:good', slot: 'good', props: 'first' },
+    { instance: expect.any(String), slot: 'good', props: 'visible' },
+  ])
+  expect(log).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'bad.ui', message: 'Plugin ui failed: ui failed' }),
+  )
+  expect(log).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: 'later',
+      message: 'UI slot good is already projected; ignoring later',
+    }),
+  )
+  expect(log).toHaveBeenCalledTimes(6)
 })
 it('restore drops effects and mount intents after disposal and load without retaining old slots', () => {
   let mounts = 0

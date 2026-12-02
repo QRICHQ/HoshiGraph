@@ -101,10 +101,12 @@ export interface EffectSurface {
   }
 }
 
-/** Stage/audio projections depend on state excluding the clock; they must not read `now`. */
+/** Stage, audio and UI projections depend on state excluding the clock; they must not read `now`. */
 export interface ViewDefinition {
   stage?(view: ViewContext): StageNode[]
   audio?(view: ViewContext): AudioScene
+  /** Each key names a slot. Omit it or return null for its props to hide it. */
+  ui?(view: ViewContext): Record<string, unknown>
   /** Receives only effects whose `spec.op` starts with `<plugin id>.`. */
   effect?(spec: ReadonlyJson<JsonValue>, fx: EffectSurface): void
 }

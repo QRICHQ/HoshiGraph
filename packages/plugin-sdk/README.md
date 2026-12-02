@@ -11,6 +11,15 @@ Runtime argument types are also re-exported from core: `CharacterValue` (`{ name
 - `plainText(text)` extracts evaluated text and interpolation, converts `{br}` to a newline, keeps only the base text of ruby, and ignores other runs. It returns an empty string if text is absent.
 - `sliceOf<T>(name)` returns `read(ctx): ReadonlyJson<T>` and `update(ctx, recipe: (draft: T) => void): void`. These are typed wrappers around `ctx.slice` / `ctx.update` with no runtime shape validation. Ownership and transaction rules still apply.
 
+Register a slot component and project its props with `api.view({ ui })` to display it during gameplay. The projection runs when game state changes. Return `null` for a slot or omit its key to hide it.
+
+```ts
+api.ui.slot('hud.bag', BagHud)
+api.view({
+  ui: (view) => ({ 'hud.bag': view.vars.pocket ? { items: view.vars.pocket } : null }),
+})
+```
+
 ## Headless testing API
 
 Import from `@hoshigraph/plugin-sdk/testing`:

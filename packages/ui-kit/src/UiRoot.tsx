@@ -48,7 +48,7 @@ function layerOf(slot: string): Layer {
 export interface UiRootProps {
   host: UiHost
   viewport: Viewport
-  /** Slots mounted by waiting instances, in mount order. */
+  /** View-projected slots followed by slots mounted by waiting instances. */
   mounted: readonly MountedSlot[]
   /** Shell-owned slots (quick menu, system screens), keyed for React. */
   shell?: readonly { key: string; slot: string; props: unknown }[]
@@ -57,18 +57,15 @@ export interface UiRootProps {
 
 export function UiRoot(props: UiRootProps): ReactNode {
   const slots = props.slots ?? defaultSlots
+  const occurrences = new Map<string, number>()
   const entries = [
-    ...props.mounted.flatMap((m, i) =>
-      m.props === null
-        ? []
-        : [
-            {
-              key: `${m.instance}:${m.slot}:${i}`,
-              slot: m.slot,
-              props: m.props,
-            },
-          ],
-    ),
+    ...props.mounted.flatMap((m) => {
+      // A sibling slot appearing or disappearing must not remount this component.
+      const key = `${m.instance}:${m.slot}`
+      const occurrence = occurrences.get(key) ?? 0
+      occurrences.set(key, occurrence + 1)
+      return m.props === null ? [] : [{ key: `${key}:${occurrence}`, slot: m.slot, props: m.props }]
+    }),
     ...(props.shell ?? []),
   ]
   // System screens are modal: everything beneath the topmost one is inert, so Tab and clicks

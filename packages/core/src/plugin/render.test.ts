@@ -91,7 +91,7 @@ it('rejects duplicate views and settings, including global names owned by anothe
     problem: { kind: 'duplicate', registry: 'setting', name: 'enabled' },
   })
 })
-it.each(['stage', 'audio', 'effect'])('rejects a non-function view member: %s', (key) => {
+it.each(['stage', 'audio', 'ui', 'effect'])('rejects a non-function view member: %s', (key) => {
   expect(register((api) => api.view({ [key]: 1 } as never)).result).toMatchObject({
     ok: false,
     problem: { kind: 'invalid', registry: 'view' },

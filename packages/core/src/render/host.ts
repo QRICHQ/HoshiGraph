@@ -208,6 +208,7 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
         nodes = []
         channels = {}
         ui = []
+        const viewSlots = new Set<string>()
         for (const [owner, view] of Object.entries(runtime.views)) {
           if (view.stage) {
             const projected = attempt(`${owner}.stage`, now, () =>
@@ -240,6 +241,29 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
                   )
               } else
                 Object.defineProperty(channels, channel, { value: copy(state), enumerable: true })
+            }
+          }
+          if (view.ui) {
+            const projected = attempt(`${owner}.ui`, now, () =>
+              vm.read((ctx) =>
+                Object.entries(
+                  copy(
+                    invokeCallback('ui', () =>
+                      view.ui?.(Object.assign(ctx, { definitions }) as ViewContext),
+                    ) ?? {},
+                  ),
+                ),
+              ),
+            )
+            for (const [slot, props] of projected ?? []) {
+              if (props === null) continue
+              if (viewSlots.has(slot)) {
+                if (options.dev)
+                  log(`UI slot ${slot} is already projected; ignoring ${owner}`, now, owner)
+                continue
+              }
+              viewSlots.add(slot)
+              ui.push({ instance: `view:${owner}`, slot, props })
             }
           }
         }

@@ -94,6 +94,37 @@ async function setup(game = bundle(), dev = false) {
     (mocks.render.mock.calls.at(-1)?.[0] as RenderFrame | undefined)?.mode ?? 'live'
   return { root, storage, step, button, mode, handle }
 }
+it('renders a view slot in the HUD layer and preserves command UI when it disappears', async () => {
+  const game = bundle()
+  game.program = program([node('wait', 'bag.wait')])
+  game.plugins.push({
+    definition: {
+      id: 'bag',
+      setup(api) {
+        api.ui.slot('hud.bag', ({ label }: { label: string }) => label)
+        api.view({
+          ui: (view) => ({
+            'hud.bag': view.settings.textSpeed === 0 ? null : { label: 'Inventory' },
+          }),
+        })
+        api.command('wait', {
+          run: (ctx) => ctx.park(null),
+          mount: (ctx) => ctx.ui.mount('hud.bag', () => ({ label: 'Command' })),
+        })
+      },
+    },
+    meta: { version: '1' },
+  })
+  const { root, step, handle } = await setup(game)
+  step(0)
+  const selector = '.hg-layer-hud [data-hg-slot="hud.bag"]'
+  const entries = root.querySelectorAll(selector)
+  expect(Array.from(entries, (entry) => entry.textContent)).toEqual(['Inventory', 'Command'])
+  handle.setPreference('textSpeed', 0)
+  step(16)
+  expect(root.querySelectorAll(selector)).toHaveLength(1)
+  expect(root.querySelector(selector)).toBe(entries[1])
+})
 it('queues input until the next frame, clamps time, restores history once, and cleans up', async () => {
   const { root, step, mode, handle } = await setup()
   step(0)
