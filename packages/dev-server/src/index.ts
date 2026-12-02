@@ -2,8 +2,10 @@ import { createReadStream } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { CaptureReport } from '@hoshigraph/core'
 import { createServer, type Plugin, searchForWorkspaceRoot } from 'vite'
 import { diagnosticText, type GeneratedBundle, generateBundle, isInside } from './bundle'
+import { capture, launchBrowser } from './capture'
 import { createDebugBridge } from './debug'
 import { captureEntry, developmentEntry, escapeHtml, htmlShell, themeImports } from './entry'
 
@@ -338,3 +340,47 @@ async function serve(options: DevServerOptions, capture: boolean) {
 }
 
 export { capture, launchBrowser, launchBrowserServer } from './capture'
+
+/** Capture one frame and retain capture diagnostics even when resource cleanup fails. */
+export async function captureFrame({
+  root,
+  browserEndpoint,
+  ...request
+}: Omit<Parameters<typeof capture>[1], 'url'> & {
+  root: string
+  browserEndpoint?: () => Promise<string>
+}): Promise<{
+  slots: CaptureReport['slots'] | null
+  png?: Buffer
+  diagnostics: GeneratedBundle['diagnostics']
+}> {
+  const diagnostics: GeneratedBundle['diagnostics'] = []
+  let slots: CaptureReport['slots'] | null = null
+  let png: Buffer | undefined
+  try {
+    const browser = await launchBrowser(await browserEndpoint?.())
+    try {
+      const server = await createCaptureServer({ root })
+      try {
+        diagnostics.push(...server.diagnostics.filter((d) => d.severity === 'error'))
+        if (!diagnostics.length) {
+          const captured = await capture(browser, { ...request, url: server.url })
+          diagnostics.push(...captured.diagnostics)
+          slots = captured.slots
+          png = captured.png
+        }
+      } finally {
+        await server.close()
+      }
+    } finally {
+      await browser.close()
+    }
+  } catch (error) {
+    diagnostics.push({
+      code: 'HS5402',
+      severity: 'error',
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
+  return { slots, png, diagnostics }
+}

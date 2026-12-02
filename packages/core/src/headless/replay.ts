@@ -4,15 +4,13 @@ import { Capture, stateHash } from './hash'
 import { validateRecording } from './recording'
 import type { ReplayContent, ReplayResult } from './types'
 
-const seek: unique symbol = Symbol('seek')
-
 export interface ReplayCursor {
   readonly vm: Vm | null
   readonly startTick: number
   readonly nextTick: number | null
   readonly endTick: number
-  step(): boolean
-  [seek](tick: number, onStep?: () => void): void
+  /** Apply one operation, or part of an advance. Returns false when no step can be taken. */
+  step(until?: number): boolean
   result(): ReplayResult
 }
 
@@ -61,7 +59,6 @@ export function startReplay(
   const last = r.entries.at(-1)
   const endTick = last?.op === 'advance' ? last.to : (last?.tick ?? startTick)
   let index = -1
-  let partialTick: number | undefined
   function create() {
     if (r.initial.save !== null) {
       const loaded = Vm.load(opts, r.initial.save)
@@ -76,19 +73,25 @@ export function startReplay(
     const start = stateHash(capture.take(vm))
     if (start !== r.start) return diverge(-1, 'start', vm.state.clock.tick, 'hash', r.start, start)
   }
-  function apply() {
+  function apply(until?: number) {
     const entry = r.entries[index],
       vm = result.vm
     if (!entry || !vm) return
-    if (vm.state.clock.tick !== (partialTick ?? entry.tick))
+    const clock = vm.state.clock.tick
+    if (entry.op === 'advance' ? clock < entry.tick || clock > entry.to : clock !== entry.tick)
       return diverge(index, entry.op, vm.state.clock.tick, 'tick')
     switch (entry.op) {
       case 'input':
         vm.input(entry.input)
         break
       case 'advance':
-        vm.advance(entry.to - vm.state.clock.tick)
-        partialTick = undefined
+        if (until !== undefined && until < entry.to) {
+          // A VM may finish before a recorded advance reaches its requested end.
+          if (until <= clock || vm.status !== 'running') return false
+          vm.advance(until - clock)
+          return
+        }
+        vm.advance(entry.to - clock)
         break
       case 'rollback':
         if (!vm.rollback(entry.steps)) return diverge(index, entry.op, vm.state.clock.tick, 'op')
@@ -103,6 +106,7 @@ export function startReplay(
         return diverge(index, entry.op, vm.state.clock.tick, 'hash', entry.hash, hash)
     }
     result.applied++
+    index++
   }
   const cursor: ReplayCursor = {
     startTick,
@@ -113,49 +117,25 @@ export function startReplay(
     get nextTick() {
       if (result.divergence) return null
       if (index < 0) return startTick
-      return partialTick ?? r.entries[index]?.tick ?? null
+      const entry = r.entries[index]
+      const clock = result.vm?.state.clock.tick
+      if (
+        entry?.op === 'advance' &&
+        clock !== undefined &&
+        entry.tick <= clock &&
+        clock <= entry.to
+      )
+        return clock
+      return entry?.tick ?? null
     },
-    step() {
+    step(until) {
       if (this.nextTick === null) return false
-      if (index === -1) create()
-      else apply()
-      index++
+      if (index === -1) {
+        create()
+        index++
+      } else if (apply(until) === false) return false
       result.ok = !result.divergence && index === r.entries.length
       return true
-    },
-    [seek](tick, onStep) {
-      if (!Number.isSafeInteger(tick) || tick < startTick || tick > endTick)
-        throw new RangeError(`Replay tick must be in [${startTick}, ${endTick}]`)
-      if (result.vm && tick < result.vm.state.clock.tick)
-        throw new RangeError(
-          `Cannot seek backwards from tick ${result.vm.state.clock.tick} to ${tick}`,
-        )
-      if (index < 0) {
-        this.step()
-        onStep?.()
-      }
-      while (this.nextTick !== null && this.nextTick < tick) {
-        const entry = r.entries[index],
-          vm = result.vm
-        if (
-          entry?.op === 'advance' &&
-          tick < entry.to &&
-          vm &&
-          vm.state.clock.tick === (partialTick ?? entry.tick)
-        ) {
-          vm.advance(tick - vm.state.clock.tick)
-          partialTick = tick
-          onStep?.()
-          break
-        }
-        this.step()
-        onStep?.()
-      }
-      const vm = result.vm
-      if (!result.divergence && vm?.status === 'running' && vm.state.clock.tick < tick) {
-        vm.advance(tick - vm.state.clock.tick)
-        onStep?.()
-      }
     },
     result: () => ({ ...result }),
   }
@@ -166,7 +146,19 @@ export function startReplay(
 export function replayTo(cursor: ReplayCursor, tick?: number, onStep?: () => void): void {
   if (tick === undefined) {
     while (cursor.step()) onStep?.()
-  } else cursor[seek](tick, onStep)
+    return
+  }
+  if (!Number.isSafeInteger(tick) || tick < cursor.startTick || tick > cursor.endTick)
+    throw new RangeError(`Replay tick must be in [${cursor.startTick}, ${cursor.endTick}]`)
+  if (cursor.vm && tick < cursor.vm.state.clock.tick)
+    throw new RangeError(`Cannot seek backwards from tick ${cursor.vm.state.clock.tick} to ${tick}`)
+  if (!cursor.vm && cursor.step()) onStep?.()
+  while (cursor.nextTick !== null && cursor.nextTick < tick && cursor.step(tick)) onStep?.()
+  const vm = cursor.vm
+  if (!cursor.result().divergence && vm?.status === 'running' && vm.state.clock.tick < tick) {
+    vm.advance(tick - vm.state.clock.tick)
+    onStep?.()
+  }
 }
 
 export function replay(
