@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Project theme files, loaded after the default theme in file-name order (D172). */
+/** Project theme files, loaded after the default theme in file-name order. */
 export async function themeImports(root: string): Promise<string> {
   try {
     const entries = await readdir(path.join(root, 'theme'), { withFileTypes: true })

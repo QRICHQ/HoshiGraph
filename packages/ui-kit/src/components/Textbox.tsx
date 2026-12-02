@@ -28,7 +28,7 @@ export function Textbox(props: TextboxProps): ReactNode {
 }
 
 /**
- * Fires inline motions and commands as the reveal reaches them (D163). When a segment first
+ * Fires inline motions and commands as the reveal reaches them. When a segment first
  * appears in a restore frame (load, rollback), runs it has already reached are not replayed;
  * earlier segments (`at < 0`) never are. Replacement textboxes call it to keep `~motion` and
  * inline commands working.

@@ -1,4 +1,4 @@
-/** DOM half of the layer stack (05 §1): overlay, dialog, hud and system layers with slots. */
+/** DOM half of the layer stack: overlay, dialog, hud and system layers with slots. */
 import type { MountedSlot, Viewport } from '@hoshigraph/core'
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { Choice } from './components/Choice'
@@ -88,7 +88,7 @@ export function UiRoot(props: UiRootProps): ReactNode {
               .filter((entry) => layerOf(entry.slot) === layer)
               .map((entry) => (
                 // The host takes no layout; it marks covered system screens inert and names the
-                // slot for `hoshi layout` (D206).
+                // slot for `hoshi layout`.
                 <div
                   key={entry.key}
                   className="hg-slot-host"

@@ -1,4 +1,4 @@
-/** Error overlay and hot-reload notices (D178), drawn over the game frame. */
+/** Error overlay and hot-reload notices, drawn over the game frame. */
 import type { Viewport } from '@hoshigraph/core'
 import type { BundleDiagnostic, ReloadReport } from '@hoshigraph/runtime'
 import { type ReactNode, useState } from 'react'
@@ -136,7 +136,7 @@ export function Notices({
     <div className="toasts">
       {notices.map(({ id, report }) => {
         const restart = report.how === 'label-restart' || report.how === 'full-restart'
-        // Hot reload keeps deleted variables (D165), so only additions are reported here.
+        // Hot reload keeps deleted variables, so only additions are reported here.
         const added = report.load?.vars.added ?? []
         return (
           <div key={id} className={`toast live ${restart ? 'restart' : report.how}`}>
@@ -172,7 +172,7 @@ export function Notices({
   )
 }
 
-/** Safe area, visible area and letterbox bars in the frame's CSS pixels (D179). */
+/** Safe area, visible area and letterbox bars in the frame's CSS pixels. */
 export function SafeArea({
   viewport,
   size,

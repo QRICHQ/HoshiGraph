@@ -1,4 +1,4 @@
-/** PixiJS binding: syncs sampled pictures into the Canvas layers of the layer stack (05 §1). */
+/** PixiJS binding: syncs sampled pictures into the Canvas layers of the layer stack. */
 import {
   type Motion,
   type Rect,
@@ -133,12 +133,12 @@ export class Stage {
     return this.textures.preload(nodes.flatMap(sources).filter((name) => !solidColor(name)))
   }
 
-  /** Uses newly registered motions for later intents (hot reload, D165). */
+  /** Uses newly registered motions for later intents (hot reload). */
   setMotions(motions: Readonly<Record<string, Motion>>): void {
     this.reconciler.setMotions(motions)
   }
 
-  /** Reloads edited or changed assets on the next frame (hot reload, D165). */
+  /** Reloads edited or changed assets on the next frame (hot reload). */
   invalidate(names: Iterable<string>): void {
     this.textures.invalidate(names)
   }
@@ -236,7 +236,7 @@ export class Stage {
     const textures = names.map((name) => this.textures.get(name))
     if (textures.some((t) => t === undefined)) return root // still loading
     const loaded = textures.filter((t): t is Texture => t !== null)
-    // D162: a layered sprite's `base` layer is optional; any other missing layer is reported.
+    // A layered sprite's `base` layer is optional; any other missing layer is reported.
     const missing = names.filter(
       (name, i) => textures[i] === null && !(loaded.length && name.endsWith('/base')),
     )
@@ -267,7 +267,7 @@ function sources(node: StageNode): string[] {
 
 /**
  * Places a node's display tree (children stacked at its origin). At rest — no motion offsets,
- * rotation or alpha — its bounds equal core's `nodeBounds` (D204); `stage.test.ts` checks that.
+ * rotation or alpha — its bounds equal core's `nodeBounds`; `stage.test.ts` checks that.
  */
 export function place(container: Container, sprite: PresentedSprite, visible: Rect): void {
   const node = sprite.node

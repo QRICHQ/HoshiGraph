@@ -1,4 +1,4 @@
-/** Gallery unlocks observed from main-game frames (D171); the title VM never reaches here. */
+/** Gallery unlocks observed from main-game frames; the title VM never reaches here. */
 import type { RenderFrame, Vm } from '@hoshigraph/core'
 
 export type UnlockKind = 'cg' | 'endings' | 'music'

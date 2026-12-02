@@ -1,7 +1,7 @@
 /** Public entry point for lossless .hoshi parsing and the compiler front half. */
 /** File extension for .hoshi scripts. */
 export const HOSHI_FILE_EXTENSION = '.hoshi'
-/** Script language version; see docs/02-script-language.md. */
+/** Script language version. */
 export const LANGUAGE_VERSION = '0.1'
 export type * from './ast/types'
 export type * from './bind/registry'

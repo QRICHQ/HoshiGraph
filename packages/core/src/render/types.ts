@@ -1,12 +1,12 @@
 /**
- * Render contract between plugins, the runtime, and the render packages (D157–D163).
+ * Render contract between plugins, the runtime, and the render packages.
  * Pure types: core never touches the DOM, Pixi, or React.
  */
 import type { JsonValue } from '@hoshigraph/script'
 import type { ReadContext } from '../plugin/types'
 import type { JsonObject, ReadonlyJson } from '../vm/state'
 
-/** Logical asset name: a path relative to `assets/` without extension, or a reserved color (D162). */
+/** Logical asset name: a path relative to `assets/` without extension, or a reserved color. */
 export type AssetRef = string
 
 /** Render-only character fields from `characters/*.yaml`; never part of VM state or content ids. */
@@ -49,7 +49,7 @@ export interface StageNode {
   /** Placeholder label and tint used when an asset is missing. */
   hint?: { label?: string; color?: string }
   /**
-   * Node-local motion names (05 §4.2): a motion intent named here plays the mapped registered
+   * Node-local motion names: a motion intent named here plays the mapped registered
    * motion with these leading arguments, e.g. a character's `peek: preset:peek_from_side`.
    */
   motions?: Record<string, { name: string; args: JsonValue[] }>
@@ -109,7 +109,7 @@ export interface ViewDefinition {
   effect?(spec: ReadonlyJson<JsonValue>, fx: EffectSurface): void
 }
 
-/** Mount-time surfaces (D159); valid while the instance stays mounted, released on unmount. */
+/** Mount-time surfaces; valid while the instance stays mounted, released on unmount. */
 export interface UiSurface {
   /** A projector returning `null` hides the slot until a later commit returns props again. */
   mount(slot: string, props: (ctx: MountView) => unknown): void
@@ -125,7 +125,7 @@ export interface AudioSurface {
 
 /**
  * Read-only props projection context. Projectors depend on state excluding the clock and must
- * not read `now`; components animate from timestamps in props using the engine clock (D167).
+ * not read `now`; components animate from timestamps in props using the engine clock.
  */
 export interface MountView extends ReadContext {
   readonly node: { readonly id: string; readonly op: string }
@@ -160,11 +160,11 @@ export interface SettingDefinition {
   max?: number
   step?: number
   values?: string[]
-  /** Enum-only display labels; keys must be a subset of values (D170). */
+  /** Enum-only display labels; keys must be a subset of values. */
   valueLabels?: Record<string, string>
   label: string
   group?: string
-  /** Logic settings enter `VmOptions.settings` and are recorded (D161). */
+  /** Logic settings enter `VmOptions.settings` and are recorded. */
   logic?: boolean
 }
 
@@ -178,9 +178,9 @@ export interface MountedSlot {
 export interface RenderFrame {
   /** Current logical tick (1 tick = 1 ms). */
   now: number
-  /** `restore` applies targets directly and cuts running transitions (D158). */
+  /** `restore` applies targets directly and cuts running transitions. */
   mode: 'live' | 'restore'
-  /** Bumped when VM identity or its non-clock revision changes (D167). */
+  /** Bumped when VM identity or its non-clock revision changes. */
   revision: number
   /** Node and intent keys are qualified as `<plugin>/<key>`. */
   stage: { nodes: readonly StageNode[]; intents: readonly StageIntent[] }

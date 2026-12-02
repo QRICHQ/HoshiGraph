@@ -1,5 +1,5 @@
 /**
- * VM lifecycle for the browser shell (D169): plugins, the render host, start / load / restart,
+ * VM lifecycle for the browser shell: plugins, the render host, start / load / restart,
  * history, the logical clock and global persistence. No DOM, Pixi or React here; the shell
  * drives it once per animation frame and owns everything the player sees.
  */
@@ -78,7 +78,7 @@ export interface Session {
   /** Throws when the save cannot be resumed (in dev mode a restartable save is restarted). */
   load(save: ReadonlyJson<SaveData>, carried?: Pick<VmOptions, 'persistent' | 'read'>): void
   /**
-   * Capture only (D206): replaces the VM with a step-wise replay of `recording`, created and
+   * Capture only: replaces the VM with a step-wise replay of `recording`, created and
    * ready for `replayTo`. Throws when the replay cannot create its VM.
    */
   replay(recording: Recording): ReplayCursor
@@ -93,7 +93,7 @@ export interface Session {
    * and never advances, so restored state is drawn before timers or queued input move it.
    */
   frame(dt: number, paused: boolean): RenderFrame | null
-  /** Runs an inline presentational command against the VM of the latest frame (D163). */
+  /** Runs an inline presentational command against the VM of the latest frame. */
   inline(command: { op: string; args: Record<string, unknown> }): void
   setPreference(name: string, value: JsonValue): void
   /** Persists global data now. */
@@ -520,7 +520,7 @@ export async function createSession(options: SessionOptions): Promise<Session> {
         stopAtBoundary(vm, site)
       }
       if (!restore && !paused) {
-        // C3.1 caps real frame time before the skip multiplier: skip can advance 1000 ticks.
+        // Cap real frame time at 100 ms before the skip multiplier: skip can advance 1000 ticks.
         const elapsed = Math.min(100, Math.max(0, dt)) * (playMode === 'skip' ? 10 : 1) + fraction
         const ticks = Math.floor(elapsed)
         fraction = elapsed - ticks

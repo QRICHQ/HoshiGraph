@@ -1,4 +1,4 @@
-/** The four panel tabs (D177): location, variables, label jumps and state presets. */
+/** The four panel tabs: location, variables, label jumps and state presets. */
 import type { ExecutionWhere, JsonObject, JsonValue, RandomState } from '@hoshigraph/core'
 import type { DebugSession, ProgramOutline } from '@hoshigraph/runtime'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -284,7 +284,7 @@ export function VarsPanel({
   )
 }
 
-/** Seed and per-stream draw counts (D191); read-only, since editing them would fork the run. */
+/** Seed and per-stream draw counts; read-only, since editing them would fork the run. */
 function RandomSection({ rng }: { rng: RandomState }): ReactNode {
   // Feedback names the seed it was for, so a load during the flash can't mislabel the new one.
   const [copied, setCopied] = useState<{ seed: number; ok: boolean } | null>(null)

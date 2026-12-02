@@ -1,4 +1,4 @@
-/** Default `hud.quickmenu`: rollback, backlog, skip, auto, save and load (D181, D182). */
+/** Default `hud.quickmenu`: rollback, backlog, skip, auto, save and load. */
 import type { ReactNode } from 'react'
 import { useHost } from '../host'
 

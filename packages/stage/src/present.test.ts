@@ -58,7 +58,7 @@ describe('reconciler', () => {
       0,
     )
     const mid = r.sample(200).sprites
-    // The old picture stays opaque under the incoming one, so the midpoint does not dip (D174).
+    // The old picture stays opaque under the incoming one, so the midpoint does not dip.
     expect(mid.map((s) => [s.id, s.alpha])).toEqual([
       ['stage/char:hina#from', 1],
       ['stage/char:hina', 0.5],

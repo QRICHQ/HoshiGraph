@@ -19,7 +19,7 @@ export interface StateCapture {
   read: number
   effects: EffectRecord[]
 }
-// C6: committed objects are immutable. Identity caching reuses unchanged shared subtrees.
+// Committed objects are immutable. Identity caching reuses unchanged shared subtrees.
 const hashes = new WeakMap<object, string>()
 function structuralHash(value: JsonValue): string {
   if (value === null || typeof value !== 'object') return fnv1a64(canonicalJson(value))

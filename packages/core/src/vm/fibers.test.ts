@@ -103,7 +103,7 @@ it('resumes the detach caller with a null as result, drops instances and loops f
   expect(top(restored)).toBe('say')
 })
 
-it('honors the D105 effect wait in the detach caller and keeps ordinary input out of the background fiber', () => {
+it('honors the effect wait in the detach caller and keeps ordinary input out of the background fiber', () => {
   const signals: string[] = []
   const vm = Vm.start(
     options(program([node('bg', 'p.bg', {}, { result: 'r' }), node('say', 'p.say'), end]), {

@@ -61,7 +61,7 @@ function finish(vm: Vm, timeout = false): void {
 }
 
 it.each([false, true])(
-  'loads a fresh save at every park in C1 fixture 01 and reaches the ending with timeout=%s',
+  'loads a fresh save at every park in fixture 01 and reaches the ending with timeout=%s',
   (timeout) => {
     const { program } = build(source)
     const plugin = stubs()
@@ -126,7 +126,7 @@ it.each([false, true])(
     }
   },
 )
-it('preserves the id after a dialogue edit in C5.2 fixture 01, mounts the new text and reaches the ending', () => {
+it('preserves the id after a dialogue edit in fixture 01, mounts the new text and reaches the ending', () => {
   const original = build(source)
   const text = '我们并肩走在回家的路上。'
   const changed = build(source.replace(text, '我们仍旧并肩走在回家的路上。'), original.locks)
@@ -164,7 +164,7 @@ it('preserves the id after a dialogue edit in C5.2 fixture 01, mounts the new te
   irOf.set(result.vm, changed.program)
   finish(result.vm)
 })
-it('reports a missing node after changing six seconds to eight in C5.2 fixture 01 and preserves lower frames on restart', () => {
+it('reports a missing node after changing six seconds to eight in fixture 01 and preserves lower frames on restart', () => {
   const text = `${source}\n# wrapper\n@call walk_home\n@end\n`
   const original = build(text)
   const changed = build(text.replace('@choice timeout=6s', '@choice timeout=8s'), original.locks)
@@ -194,7 +194,7 @@ it('reports a missing node after changing six seconds to eight in C5.2 fixture 0
   expect(result.restart().state).toEqual(restarted.state)
   finish(restarted)
 })
-it('disables restart when the current label is deleted and reports the container when the current item is deleted in C5.2', () => {
+it('disables restart when the current label is deleted and reports the container when the current item is deleted', () => {
   const original = build(
     '# start\n@call sub\n@end\n# sub\n@choice\n    - 第一项\n        第一项台词\n    - 第二项\n        第二项台词',
   )
@@ -223,7 +223,7 @@ it('disables restart when the current label is deleted and reports the container
   expect(result.report.issues).toMatchObject([{ label: 'sub', reason: 'container', depth: 0 }])
 })
 
-it('retains the id from the old lock and reports both signatures when only the dialogue speaker changes in C5.2', () => {
+it('retains the id from the old lock and reports both signatures when only the dialogue speaker changes', () => {
   const original = build(source)
   const changed = build(
     source.replace('我们并肩走在回家的路上。', 'hina: 我们并肩走在回家的路上。'),

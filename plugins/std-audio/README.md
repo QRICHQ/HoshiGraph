@@ -1,6 +1,6 @@
 # std-audio
 
-M1 的音频逻辑插件，id 为 `audio`。不提供服务，不实际播放音频。
+The M1 audio logic plugin has ID `audio`. It provides no services and does not play audio itself.
 
 ```hoshi
 @music theme loop fade_in=1s fade=0.5s
@@ -13,6 +13,6 @@ M1 的音频逻辑插件，id 为 `audio`。不提供服务，不实际播放音
 @stop all fade=0.5s
 ```
 
-切片 `audio` 初始为 `{music:null, ambient:null}`。每路声道为 null 或 `{asset, loop}`；省略 loop 时为 false。再次播放会替换该声道，不影响另一路。sfx 与 voice 只产生一次性动效，不写入切片。stop 以独立枚举参数指定目标；voice 不改变持续声道，all 清空两路并通知宿主停止全部播放。
+The `audio` slice starts as `{music:null, ambient:null}`. Each channel is null or `{asset, loop}`. An omitted loop defaults to false. Playing again replaces that channel without affecting the other. sfx and voice produce only one-shot effects and do not write to the slice. stop specifies its target with a separate enum argument. voice leaves continuous channels intact. all clears both channels and tells the host to stop all playback.
 
-播放动效记录素材、loop、fade_in 和 fade；逻辑时长为两种淡变时长的最大值（同时淡入淡出）。stop 动效时长取 fade，省略时为 0。指令默认不等待，可用 `wait` 或后续 `@wait` 等待。音量属于玩家设置，M1 不读取或存入音频切片，留待音频宿主处理。
+Playback effects record the asset, loop, fade_in, and fade. The logical duration is the longer of the two fades (fade-in and fade-out run concurrently). A stop effect uses fade as its duration, defaulting to 0. Commands do not wait by default. Use `wait` or a later `@wait` to wait. Volume is a player setting. M1 leaves it to the audio host without reading or storing it in the audio slice.

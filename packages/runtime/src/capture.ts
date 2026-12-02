@@ -1,4 +1,4 @@
-/** Headless capture page (D206): the page side of `hoshi screenshot` and `hoshi layout`. */
+/** Headless capture page: the page side of `hoshi screenshot` and `hoshi layout`. */
 import type { HoshiCapture } from '@hoshigraph/core'
 import { startGame } from './game'
 import { createMemoryStorage } from './storage'

@@ -55,7 +55,7 @@ it('excludes the debug protocol and recorder from production browser bundles', a
   expect(outputs.some((item) => item.fileName.includes('debug'))).toBe(false)
 })
 
-it('never bundles the debug overlay with the runtime (D175)', async () => {
+it('never bundles the debug overlay with the runtime', async () => {
   const { code } = await productionCode('../../runtime/src/index.ts')
   expect(code).toContain('startGame')
   expect(code).not.toContain('attachDevtools')
@@ -86,7 +86,7 @@ async function builtFixture(configure?: (root: string) => Promise<void>) {
   return { root, ...result.output }
 }
 
-it('builds a relocatable themed game, omits development modules and replaces marked output (D175/D195)', async () => {
+it('builds a relocatable themed game, omits development modules and replaces marked output', async () => {
   const { root, dir, files, bytes } = await builtFixture()
   const html = await readFile(path.join(dir, 'index.html'), 'utf8')
   expect(html).toContain('放学后的雨')

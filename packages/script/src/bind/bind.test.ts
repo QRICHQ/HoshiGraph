@@ -17,18 +17,18 @@ it('validates inline as a boolean schema field', () => {
   expect(registry.problems).toEqual([expect.objectContaining({ code: 'HS2147' })])
 })
 it.each(['@end', '@wait 1s', '@call start', '@title "Title"', '@flash red 0.1s wait'])(
-  'D163 rejects non-presentational inline commands and wait: %s',
+  'rejects non-presentational inline commands and wait: %s',
   (command) => {
     expect(diagnostics(`# start\nText{${command}}`).some((d) => d.code === 'HS2304')).toBe(true)
   },
 )
 it.each(['@flash red 0.1s', '@flash red 0.1s nowait', '@shake screen', '@sfx ping'])(
-  'D163 accepts explicitly inline schemas without wait: %s',
+  'accepts explicitly inline schemas without wait: %s',
   (command) => {
     expect(diagnostics(`# start\nText{${command}}`).filter((d) => d.code === 'HS2304')).toEqual([])
   },
 )
-it('preserves the C4 CST with an empty registry and compiles all samples without exceptions or syntax errors', () => {
+it('preserves the parsed CST with an empty registry and compiles all samples without exceptions or syntax errors', () => {
   for (const fixture of fixtures) {
     const result = compile({
       files: [{ path: fixture.name, text: fixture.text }],

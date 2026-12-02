@@ -1,4 +1,4 @@
-/** std-audio rendering (D157): persistent channels from the slice, one-shots from effects. */
+/** std-audio rendering: persistent channels from the slice, one-shots from effects. */
 import {
   type AudioScene,
   type ReadonlyValue,

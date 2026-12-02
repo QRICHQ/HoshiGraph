@@ -1,4 +1,4 @@
-/** Builds `system.settings` props from registered settings and current preferences (D170). */
+/** Builds `system.settings` props from registered settings and current preferences. */
 import type { JsonObject, JsonValue, ReadonlyJson, SettingDefinition } from '@hoshigraph/core'
 import type { SettingItem, SettingsProps } from '@hoshigraph/plugin-sdk'
 

@@ -188,7 +188,7 @@ it('preserves the park and unconsumed input when wake throws so restore can retr
   restored.advance(0)
   expect(restored.status).toBe('ended')
 })
-// biome-ignore lint/suspicious/noThenProperty: Deliberately invalid callback return for C1.
+// biome-ignore lint/suspicious/noThenProperty: Deliberately tests a thenable callback return.
 it.each([undefined, null, Promise.resolve(null), { then() {} }, { kind: 'done', value: null }])(
   'validates lifecycle return value %j in case %#',
   (result) => {

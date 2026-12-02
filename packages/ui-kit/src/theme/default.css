@@ -2,7 +2,7 @@
  * HoshiGraph default theme. Sizes are design pixels (1920×1080); the UI root is scaled by
  * --hg-scale. Anchor to the visible edges plus --hg-inset-* (notches, rounded corners); keep
  * important content inside the safe-area vars.
- * Runtime-safe subset: animate only transform and opacity, no backdrop-filter (01 §8).
+ * Runtime-safe subset: animate only transform and opacity, no backdrop-filter.
  */
 :root {
   --hg-font:
@@ -825,7 +825,7 @@
   gap: 32px;
 }
 
-/* Backlog: a scrolling log inside the screen, newest at the bottom (D181). */
+/* Backlog: a scrolling log inside the screen, newest at the bottom. */
 .hg-backlog {
   display: flex;
   flex-direction: column;

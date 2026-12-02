@@ -1,4 +1,4 @@
-/** Typewriter reveal over scheduled runs (D160): what is visible `elapsed` ms into a segment. */
+/** Typewriter reveal over scheduled runs: what is visible `elapsed` ms into a segment. */
 import type { ScheduledRun } from '@hoshigraph/plugin-sdk'
 
 export type VisibleRun =

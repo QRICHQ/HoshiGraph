@@ -1,65 +1,65 @@
 # @hoshigraph/script
 
-`.hoshi` 剧本语言的解析、降解、绑定与 IR 生成。语言规范见 docs/02，语法与绑定边界见契约 C4。
+Parsing, lowering, binding, and IR generation for the `.hoshi` script language. For a syntax reference, see [project/agents/syntax.md](../project/agents/syntax.md).
 
-本文是 **CST 的结构规范**（§1–§9），也是格式化器（§10）与控制流检查、lint（§11）的规范：降解阶段、格式化器、LSP 和 M4 编辑器都只依赖这里写明的形状。解析器的实现、快照（`src/__snapshots__/*.cst.txt`）与本文不一致时，以本文为准并修正实现；需要改变形状时，先改本文。
+This document specifies **CST structure** (§1–§9), the formatter (§10), and control flow checks and lint (§11). Lowering, the formatter, the LSP, and the M4 editor rely only on the shapes specified here. If the parser implementation or snapshots (`src/__snapshots__/*.cst.txt`) disagree, update the implementation to match this document. To change a shape, update this document first.
 
 ```ts
 import { parse, print, debugDump } from '@hoshigraph/script'
 
-const { root, diagnostics } = parse(text)   // 不接收插件、schema 或角色表
-print(root) === text                         // 恒成立
+const { root, diagnostics } = parse(text)   // Takes no plugins, schemas, or character table
+print(root) === text                         // Always true
 ```
 
 ---
 
-## 1. 不变量
+## 1. Invariants
 
-| # | 规则 |
+| # | Rules |
 |---|---|
-| I1 | **无损**：`print(root) === text`，包括 BOM、CRLF / CR、Tab、全角空格、错误输入。叶子 token 按源码顺序拼接即为原文。 |
-| I2 | **与插件无关**：同一份文本永远得到同一棵 CST（C4.1）。唯一的上下文是**文本本身**：行首字符、缩进，以及直接所属指令的**名字**（`@state` / `@persistent` / `@match`，见 §5）。 |
-| I3 | **区间**：偏移以 UTF-16 码元计，半开区间 `[start, end)`。绿树不存位置，红树（`SyntaxNode` / `SyntaxToken`）按需计算。 |
-| I4 | **token 非空**：每个 token 至少一个码元。缺失的必需成分不产生 token，只产生诊断。 |
-| I5 | **节点可以为空**：`Arguments` 在没有参数时为零长度节点；缺少名字时可能出现零长度的 `Error`。 |
-| I6 | **紧区间**：行级以下的节点（§4 及之后）**首尾都不是空白**。空白是相邻兄弟之间的 `Whitespace` token，归属于同时包含两侧的最小节点。 |
-| I7 | **永不抛出**：任意输入（含半截代理对、深嵌套、超长行）都返回一棵树。行内语法（括号、表达式、文内标签）嵌套超过 128 层时，剩余内容收进 `Error`（HS1012）；缩进层级没有上限（块结构是迭代构造的）。 |
+| I1 | **Lossless**: `print(root) === text`, including BOM, CRLF / CR, tabs, full-width spaces, and invalid input. Concatenating leaf tokens in source order reproduces the input. |
+| I2 | **Plugin-independent**: the same text always produces the same CST. The only context is **the text itself**: the first character of a line, indentation, and the **name** of the directly enclosing command (`@state` / `@persistent` / `@match`, see §5). |
+| I3 | **Ranges**: offsets count UTF-16 code units in half-open ranges `[start, end)`. The green tree stores no positions. The red tree (`SyntaxNode` / `SyntaxToken`) computes them on demand. |
+| I4 | **Nonempty tokens**: each token contains at least one code unit. Missing required components produce only diagnostics. |
+| I5 | **Nodes may be empty**: `Arguments` is zero-length without arguments. A missing name may produce a zero-length `Error`. |
+| I6 | **Tight ranges**: nodes below line level (§4 onward) **never start or end with whitespace**. Whitespace is a `Whitespace` token between siblings and belongs to the smallest node containing both sides. |
+| I7 | **Never throws**: every input (including unpaired surrogates, deep nesting, and very long lines) returns a tree. When inline syntax (parentheses, expressions, inline tags) exceeds 128 nesting levels, the remaining content goes into `Error` (HS1012). Indentation depth is unlimited because block construction is iterative. |
 
 ---
 
-## 2. 树的层次
+## 2. Tree hierarchy
 
 ```
 SourceFile
 ├─ Bom?
-├─ 语句*                      ← 第一个标签之前：@state / @persistent / @data、注释、空行
+├─ statement*                 ← Before the first label: @state / @persistent / @data, comments, blank lines
 └─ GlobalSection*
-   ├─ 前导琐碎*  LabelLine(#)  语句*
+   ├─ leading trivia*  LabelLine(#)  statement*
    └─ LocalSection*
-      └─ 前导琐碎*  LabelLine(##)  语句*
+      └─ leading trivia*  LabelLine(##)  statement*
 ```
 
-- **语句**（statement-level element）是可以出现在 `SourceFile`、`GlobalSection`、`LocalSection`、`Block`、`ErrorBlock` 中的元素：所有 `*Line` 节点（`FenceLine` 除外）、`SpeakerBlock`、`RawBlock`。
-- 遇到 `##` 之后，直到下一个标签之前的语句都属于这个 `LocalSection`；全局段落的正文不能在局部段落之后"续上"。
-- `##` 出现在任何 `#` 之前时，解析器补一个**没有 `LabelLine` 的** `GlobalSection` 来容纳它，并报 HS1013。
-- 缩进中的标签不开启段落：它作为普通语句留在所在的块里，并报 HS1005。
+- A **statement** (statement-level element) may appear in `SourceFile`, `GlobalSection`, `LocalSection`, `Block`, or `ErrorBlock`. This includes all `*Line` nodes except `FenceLine`, plus `SpeakerBlock` and `RawBlock`.
+- After `##`, statements up to the next label belong to that `LocalSection`. A global section's body cannot resume after a local section.
+- If `##` appears before any `#`, the parser inserts a `GlobalSection` **without a `LabelLine`** to contain it and reports HS1013.
+- An indented label stays in its block as an ordinary statement and reports HS1005 instead of opening a section.
 
-### 2.1 行节点的通用形状
+### 2.1 Common shape of line nodes
 
-每个物理行恰好对应一个行节点（`RawBlock` 内的行除外，见 §3.9）。行节点的子元素顺序固定：
+Each physical line corresponds to exactly one line node (except within `RawBlock`, see §3.9). Children of a line node have a fixed order:
 
 ```
-[Whitespace 缩进]  行首内容…  [ModifierGroup…]  [Whitespace] [Comment]  [Newline]  [Block | ErrorBlock]
+[Whitespace indentation]  line content…  [ModifierGroup…]  [Whitespace] [Comment]  [Newline]  [Block | ErrorBlock]
 ```
 
-- **缩进**：行首的空格（以及需要报错的 Tab / U+3000）是该行的第一个 token。没有缩进时不存在这个 token。
-- **行尾注释**：只有非文本行（标签、指令、`$`、`->`、列表项、属性行）可以带。判定规则：`//` 前面是空白，且不在字符串或文内标签之内（括号不影响判定，所以未闭合的括号不会吞掉注释）。注释 token 包含 `//` 到行尾的全部内容（不含换行）。
-- **Newline**：`\n`、`\r\n` 或 `\r` 原样保存；文件最后一行没有换行时不存在这个 token。
-- **嵌套块**：一行拥有缩进更深的后续行时，`Block`（或 `ErrorBlock`）是该行节点的**最后一个子元素**，位于 `Newline` 之后。因此一个拥有块的行节点，其区间覆盖整个块。
+- **Indentation**: leading spaces (and tabs / U+3000 requiring diagnostics) form the line's first token. Without indentation, this token is absent.
+- **Trailing comments**: only non-text lines (labels, commands, `$`, `->`, list items, property lines) can carry them. `//` must follow whitespace and lie outside strings and inline tags. Parentheses do not affect recognition, so an unclosed parenthesis cannot swallow a comment. The comment token includes everything from `//` to the end of the line, excluding the newline.
+- **Newline**: `\n`, `\r\n`, and `\r` are preserved verbatim. The token is absent on a final line without a newline.
+- **Nested block**: when a line owns subsequent lines with deeper indentation, `Block` (or `ErrorBlock`) is the line node's **last child**, after `Newline`. The range of a line that owns a block therefore covers the entire block.
 
 ---
 
-## 3. 语句节点
+## 3. Statement nodes
 
 ### 3.1 `LabelLine`
 
@@ -67,27 +67,27 @@ SourceFile
 "#" | "##"   Whitespace?   Identifier?   ParameterList?   Whitespace? Comment?   Newline?
 ```
 
-- `ParameterList`：`"(" (Identifier ("," Identifier)*)? ")"`，其间可以有空白；缺少 `)` 时没有对应 token。
-- 标签行不能带修饰符，不能拥有块（后续更深的行进入 `ErrorBlock`）。
+- `ParameterList` has the shape `"(" (Identifier ("," Identifier)*)? ")"`, with optional intervening whitespace. A missing `)` has no corresponding token.
+- A label line accepts neither modifiers nor a block. Subsequent deeper lines go into `ErrorBlock`.
 
 ### 3.2 `CommandLine`
 
 ```
-"@"  名字  [Whitespace 参数部分]  (Whitespace ModifierGroup)*  …  [Block | ErrorBlock]
+"@"  name  [Whitespace arguments]  (Whitespace ModifierGroup)*  …  [Block | ErrorBlock]
 ```
 
-- **名字**：`Identifier`；写成全称（`@room.hotspot`）时是一个 `Path` token。名字之后必须是空白或行尾（HS1008）。
-- **参数部分**由名字决定。这是一个**固定的核心集合**，与插件无关：
+- **Name**: `Identifier`, or one `Path` token for a fully qualified name (`@room.hotspot`). Whitespace or end of line must follow the name (HS1008).
+- The name determines the **argument portion**. The following **fixed core set** is independent of plugins:
 
-| 指令 | 参数部分 |
+| Command | Argument portion |
 |---|---|
-| `if` `elif` `match` | 一个表达式节点（§6） |
-| `set` | `Assignment` 或 `CallStatement`（§3.3） |
-| `for` | `ForClause`：`Identifier Whitespace Keyword("in") Whitespace 表达式` |
-| 其他所有指令 | `Arguments`（§4.1），没有参数时为零长度节点 |
+| `if` `elif` `match` | One expression node (§6) |
+| `set` | `Assignment` or `CallStatement` (§3.3) |
+| `for` | `ForClause`: `Identifier Whitespace Keyword("in") Whitespace expression` |
+| All other commands | `Arguments` (§4.1), a zero-length node when no arguments are present |
 
-- 修饰符组的识别见 §4.4。
-- 指令行总是可以拥有 `Block`；块体是否被允许、允许什么内容，由绑定阶段按 schema 判断。
+- See §4.4 for modifier group recognition.
+- A command line can always own a `Block`. Binding uses the schema to determine whether a body is allowed and what it may contain.
 
 ### 3.3 `StateLine`
 
@@ -95,129 +95,129 @@ SourceFile
 "$"  Whitespace?  (Assignment | CallStatement)  …
 ```
 
-- `Assignment`：`目标 Whitespace? Operator Whitespace? 表达式`，运算符为 `=` `+=` `-=` `*=` `/=`。目标不是 `IdentifierExpression` / `MemberExpression` / `IndexExpression` 时报 HS1008，但节点形状不变。
-- `CallStatement`：只有一个 `CallExpression` 子节点（`$ give("灯泡")`）。既不是赋值也不是调用时，仍然产生 `CallStatement`，内含解析到的表达式，并报 HS1008。
-- `$` 行没有修饰符，不能拥有块。
+- `Assignment` has the shape `target Whitespace? Operator Whitespace? expression`, with operator `=` `+=` `-=` `*=` `/=`. A target other than `IdentifierExpression` / `MemberExpression` / `IndexExpression` reports HS1008 without changing the node shape.
+- `CallStatement` contains a single `CallExpression` child (`$ give("light bulb")`). If the statement is neither an assignment nor a call, the parser still produces a `CallStatement` containing the parsed expression and reports HS1008.
+- `$` lines accept neither modifiers nor a block.
 
 ### 3.4 `JumpLine`
 
 ```
-"->"  Whitespace?  目标  (Whitespace ModifierGroup)*  …
+"->"  Whitespace?  target  (Whitespace ModifierGroup)*  …
 ```
 
-目标是以下之一：
+The target is one of the following:
 
-- `Value`，内含 `Identifier`（`walk_home`）或不含 `/` 的 `Path`（`.penalty`、`trial_start.penalty`）；
-- `ExpressionValue`（`$(v.script + ".let_in")`）。
+- `Value` containing `Identifier` (`walk_home`) or a `Path` without `/` (`.penalty`, `trial_start.penalty`).
+- `ExpressionValue` (`$(v.script + ".let_in")`).
 
-其他形式报 HS1008，节点照常保留。跳转行不能拥有块。
+Other forms report HS1008 and retain the node. Jump lines cannot own blocks.
 
 ### 3.5 `ListItem`
 
 ```
-"-"  Whitespace  内容  (Whitespace ModifierGroup)*  …  [Block]
+"-"  Whitespace  content  (Whitespace ModifierGroup)*  …  [Block]
 ```
 
-- **内容**默认是文本内容（§7），例如选项文字。
-- **直接所属指令是 `@match` 时**，内容是一个值（§4.2），例如 `- "lent"`、`- 3`、`- *`。这里的值不能是列表：行尾前面有空白的 `[…]` 总是修饰符组（§4.4）。
-- 列表项可以拥有块；块为空等于什么都不做。
+- **Content** defaults to text content (§7), such as option text.
+- **When the directly enclosing command is `@match`**, the content is a value (§4.2), such as `- "lent"`, `- 3`, or `- *`. This value cannot be a list: a trailing `[…]` preceded by whitespace is always a modifier group (§4.4).
+- A list item may own a block. An empty block does nothing.
 
-### 3.6 `TextLine` 与 `SpeakerBlock`
+### 3.6 `TextLine` and `SpeakerBlock`
 
 ```
-TextLine      =  [SpeakerPrefix Whitespace?]  文本内容  [Whitespace]  Newline?
+TextLine      =  [SpeakerPrefix Whitespace?]  text content  [Whitespace]  Newline?
 SpeakerBlock  =  SpeakerPrefix  [Whitespace]  Newline?  Block
 ```
 
-- 任何不以符号开头的行都是 `TextLine`。冒号前的部分符合 `SpeakerPrefix` 语法时产生该节点，**无论说话人是否是已定义的角色**（C4.2：候选台词）。
-- `SpeakerPrefix` 之后只有空白、并且下一行更深时，这一行的种类变为 `SpeakerBlock`。只有 `hina:` 而没有更深的后续行时，它仍是 `TextLine`（文本内容为空），由降解阶段报错。
-- 文本行中间的 `//` 是普通文字，文本行**没有**行尾注释。行尾空白是一个单独的 `Whitespace` token，不属于 `Text`。
-- 文本行不能拥有块：更深的后续行进入 `ErrorBlock`（HS1004）。
+- Any line without a leading symbol is a `TextLine`. If the portion before the colon matches `SpeakerPrefix` syntax, it produces that node **regardless of whether the speaker is a defined character** (a candidate dialogue line).
+- If only whitespace follows `SpeakerPrefix` and the next line is indented more deeply, the line becomes a `SpeakerBlock`. A lone `hina:` without a deeper following line remains a `TextLine` with empty text content. Lowering reports the error.
+- Inside a text line, `//` is ordinary text. Text lines have **no** trailing comments. Trailing whitespace forms a separate `Whitespace` token outside `Text`.
+- Text lines cannot own blocks. Subsequent deeper lines go into `ErrorBlock` (HS1004).
 
-### 3.7 `BlockLine`（说话人块内的行）
-
-```
-[Whitespace 缩进]  [BlockPrefix Whitespace]  文本内容  [Whitespace]  Newline?
-```
-
-- `SpeakerBlock` 的 `Block` 中，除空行和注释行以外的每一行都是 `BlockLine`，**不再按行首符号分类**：`@show` 在这里是台词文字（由 lint 提示疑似漏写）。
-- 以 `//` 开头的整行仍然是 `CommentLine`（§3.10）。需要以 `//` 开头的台词写成 `\//`。
-- `BlockPrefix`：一个或多个 `Attribute` / `Action`，彼此以空白分隔，**必须以空白结束**才算前缀（`.blush 是我` 有前缀；`.5 秒` 没有）。
-- `BlockLine` 不能拥有块。
-
-### 3.8 `EscapedLine` 与 `PropertyLine`
+### 3.7 `BlockLine` (lines inside a speaker block)
 
 ```
-EscapedLine   =  Escape("\")  文本内容  …
-PropertyLine  =  Identifier  Whitespace?  "="  Whitespace?  属性值  …
+[Whitespace indentation]  [BlockPrefix Whitespace]  text content  [Whitespace]  Newline?
 ```
 
-- `EscapedLine` 的首个 `\` 是单独的 `Escape` token，其余部分按文本内容解析。
-- `PropertyLine` **只**出现在指令行直接拥有的 `Block` 中（列表项的块里，`k=v` 是普通文本），判定为 `标识符 =`（`==` 不算）。
-- 属性值：直接所属指令是 `@state` / `@persistent` 时是表达式（§6），否则是值（§4.2）。
-- 属性行没有修饰符，不能拥有块。
+- Inside a `SpeakerBlock`'s `Block`, every line except blank and comment lines is a `BlockLine`, **without reclassification by leading symbol**. Here `@show` is dialogue text (lint flags a possible omission).
+- A whole line starting with `//` is still a `CommentLine` (§3.10). Write dialogue starting with `//` as `\//`.
+- `BlockPrefix` contains one or more `Attribute` / `Action` separated by whitespace. It **must end in whitespace** to count as a prefix (`.blush It's me` has a prefix, while `.5 seconds` does not).
+- `BlockLine` cannot own a block.
 
-### 3.9 `RawBlock` 与 `FenceLine`
+### 3.8 `EscapedLine` and `PropertyLine`
+
+```
+EscapedLine   =  Escape("\")  text content  …
+PropertyLine  =  Identifier  Whitespace?  "="  Whitespace?  property value  …
+```
+
+- The first `\` in an `EscapedLine` is a separate `Escape` token. The rest parses as text content.
+- `PropertyLine` appears **only** in a `Block` directly owned by a command line (in a list item's block, `k=v` is ordinary text). It matches `identifier =` (`==` does not qualify).
+- A property value is an expression (§6) when the directly enclosing command is `@state` / `@persistent`. Otherwise it is a value (§4.2).
+- Property lines accept neither modifiers nor a block.
+
+### 3.9 `RawBlock` and `FenceLine`
 
 ```
 RawBlock   =  FenceLine  RawText*  FenceLine?
-FenceLine  =  [Whitespace]  Punctuation("```")  [RawText 信息串]  [Newline]
+FenceLine  =  [Whitespace]  Punctuation("```")  [RawText info string]  [Newline]
 ```
 
-- 以 ```` ``` ```` 开头的行开启原始文本块；块内每个物理行是**一个** `RawText` token，**包含**它的缩进和换行，不做任何分类、诊断或缩进检查。
-- 结束围栏必须与开启围栏**同一列**，且该行只有 ```` ``` ```` 和 ASCII 空白。遇到比开启围栏更浅的非空行、或到达文件末尾时，块在此结束并报 HS1006。
-- `RawBlock` 是语句级元素，通常是指令 `Block` 的唯一内容。出现在指令块体以外时报 HS1007，但结构相同。
-- 去掉内容的公共缩进（以开启围栏所在列为准）是降解阶段的工作，不是 CST 的。
+- A line starting with ```` ``` ```` opens a raw text block. Each physical line inside is **one** `RawText` token **including** indentation and newline. It undergoes no classification, diagnostics, or indentation checks.
+- The closing fence must be in **the same column** as the opening fence and contain only ```` ``` ```` and ASCII whitespace. A shallower nonblank line or end of file ends the block and reports HS1006.
+- `RawBlock` is a statement-level element, usually the only content of a command's `Block`. If it occurs outside a command body, it reports HS1007 with the same structure.
+- Lowering removes the common indentation of the content (based on the opening fence's column). The CST preserves it.
 
-### 3.10 `CommentLine` 与 `BlankLine`
+### 3.10 `CommentLine` and `BlankLine`
 
 ```
 CommentLine  =  [Whitespace]  Comment  [Newline]
 BlankLine    =  [Whitespace]  [Newline]
 ```
 
-- `CommentLine` 和 `BlankLine` 是**琐碎行**：它们从不拥有块，也不影响其他行的归属。归属规则见 §8。
+- `CommentLine` and `BlankLine` are **trivia lines**. They never own blocks or affect ownership of other lines. See §8 for ownership rules.
 
-### 3.11 `Block` 与 `ErrorBlock`
+### 3.11 `Block` and `ErrorBlock`
 
-- 子元素都是语句级元素，第一个子元素从某个物理行的行首开始。
-- `Block`：所有者是允许拥有块的行（`CommandLine`、`ListItem`、`SpeakerBlock`）。
-- `ErrorBlock`：所有者不允许拥有块（文本、标签、跳转、`$`、属性、`BlockLine`），或者文件开头 / 段落开头就出现了缩进。报 HS1004，内容照常解析，便于编辑器继续显示。
+- All children are statement-level elements. The first child begins at the start of a physical line.
+- `Block` has an owner that permits a block (`CommandLine`, `ListItem`, `SpeakerBlock`).
+- `ErrorBlock` has an owner that forbids blocks (text, label, jump, `$`, property, `BlockLine`), or occurs when the file or section begins with indentation. It reports HS1004 and parses its content normally so the editor can still display it.
 
 ---
 
-## 4. 行内结构：参数、值、前缀、修饰符
+## 4. Inline structure: arguments, values, prefixes, and modifiers
 
 ### 4.1 `Arguments`
 
-元素之间以 `Whitespace` 分隔，每个元素是以下之一：
+Elements are separated by `Whitespace`. Each element is one of the following:
 
-| 节点 | 形状 | 例子 |
+| Node | Shape | Examples |
 |---|---|---|
-| 值节点（§4.2） | | `hina.smile`、`1.3`、`fade(1s)` |
-| `NamedArgument` | `Identifier Operator("=") 值`，`=` 两侧**不能**有空白（HS1008） | `timer=180s` |
-| `PrepositionArgument` | `Keyword(介词) Whitespace 值` | `with fade(1s)`、`as result` |
+| Value node (§4.2) | | `hina.smile`, `1.3`, `fade(1s)` |
+| `NamedArgument` | `Identifier Operator("=") value`, with **no** whitespace on either side of `=` (HS1008) | `timer=180s` |
+| `PrepositionArgument` | `Keyword(preposition) Whitespace value` | `with fade(1s)`, `as result` |
 
-- 介词是固定集合：`at with to on as from in`，后面跟空白或位于行尾（位于行尾时缺少值，报 HS1008）。
-- **标志**（`loop`、`wait`）在 CST 中就是只含 `Identifier` 的 `Value`；它是标志还是位置参数，由绑定阶段按 schema 决定。
-- 无法继续解析时，剩余内容收进末尾的 `Error`（HS1011）。
+- Prepositions form a fixed set: `at with to on as from in`, followed by whitespace or end of line (end of line leaves a missing value and reports HS1008).
+- A **flag** (`loop`, `wait`) is a `Value` containing only an `Identifier` in the CST. Binding uses the schema to distinguish flags from positional arguments.
+- If parsing cannot continue, the remainder goes into a final `Error` (HS1011).
 
-### 4.2 值节点
+### 4.2 Value nodes
 
-| 节点 | 子元素 |
+| Node | Children |
 |---|---|
-| `Value` | 恰好一个：`Identifier` / `Path` / `Number` / `Duration` / `Color` / `Operator("*")` token，或一个 `StringValue` 节点 |
-| `StringValue` | `Quote  文本内容  Quote?`（未闭合时报 HS1009） |
-| `ListValue` | `"[" (值 ("," 值)*)? "]"` |
-| `CallValue` | `(Identifier \| Path) "(" (值 ("," 值)*)? ")"` |
-| `ExpressionValue` | `"$(" 表达式 ")"` |
-| `Error` | 无法识别的值；最多吞掉一个字符以保证前进 |
+| `Value` | Exactly one `Identifier` / `Path` / `Number` / `Duration` / `Color` / `Operator("*")` token or one `StringValue` node |
+| `StringValue` | `Quote  text content  Quote?` (unclosed quotes report HS1009) |
+| `ListValue` | `"[" (value ("," value)*)? "]"` |
+| `CallValue` | `(Identifier \| Path) "(" (value ("," value)*)? ")"` |
+| `ExpressionValue` | `"$(" expression ")"` |
+| `Error` | Unrecognized value. Consumes at most one character to ensure progress. |
 
-- `Path`：含 `.` 或 `/` 的点分 / 斜杠标识符，可以以 `.` 开头（`bgm/afterschool`、`hina.uniform.shy`、`.penalty`）。
-- `Number` 可以带负号；`Duration` 是带 `s` / `ms` 后缀的数字；`Color` 是 `#rgb` / `#rrggbb`。
-- 字符串只能用双引号；单引号字符串报 HS1011，内容收进 `Unknown`。
+- `Path` is a dot- or slash-separated identifier containing `.` or `/`, optionally starting with `.` (`bgm/afterschool`, `hina.uniform.shy`, `.penalty`).
+- `Number` may have a minus sign. `Duration` is a number with suffix `s` / `ms`. `Color` is `#rgb` / `#rrggbb`.
+- Strings require double quotes. A single-quoted string reports HS1011 and its contents go into `Unknown`.
 
-### 4.3 说话人前缀
+### 4.3 Speaker prefix
 
 ```
 SpeakerPrefix  =  (Identifier | StringValue)  Attribute*
@@ -228,319 +228,319 @@ Action         =  "~"  (Value | CallValue | Error)
 BlockPrefix    =  (Attribute | Action)  (Whitespace (Attribute | Action))*
 ```
 
-- 前缀是**投机解析**的：整个前缀匹配成功才提交，否则这一行从头按纯文本解析，不留下任何诊断。
-- `Action` 之前必须有空白（`hina~jump:` 不是前缀）。动作名只能是标识符：`Value` 中只有 `Identifier`，`CallValue` 的名字也只能是 `Identifier`。
-- `as` 之后的空白只认 ASCII 空格和 Tab。
+- Prefix parsing is **speculative**. Commit only if the entire prefix matches. Otherwise reparse the line from the start as plain text and discard all diagnostics from the attempt.
+- Whitespace is required before `Action` (`hina~jump:` is not a prefix). Motion names must be identifiers: `Value` contains only `Identifier`, and the name in `CallValue` must also be `Identifier`.
+- Only ASCII space and tab count as whitespace after `as`.
 
 ### 4.4 `ModifierGroup`
 
 ```
-"["  Whitespace?  Identifier  [Whitespace 表达式]  Whitespace?  "]"
+"["  Whitespace?  Identifier  [Whitespace expression]  Whitespace?  "]"
 ```
 
-- 只在 `CommandLine`、`ListItem`、`JumpLine` 上识别：**从行尾（去掉注释和行尾空白后）往前**，连续的、前面有空白的顶层 `[…]` 组都是修饰符组（C4.2）。
-- 因此 `@if list[0]` 中的 `[0]` 是表达式的一部分，`- 选项 [if x]` 中的 `[if x]` 是修饰符组；列表项文字需要以方括号结尾时写成 `\[…]`。
-- 修饰符名是否存在、是否允许出现在这里，由绑定阶段判断（C4.3）。
+- Recognized only on `CommandLine`, `ListItem`, and `JumpLine`. **Scan backward from the end of the line after removing the comment and trailing whitespace.** Consecutive top-level `[…]` groups preceded by whitespace are modifier groups.
+- Thus `[0]` in `@if list[0]` is part of the expression, while `[if x]` in `- Option [if x]` is a modifier group. To end list item text with square brackets, write `\[…]`.
+- Binding checks whether a modifier name exists and is allowed at this position.
 
 ---
 
-## 5. 依赖指令名的语法
+## 5. Syntax that depends on command names
 
-解析器只在以下位置看指令名，而且只看**直接所属**的那一条指令（`Block` 的所有者）。这些名字都是核心指令，不能由插件提供，因此不违反 I2。
+The parser reads command names only in the following positions and looks only at the **directly enclosing** command (the owner of `Block`). These names belong to core commands and cannot be supplied by plugins, preserving I2.
 
-| 位置 | 名字 | 效果 |
+| Position | Names | Effect |
 |---|---|---|
-| 指令行的参数部分 | `if` `elif` `match` `set` `for` | §3.2 |
-| `PropertyLine` 的值 | `state` `persistent` | 表达式而不是值 |
-| `ListItem` 的内容 | `match` | 值而不是文本 |
+| Argument portion of a command line | `if` `elif` `match` `set` `for` | §3.2 |
+| Value of `PropertyLine` | `state` `persistent` | Expression instead of value |
+| Content of `ListItem` | `match` | Value instead of text |
 
-写成全称（`@core.if`）时不触发这些规则：核心指令没有全称。
+Fully qualified names (`@core.if`) do not trigger these rules. Core commands have no fully qualified names.
 
 ---
 
-## 6. 表达式
+## 6. Expressions
 
-| 节点 | 形状 |
+| Node | Shape |
 |---|---|
-| `LiteralExpression` | `Number`、`StringValue`、或 `Keyword`（`true` `false` `null`） |
+| `LiteralExpression` | `Number`, `StringValue`, or `Keyword` (`true` `false` `null`) |
 | `IdentifierExpression` | `Identifier` |
-| `UnaryExpression` | `Operator("!" \| "-" \| "not")  表达式` |
-| `BinaryExpression` | `表达式  Operator  表达式` |
-| `ConditionalExpression` | `表达式 "?" 表达式 ":" 表达式` |
-| `ParenthesizedExpression` | `"(" 表达式 ")"` |
-| `ArrayExpression` | `"[" (表达式 ("," 表达式)*)? "]"` |
+| `UnaryExpression` | `Operator("!" \| "-" \| "not")  expression` |
+| `BinaryExpression` | `expression  Operator  expression` |
+| `ConditionalExpression` | `expression "?" expression ":" expression` |
+| `ParenthesizedExpression` | `"(" expression ")"` |
+| `ArrayExpression` | `"[" (expression ("," expression)*)? "]"` |
 | `ObjectExpression` | `"{" (ObjectProperty ("," ObjectProperty)*)? "}"` |
-| `ObjectProperty` | `(Identifier \| StringValue) ":" 表达式` |
-| `MemberExpression` | `表达式 "." Identifier` |
-| `IndexExpression` | `表达式 "[" 表达式 "]"` |
-| `CallExpression` | `表达式 "(" (表达式 ("," 表达式)*)? ")"` |
-| `Error` | 无法识别的操作数 |
+| `ObjectProperty` | `(Identifier \| StringValue) ":" expression` |
+| `MemberExpression` | `expression "." Identifier` |
+| `IndexExpression` | `expression "[" expression "]"` |
+| `CallExpression` | `expression "(" (expression ("," expression)*)? ")"` |
+| `Error` | Unrecognized operand |
 
-- 二元运算符的优先级从低到高：`?? || or` < `&& and` < `== !=` < `< <= > >= in` < `+ -` < `* / %`；全部左结合。三元运算符最低，右结合。
-- `??` 与 `&& || and or` 不加括号混用时报 HS1014，树的形状照常按优先级构造。
-- 括号保留为 `ParenthesizedExpression`；`and` / `or` / `not` 保留原写法。规范化（例如 `and` → `&&`）是降解阶段的工作。
-- 表达式中的字符串仍然是 `StringValue`；其中出现的文内标签由降解阶段报错。
+- Binary operators in ascending precedence: `?? || or` < `&& and` < `== !=` < `< <= > >= in` < `+ -` < `* / %`. All associate to the left. The ternary operator has the lowest precedence and associates to the right.
+- Mixing `??` and `&& || and or` without parentheses reports HS1014. The tree still follows precedence.
+- Parentheses remain `ParenthesizedExpression`. `and` / `or` / `not` retain their spelling. Lowering handles normalization (for example, `and` → `&&`).
+- Strings in expressions are still `StringValue`. Lowering reports inline tags inside them as errors.
 
-### 6.1 函数 schema 与效果绑定
+### 6.1 Function schemas and effect binding
 
-`FunctionSchema` 包含 `minArgs: number`、`maxArgs?: number` 与 `effect?: 'read' | 'random' | 'write'`；省略 `effect` 按 `read`。内置 `random`、`randint`、`pick` 声明为 `random`，其他内置函数为 `read`。插件收集保留 `effect`，`createRegistry` 通过 `registry.problems` 的 HS2145 报告非法效果值；此项不校验其他函数 schema 字段。
+`FunctionSchema` includes `minArgs: number`, `maxArgs?: number`, and `effect?: 'read' | 'random' | 'write'`. Omitting `effect` implies `read`. Built-ins `random`, `randint`, and `pick` declare `random`. Other built-ins declare `read`. Plugin collection preserves `effect`, and `createRegistry` reports invalid effects through HS2145 in `registry.problems`. This check does not validate other function schema fields.
 
-绑定器允许独立调用语句（无 target 的 `core.set`）最外层调用 `write` 函数；其参数及其他表达式不允许 `write`。`IRValue` 标为 `reactive: true` 的表达式只允许 `read`，包含嵌套和未执行分支中的调用。`@when` 尚未实现，后续复用响应式检查。文本值的插值、标签参数、动作参数、内联指令参数和文字列表项同样只允许 `read`，由同一个表达式位置检查报告 HS2220；`text` 参数的 `$(…)` 写法也受此约束。效果不会写入 IR，不改变执行签名或锁文件。
+Only the outermost call of a standalone call statement (`core.set` without a target) may invoke a `write` function. Its arguments and all other expressions disallow `write`. Expressions marked `reactive: true` in `IRValue` allow only `read`, including nested calls and calls in unevaluated branches. `@when` is unimplemented and will reuse reactive checks. Interpolations in text values, tag arguments, motion arguments, inline command arguments, and text list items likewise allow only `read`. The same expression-position check reports HS2220. This also applies to the `$(…)` spelling of a `text` argument. Effects never enter IR or change execution signatures or lock files.
 
-`ArgSchema.default?: JsonValue` 为运行时补齐的 JSON 默认值，`CommandSchema.waits?: boolean` 为默认动效等待标志，`foreground?: boolean` / `yieldable?: boolean` 为前台指令与可让出停靠标志；这些字段不写入 IR。`createRegistry` 通过现有 `registry.problems` 报告非法默认值（HS2146）和非布尔 waits/foreground/yieldable（HS2147，消息包含字段名），包含嵌套参数、事件、标签与返回 schema 的默认值。
+`ArgSchema.default?: JsonValue` is the JSON default supplied by the runtime, `CommandSchema.waits?: boolean` flags default effect waiting, and `foreground?: boolean` / `yieldable?: boolean` flag foreground commands and yieldable parks. None enter IR. `createRegistry` reports invalid defaults (HS2146) and non-boolean waits/foreground/yieldable (HS2147, with the field name) through the existing `registry.problems`. Default validation includes nested parameters, events, tags, and return schemas.
 
-公共导出 `textArguments(schema): Set<string>` 是执行签名、文本哈希与 VM 参数保存分区共用的分类。测试环境通过专用 `@hoshigraph/script/testing` 导出 `samplePlugins`、`sampleCharacters`、`testEnvironment`，不进入主入口。
+Public export `textArguments(schema): Set<string>` supplies the classification shared by execution signatures, text hashes, and VM argument save partitioning. The dedicated test entry `@hoshigraph/script/testing` exports `samplePlugins`, `sampleCharacters`, and `testEnvironment` outside the main entry.
 
-`IRProgram` 的程序级字段为 `version`、`files`、`labels`、`state`、`persistent`、`data`、`plugins`、`renames`。`compile()` 将输入锁文件的 `labelRenames` 按迁移收集顺序去重写入 `renames`，无记录时为 `[]`。公共纯函数 `renameLabel(name, exists, renames): string` 与类型 `LabelRename` 供 ID 迁移及 VM 共用；改名规则见 D122、C5。
+The program-level fields of `IRProgram` are `version`, `files`, `labels`, `state`, `persistent`, `data`, `plugins`, and `renames`. `compile()` deduplicates input lock file `labelRenames` in migration collection order and writes them to `renames`, or `[]` when empty. Public pure function `renameLabel(name, exists, renames): string` and type `LabelRename` are shared by ID migration and the VM.
 
-公共导出 `canonicalJson(value: JsonValue): string` 复用现有规范 JSON 实现，供运行时文字转换使用。`fnv1a64(text: string): string` 是签名、ID 与运行时结构哈希共用的 UTF-8 FNV-1a64 实现，返回 16 位十六进制字符串。`jsonErrorPath(value: unknown): string | null` 返回首个非法 JSON 值的 JSON 指针（空字符串代表根，null 代表合法），与 `isJsonValue` 共用不执行访问器或 toJSON 的遍历。
+Public export `canonicalJson(value: JsonValue): string` reuses the existing canonical JSON implementation for runtime text conversion. `fnv1a64(text: string): string` is the UTF-8 FNV-1a64 implementation shared by signatures, IDs, and runtime structural hashes. It returns a 16-digit hexadecimal string. `jsonErrorPath(value: unknown): string | null` returns the JSON pointer to the first invalid JSON value (empty string for the root, null for valid input). It shares a traversal with `isJsonValue` that never invokes accessors or toJSON.
 
 ---
 
-## 7. 文本内容与文内标签
+## 7. Text content and inline tags
 
-文本内容出现在 `TextLine`、`BlockLine`、`EscapedLine`、默认的 `ListItem`、以及每个 `StringValue` 中，是以下元素的序列：
+Text content appears in `TextLine`, `BlockLine`, `EscapedLine`, the default form of `ListItem`, and every `StringValue`. It is a sequence of the following elements:
 
-| 元素 | 形状 |
+| Element | Shape |
 |---|---|
-| `Text` token | 连续的普通字符 |
-| `Escape` token | `\` 加一个字符，或 `{{` / `}}` |
-| `InlineTag` | `"{" Identifier ["=" Whitespace? 值] "}"`，例如 `{w=0.5}`、`{ruby=ひな}` |
+| `Text` token | Consecutive ordinary characters |
+| `Escape` token | `\` followed by one character, or `{{` / `}}` |
+| `InlineTag` | `"{" Identifier ["=" Whitespace? value] "}"`, for example `{w=0.5}`, `{ruby=ひな}` |
 | `ClosingTag` | `"{" "/" Identifier "}"` |
-| `Interpolation` | `"{" "$" Whitespace? 表达式 "}"` |
+| `Interpolation` | `"{" "$" Whitespace? expression "}"` |
 | `InlineAction` | `"{" "~" (Value \| CallValue) "}"` |
-| `InlineCommand` | `"{" "@" 名字 Whitespace Arguments "}"`（名字规则同 §3.2） |
+| `InlineCommand` | `"{" "@" name Whitespace Arguments "}"` (same name rules as §3.2) |
 
-- 标签的边界先于内容确定：`{` 到与之配对的 `}` 为止，期间计入嵌套的 `{}`，跳过引号和转义。找不到配对的 `}` 时，`{` 作为 `Text` 保留并报 HS1010。
-- 成对标签是否配对、标签名是否存在，由降解 / 绑定阶段判断；CST 只记录开、闭标签本身。
-- 转义保持未解码的原文。
+- Determine tag boundaries before parsing content. Scan from `{` to its matching `}`, counting nested `{}` and skipping quoted text and escapes. If no matching `}` exists, retain `{` as `Text` and report HS1010.
+- Lowering / binding checks tag pairing and name existence. The CST records only the opening and closing tags themselves.
+- Escapes retain their undecoded source text.
 
 ---
 
-## 8. 琐碎内容的归属
+## 8. Trivia ownership
 
-这一节决定注释、空行、空白落在树的哪个位置。编辑器在卡片模式下依赖它保留注释，格式化器依赖它输出稳定的结果。
+This section determines where comments, blank lines, and whitespace belong in the tree. The editor relies on it to preserve comments in card mode, and the formatter uses it for stable output.
 
-### 8.1 行内空白与注释
+### 8.1 Inline whitespace and comments
 
-- 缩进：所在行节点的第一个 token。
-- 行内空白：相邻兄弟之间的 `Whitespace` token，归属于同时包含两侧的最小节点（I6）。
-- 行尾注释：所在行节点的子元素，位于内容和修饰符之后、`Newline` 之前。
-- BOM：`SourceFile` 的第一个子元素。
+- Indentation is the first token of its line node.
+- Inline whitespace is a `Whitespace` token between adjacent siblings, owned by the smallest node containing both sides (I6).
+- A trailing comment belongs to its line node, after content and modifiers and before `Newline`.
+- The BOM is the first child of `SourceFile`.
 
-### 8.2 代码行、注释行与空行
+### 8.2 Code lines, comment lines, and blank lines
 
-把物理行分成三类：**代码行**（除注释行、空行以外的所有行）、**注释行**、**空行**。只有代码行决定块结构：
+Physical lines fall into three categories: **code lines** (all lines other than comments and blanks), **comment lines**, and **blank lines**. Only code lines determine block structure:
 
-1. 代码行按缩进栈归属：比当前块深则在前一个代码行上开块，回退则出栈；回退到栈中不存在的列时，恢复到最近的较浅一层并报 HS1003。
-2. 注释行和空行**从不**开块、出栈或报缩进错误（HS1003 / HS1004），也不会成为"前一个代码行"。
-3. 设注释行之后的第一个代码行为 *N*（没有则视为文件末尾，列为 0）：
-   - 如果 *N* 会在前一个代码行上开一个新块，这个块**提前打开**，注释行放进这个新块；
-   - 否则，注释行放进当前栈中**列不大于注释列的最深一层**，但不能浅于 *N* 将要落入的那一层（否则 *N* 会被打印到注释之前，破坏无损性）；
-   - 同一串琐碎行中，后一个注释的落点不能比前一个注释更深（否则它会被打印到前一个注释之前）。例如块之后先有列 0 注释、再有列 4 注释时，两者都落在列 0 的层级。
-4. 空行跟随它之后的第一个非空行（注释行或代码行）放置；文件末尾的空行留在当前段落层级。
+1. Code lines follow the indentation stack. Deeper indentation opens a block on the preceding code line. Dedenting pops the stack. If the target column is absent from the stack, recover to the nearest shallower level and report HS1003.
+2. Comment and blank lines **never** open blocks, pop the stack, or report indentation errors (HS1003 / HS1004). Neither counts as the preceding code line.
+3. Let *N* be the first code line after the comment, or end of file at column 0 if none follows:
+   - If *N* would open a new block on the preceding code line, **open that block early** and place the comment inside it.
+   - Otherwise place the comment at the **deepest stacked level whose column does not exceed the comment's column**, but no shallower than the level that will receive *N* (otherwise *N* would print before the comment, violating losslessness).
+   - Within a run of trivia lines, a later comment cannot land deeper than its predecessor (otherwise it would print first). For example, if a block is followed by comments in columns 0 and 4, both land at the column 0 level.
+4. Place each blank line with the next nonblank line, whether comment or code. Trailing blank lines at end of file remain at the current section level.
 
-举例：
+Example:
 
 ```
 @choice
-    - 相信
+    - Trust
         $ a += 1
-    // 选项之间的注释        → @choice 的 Block（列 4）
-  // 列 2 的注释             → 仍是 @choice 的 Block：下一行 @on 还在里面
+    // Comment between options   → @choice's Block (column 4)
+  // Comment in column 2       → still @choice's Block: the next @on is inside it
     @on timeout
         -> x
-    // 块尾注释              → @choice 的 Block
+    // End-of-block comment      → @choice's Block
 -> y
 
 @if x
-// 被注释掉的第一行          → @if 的 Block（提前打开）
+// Commented-out first line  → @if's Block (opened early)
     -> a
 ```
 
-### 8.3 段落前导琐碎
+### 8.3 Leading section trivia
 
-开启段落（`#` / `##`）时，段落层级末尾**紧挨着**标签的那串注释行（按 §8.2 落在段落层级的注释，不论所在的列），连同它们之前的空行，一起移入新段落，排在 `LabelLine` 之前。注释与标签之间隔着空行时，注释不移动，只移动空行。归属只取决于层级、不取决于列，所以格式化器按层级重排缩进后归属不变（§10.3）。
+When opening a section (`#` / `##`), move the run of section-level comment lines **immediately adjacent** to the label (as assigned by §8.2 regardless of column), together with the blank lines before them, into the new section before `LabelLine`. If blank lines separate the comments from the label, move only the blank lines. Ownership depends solely on level, so reindenting by level during formatting preserves ownership (§10.3).
 
 ```
 @end
-                             → GlobalSection(walk_home) 的前导
-// 回家路上                  → GlobalSection(walk_home) 的前导
+                             → Leading trivia of GlobalSection(walk_home)
+// On the way home           → Leading trivia of GlobalSection(walk_home)
 # walk_home
 ```
 
 ---
 
-## 9. 诊断
+## 9. Diagnostics
 
-解析器只报告语法诊断（HS1001–HS1014），代码与英文消息集中在 [src/diagnostics.ts](src/diagnostics.ts)。每个物理行上同一代码最多出现一次；投机解析失败时，期间产生的诊断全部撤销。带 `fix` 的诊断（全角符号、缩进字符）给出可以直接应用到原文的替换。
+The parser reports only syntax diagnostics (HS1001–HS1014). Codes and English messages are centralized in [src/diagnostics.ts](src/diagnostics.ts). Each code appears at most once per physical line. Failed speculative parsing retracts all diagnostics from the attempt. Diagnostics with `fix` (full-width symbols and indentation characters) supply a replacement directly applicable to the source.
 
-| 代码 | 含义 |
+| Code | Meaning |
 |---|---|
-| HS1001 | 行首全角符号 `＠ ＄ ＃ －`（附修正） |
-| HS1002 | 缩进中有 Tab 或 U+3000（附修正） |
-| HS1003 | 回退到不存在的缩进层级，或缩进宽度与推断值不符 |
-| HS1004 | 缩进的行没有可以拥有块的所有者 |
-| HS1005 | 缩进中的标签 |
-| HS1006 | 原始文本块没有结束围栏 |
-| HS1007 | 原始文本块不在指令块体内 |
-| HS1008 | 缺少必需的名字、值、操作数或分隔符 |
-| HS1009 | 字符串没有闭合 |
-| HS1010 | 文内标签没有闭合 |
-| HS1011 | 无法解析的行尾内容，或单引号字符串 |
-| HS1012 | 超过 128 层嵌套 |
-| HS1013 | 局部标签之前没有全局标签 |
-| HS1014 | `??` 与逻辑运算符不加括号混用 |
+| HS1001 | Full-width symbol `＠ ＄ ＃ －` at start of line (with fix) |
+| HS1002 | Tab or U+3000 in indentation (with fix) |
+| HS1003 | Dedent to a nonexistent level or indentation width differs from the inferred width |
+| HS1004 | Indented line has no owner that can contain a block |
+| HS1005 | Indented label |
+| HS1006 | Raw text block lacks a closing fence |
+| HS1007 | Raw text block outside a command body |
+| HS1008 | Missing required name, value, operand, or delimiter |
+| HS1009 | Unclosed string |
+| HS1010 | Unclosed inline tag |
+| HS1011 | Unparseable trailing content or single-quoted string |
+| HS1012 | Nesting exceeds 128 levels |
+| HS1013 | Local label without a preceding global label |
+| HS1014 | `??` mixed with logical operators without parentheses |
 
-### 9.1 函数效果诊断
+### 9.1 Function effect diagnostics
 
-| 代码 | 含义 | 位置 |
+| Code | Meaning | Location |
 |---|---|---|
-| HS2145 | 函数 schema 的 `effect` 不是 `read`、`random` 或 `write` | `registry.problems`，附插件名，无源码区间 |
-| HS2218 | `write` 函数未处于无目标调用语句的最外层 | 调用表达式 |
-| HS2146 | 参数 default 不是 JSON 值 | `registry.problems`，附插件名，无源码区间 |
-| HS2147 | 指令 waits/foreground/yieldable 不是布尔值 | `registry.problems`，附插件名，无源码区间 |
-| HS2148 | 插件函数与内置函数同名，跳过该注册 | `registry.problems`，附插件名，无源码区间 |
-| HS2220 | 文本表达式调用 `random` 或 `write` 函数 | 调用表达式 |
-| HS2219 | 响应式表达式调用 `random` 或 `write` 函数 | 调用表达式 |
+| HS2145 | Function schema `effect` is outside `read`, `random`, and `write` | `registry.problems`, with plugin name and no source range |
+| HS2218 | `write` function outside the outermost call of a targetless call statement | Call expression |
+| HS2146 | Parameter default is not a JSON value | `registry.problems`, with plugin name and no source range |
+| HS2147 | Command waits/foreground/yieldable is not boolean | `registry.problems`, with plugin name and no source range |
+| HS2148 | Plugin function shares a name with a built-in. Registration is skipped. | `registry.problems`, with plugin name and no source range |
+| HS2220 | Text expression calls a `random` or `write` function | Call expression |
+| HS2219 | Reactive expression calls a `random` or `write` function | Call expression |
 
-以上错误均阻止生成 `program`。响应式位置的写调用报告 HS2219，文本位置报告 HS2220，均不重复报告 HS2218。
+All these errors prevent `program` generation. Write calls in reactive positions report HS2219 and those in text positions report HS2220, without a duplicate HS2218.
 
 ---
 
-## 10. 格式化器
+## 10. Formatter
 
 ```ts
 import { format } from '@hoshigraph/script'
 
-const { text, diagnostics } = format(source)   // 纯函数，不接收插件、schema 或配置
-format(text).text === text                     // 幂等
+const { text, diagnostics } = format(source)   // Pure function. Takes no plugins, schemas, or configuration.
+format(text).text === text                     // Idempotent
 ```
 
-用户可见的规范形式见 docs/02 §12.2。本节是实现必须满足的规则。
+The formatter must satisfy the following rules.
 
-### 10.1 不变量
+### 10.1 Invariants
 
-| # | 规则 |
+| # | Rules |
 |---|---|
-| F1 | **只改空白**：输出与输入（经过 F3 的修正之后）相比，只有 `Whitespace`、`Newline`、`Bom` token、`BlankLine` 行、`RawText` 的前导空格可以不同；其他 token 的种类和文字逐个相同。 |
-| F2 | **结构不变**：输出重新解析后，与输入（经过 F3 的修正之后）的**结构指纹**相同。指纹是去掉 `Whitespace` / `Newline` / `Bom` token 与 `BlankLine` 节点之后的树，`RawText` 取相对于开启围栏所在列的内容（与降解的去缩进规则相同）。实现每次都做这个检查；不相同时返回原文和一个 HS4001 错误，不抛出。 |
-| F3 | **两种修正**：先应用解析器给出的 HS1001（行首全角符号）与 HS1002（缩进字符）修正，重新解析，再格式化。不应用其他任何修正。 |
-| F4 | **幂等**：`format(format(x).text).text === format(x).text`，对有语法错误的输入同样成立。 |
-| F5 | **永不抛出**，与插件无关；`diagnostics` 是输出文本的语法诊断（说明哪些行没有被格式化），加上可能的 HS4001。 |
+| F1 | **Whitespace changes only**: compared with the input after the F3 fixes, only `Whitespace`, `Newline`, and `Bom` tokens, `BlankLine` lines, and the leading spaces of `RawText` may differ. Every other token retains its kind and text. |
+| F2 | **Stable structure**: reparsing the output produces the same **structural fingerprint** as the input after the F3 fixes. The fingerprint is the tree without `Whitespace` / `Newline` / `Bom` tokens and `BlankLine` nodes. For `RawText`, it uses the content relative to the opening fence column (the same dedent rule as lowering). The implementation checks this every time. A mismatch returns the original text with an HS4001 error without throwing. |
+| F3 | **Two fixes**: first apply parser fixes for HS1001 (full-width line-start symbols) and HS1002 (indentation characters), then reparse and format. Apply no other fixes. |
+| F4 | **Idempotent**: `format(format(x).text).text === format(x).text` holds even for input with syntax errors. |
+| F5 | **Never throws** and is plugin-independent. `diagnostics` contains syntax diagnostics for the output text (indicating which lines were not formatted) plus a possible HS4001. |
 
-### 10.2 有语法错误时
+### 10.2 Handling syntax errors
 
-- **出错的行**（与任何一个错误诊断的区间相交的物理行）除缩进外原样保留，包括行尾空白：未闭合的字符串会吞到行尾，删掉行尾空白就改变了内容。
-- **缩进类错误** HS1003–HS1006 存在时，整个文件的缩进保持原样（F3 已经把 Tab 和全角空格换成了空格）：这时块结构本身不确定，按树重排缩进可能改变作者的意图。
-- 其他行照常格式化。块结构只由缩进决定（§8.2），行内容的错误不影响别的行归属，所以逐行处理是安全的。
+- **Lines with errors** (physical lines intersecting any error diagnostic's range) are preserved verbatim except for indentation, including trailing whitespace. An unclosed string consumes the rest of the line, so removing trailing spaces would change its contents.
+- When **indentation errors** HS1003–HS1006 occur, preserve indentation throughout the file (F3 has already replaced tabs and full-width spaces with spaces). The block structure is uncertain and reindenting from the tree could change the author's intent.
+- Format other lines normally. Only indentation determines block structure (§8.2), so a content error on one line does not affect ownership of other lines and per-line formatting is safe.
 
-### 10.3 缩进
+### 10.3 Indentation
 
-- 一行的**层级**是它外面 `Block` 的个数（缩进重排只在没有 HS1004 时进行，所以不会遇到 `ErrorBlock`）。缩进写成 `层级 × 4` 个空格。
-- 注释行按它在树中所属的块定层级：§8.2 的归属规则保证，按层级重排后重新解析，注释仍落在同一个块里。
-- 空行不写缩进。
-- 原始文本块：围栏行按层级缩进，结束围栏与开启围栏同列；内容行整体平移同样的列数 Δ。Δ < 0 时，非空的内容行开头至少有 |Δ| 个空格（否则它会结束原始文本块）；只含空白的内容行原样保留。内容行的其余部分（包括行尾空白）一律不动。如果某个非空内容行开头不足 |Δ| 个 ASCII 空格，这个原始文本块连同围栏保持原来的列。
+- A line's **level** is the number of enclosing `Block` nodes (reindentation runs only without HS1004, so it never encounters `ErrorBlock`). Indent with `level × 4` spaces.
+- A comment line takes the level of its owning block in the tree. The §8.2 rules ensure the comment remains in the same block after reindentation and reparsing.
+- Blank lines have no indentation.
+- In raw text blocks, indent fence lines by level and align the closing fence with the opening fence. Shift content lines by the same column delta Δ. When Δ < 0, nonblank content lines have at least |Δ| leading spaces (otherwise they would end the block). Preserve whitespace-only content lines verbatim. Leave the rest of every content line intact, including trailing whitespace. If any nonblank content line has fewer than |Δ| leading ASCII spaces, keep the entire raw text block and its fences at their original columns.
 
-### 10.4 空行与换行
+### 10.4 Blank lines and newlines
 
-- 换行符一律写成 `\n`（包括原始文本块内）；删除 BOM；文件末尾恰好一个换行，空文件保持为空。
-- 删除文件开头的空行、文件末尾的空行、以及作为块的第一批子元素的空行（§8.2 第 4 条：空行跟随其后的第一个非空行归属）。
-- 连续的空行：顶层（层级 0）最多保留 2 行，块内最多保留 1 行。格式化器从不插入空行。
+- Use `\n` for all newlines (including inside raw text blocks). Remove the BOM. End the file with exactly one newline, leaving an empty file empty.
+- Remove blank lines at the start and end of the file and blank lines that are the first children of a block (§8.2 rule 4: blank lines belong with the next nonblank line).
+- Keep at most two consecutive blank lines at the top level (level 0) and one inside a block. The formatter never inserts blank lines.
 
-### 10.5 行内空白
+### 10.5 Inline whitespace
 
-规则按节点定义，适用于没有错误的行；任何规则都只替换、插入或删除两个 token 之间的 `Whitespace`。
+Rules are defined per node and apply to error-free lines. Each rule only replaces, inserts, or deletes `Whitespace` between two tokens.
 
-| 位置 | 规则 |
+| Position | Rule |
 |---|---|
-| 行尾 | 删除行尾的 `Whitespace`（行尾注释之后不会有空白：注释到行尾为止） |
-| 行尾注释之前 | 原样保留（便于对齐） |
-| `$`、`->`、`-`、`#` / `##` 之后 | 恰好一个空格 |
-| `CommandLine` | 名字与参数部分之间一个空格；`Arguments` 的元素之间一个空格；`PrepositionArgument` 的介词与值之间一个空格 |
-| `ModifierGroup` | 每组之前一个空格；`[` 之后、`]` 之前无空白；名字与表达式之间一个空格 |
-| `PropertyLine` | 直接所属指令是 `@state` / `@persistent` 时 `=` 两侧各一个空格，否则无空白 |
-| `ForClause` | 各成分之间一个空格 |
-| `Assignment`、`BinaryExpression`、`ConditionalExpression` | 运算符两侧各一个空格 |
-| `UnaryExpression` | `not` 之后一个空格；`!`、`-` 之后有空白时规范为一个空格，没有时不加（删除会让 `- 1` 变成数字字面量 `-1`，改变结构） |
-| 括号类：`ParenthesizedExpression`、`CallExpression`、`IndexExpression`、`ArrayExpression`、`CallValue`、`ListValue`、`ExpressionValue`、`ParameterList` | 开括号之后、闭括号之前无空白；名字与 `(` 之间无空白 |
-| `ObjectExpression` | 非空时 `{` 之后、`}` 之前各一个空格，`ObjectProperty` 的 `:` 之前无空白、之后一个空格；空对象写成 `{}` |
-| 逗号（所有列表） | 逗号之前无空白；之后原来有空白时规范为一个空格，没有时不加 |
-| `SpeakerPrefix` | `Attribute` 紧贴前一个成分；`DisplayName`、每个 `Action` 之前一个空格；`as` 之后一个空格；冒号之前无空白 |
-| 说话人前缀之后 | `:` 之后一个空格，`：` 之后无空白；`SpeakerBlock` 的冒号之后到行尾无空白 |
-| `BlockPrefix` | 元素之间一个空格，与台词之间一个空格 |
-| `InlineTag` / `Interpolation` / `InlineAction` / `InlineCommand` | `{` 与标签成分之间无空白；`=` 之后、`$` 之后无空白；`{@名字 参数}` 名字与参数之间一个空格，参数按 `Arguments` 的规则 |
-| `Text`、`StringValue` 的内容、`Comment`、`RawText` | 不动 |
+| End of line | Remove trailing `Whitespace` (a trailing comment consumes the rest of the line, so no whitespace follows it) |
+| Before a trailing comment | Preserve spacing for alignment |
+| After `$`, `->`, `-`, `#` / `##` | Exactly one space |
+| `CommandLine` | One space between name and argument portion, between elements of `Arguments`, and between a preposition and its value in `PrepositionArgument` |
+| `ModifierGroup` | One space before each group, none after `[` or before `]`, one between name and expression |
+| `PropertyLine` | One space on either side of `=` when the directly enclosing command is `@state` / `@persistent`, otherwise none |
+| `ForClause` | One space between components |
+| `Assignment`, `BinaryExpression`, `ConditionalExpression` | One space on either side of the operator |
+| `UnaryExpression` | One space after `not`. After `!` and `-`, normalize existing whitespace to one space without adding any where absent (removing it would turn `- 1` into the numeric literal `-1` and change the structure). |
+| Delimiters: `ParenthesizedExpression`, `CallExpression`, `IndexExpression`, `ArrayExpression`, `CallValue`, `ListValue`, `ExpressionValue`, `ParameterList` | No whitespace after an opening or before a closing delimiter, or between a name and `(` |
+| `ObjectExpression` | When nonempty, one space after `{` and before `}`. For `ObjectProperty`, no whitespace before `:` and one space after. An empty object is `{}`. |
+| Commas (all lists) | No whitespace before a comma. Normalize existing whitespace after it to one space without adding any where absent. |
+| `SpeakerPrefix` | `Attribute` touches the preceding component. One space before `DisplayName` and each `Action`, one after `as`, none before the colon. |
+| After a speaker prefix | One space after `:`, none after `：`. No whitespace between the colon in `SpeakerBlock` and end of line. |
+| `BlockPrefix` | One space between elements and one before the dialogue line |
+| `InlineTag` / `Interpolation` / `InlineAction` / `InlineCommand` | No whitespace between `{` and tag components, after `=`, or after `$`. In `{@name arguments}`, use one space between name and arguments. Arguments follow the `Arguments` rules. |
+| `Text`, the content of `StringValue`, `Comment`, `RawText` | Preserve verbatim |
 
 ---
 
-## 11. 控制流检查与 lint
+## 11. Control flow checks and lint
 
-编译器在绑定之后做两类检查，都只产生诊断，不改变 CST、AST 或 IR：
+After binding, the compiler runs two kinds of checks. Both produce only diagnostics and leave the CST, AST, and IR intact:
 
-| 层 | 代码 | 输入 | 何时运行 | 级别 |
+| Layer | Codes | Input | When it runs | Severity |
 |---|---|---|---|---|
-| 控制流检查（语言规则） | HS24xx | IR + schema | 之前的阶段没有错误时 | 固定，不能关闭 |
-| lint（启发式） | HS41xx | CST / AST 规则：CST、AST、注册表；程序规则：IR 与控制流事实 | CST / AST 规则总是运行；程序规则与控制流检查同时运行 | 默认见 `diagnostics.ts` 的级别表，可以被 `CompileInput.lint` 改写或关闭 |
+| Control flow checks (language rules) | HS24xx | IR + schema | When earlier stages have no errors | Fixed, cannot be disabled |
+| Lint (heuristics) | HS41xx | CST / AST rules: CST, AST, registry. Program rules: IR and control flow facts | CST / AST rules always run. Program rules run alongside control flow checks. | Defaults are in the severity table in `diagnostics.ts`. `CompileInput.lint` can override or disable them. |
 
-两类诊断都参与"有没有错误"的判断：被改成 `error` 的 lint 和其他错误一样阻止生成程序与锁文件。lint 规则在 M1 不能由插件提供，也没有行内抑制注释。
+Both kinds count toward error detection. A lint diagnostic promoted to `error` prevents program and lock file generation just like other errors. In M1, plugins cannot supply lint rules and there are no inline suppression comments.
 
-### 11.1 控制流声明
+### 11.1 Control flow declarations
 
-指令 schema 的 `flow` 声明执行完这条指令之后，控制能否到达下一条语句。核心指令也用同一个字段声明（`bind/builtins.ts`），检查本身不按指令名做特殊处理。
+A command schema's `flow` declares whether control can reach the next statement after the command executes. Core commands use the same field (`bind/builtins.ts`). The check has no command-name special cases.
 
-| `flow` | 能继续的条件 | 例子 |
+| `flow` | Can continue when | Examples |
 |---|---|---|
-| `next`（默认） | 总是 | `@show`、`@call`、`@for`、`@timer`、`@debate` |
-| `never` | 从不 | `@jump`、`@end`、`@break`、`@continue`、`@resolve` |
-| `body` | 块体能执行到末尾 | `@parallel`、`@nvl` |
-| `select` | 没有无条件的分支臂，或者某个分支臂能执行到末尾 | `@if`、`@match`、`@choice` |
-| `resolve` | 块体、列表项或处理器中有 `@resolve` 以它为目标 | `@room` |
+| `next` (default) | Always | `@show`, `@call`, `@for`, `@timer`, `@debate` |
+| `never` | Never | `@jump`, `@end`, `@break`, `@continue`, `@resolve` |
+| `body` | The body can reach its end | `@parallel`, `@nvl` |
+| `select` | There is no unconditional arm, or some arm can reach its end | `@if`, `@match`, `@choice` |
+| `resolve` | The body, a list item, or a handler contains a `@resolve` targeting this command | `@room` |
 
-- **分支臂**是 `branches`、`items`、`handlers` 的每一个元素。**无条件**的分支臂：没有条件的分支（`@else`）；没有 `[if]` 的列表项，并且它的标签是文字型（`items.label: 'text'`）或通配 `*`。值型列表项（`@match` 的 `- "lent"`）本身就是条件。处理器总是有条件的。
-- 一个语句序列**能执行到末尾**，当且仅当其中每条语句都能继续。
-- `@resolve` 的目标与绑定阶段 HS2125 的判断一致：最近的、由插件提供的块指令。
-- `flow` 是保守的：插件不声明时视为 `next`。块只能靠跳转离开、但没有声明 `resolve` 的插件，会让写在段落末尾的这个块被误报为贯穿。
+- Each element of `branches`, `items`, and `handlers` is a **branch arm**. An **unconditional** arm is a conditionless branch (`@else`), or a list item without `[if]` whose label is text (`items.label: 'text'`) or the wildcard `*`. A value-labeled item (`- "lent"` in `@match`) is itself conditional. Handlers are always conditional.
+- A statement sequence **can reach its end** if and only if every statement can continue.
+- The target of `@resolve` matches the binding check for HS2125: the nearest plugin-provided block command.
+- `flow` is conservative. An undeclared value defaults to `next`. If a plugin's block can exit only by jumping and the plugin omits `resolve`, placing that block at the end of a section produces a false fallthrough diagnostic.
 
-### 11.2 段落可能在什么情况下执行
+### 11.2 When a section can execute
 
-只使用**静态**目标（`{ ref: 'label' }`）；动态目标（`$(…)`）不产生任何边，因此两个集合都只包含能证明的情况，不会因为动态目标误报。
+Only **static** targets (`{ ref: 'label' }`) contribute edges. Dynamic targets (`$(…)`) contribute none, so both sets contain only provable cases and dynamic targets do not cause false positives.
 
-- **调用之外**（NC）：入口段落（`CompileInput.entry`；编译器没有默认值，未提供或不存在时没有入口根。默认的 `start` 属于项目配置，由 CLI 从 `hoshi.config.ts` 传入）、所有 `-> x [reset]` 的目标，以及从 NC 中的段落经过不带 `[reset]` 的 `->` 到达的段落（闭包）。段落内任何位置的跳转都算，包括块体、列表项、分支和处理器中的跳转。
-- **调用之中**（MC）：所有 `@call` 的目标、`_title`（宿主像 `@call` 一样调用它，见 05 §6），以及从 MC 中的段落经过不带 `[reset]` 的 `->` 到达的段落。
-- 一个段落可以同时属于两者。
+- **Outside a call** (NC): the entry section (`CompileInput.entry`, with no compiler default and no entry root when omitted or nonexistent. The project configuration owns the default `start`, passed by the CLI from `hoshi.config.ts`), every `-> x [reset]` target, and the closure of sections reached from NC sections by `->` without `[reset]`. Jumps anywhere in a section count, including bodies, list items, branches, and handlers.
+- **Inside a call** (MC): every `@call` target, `_title` (invoked by the host like `@call`), and sections reached from MC sections by `->` without `[reset]`.
+- A section can belong to both sets.
 
-### 11.3 规则
+### 11.3 Rules
 
-| 代码 | 规则 | 区间 | 修正 |
+| Code | Rule | Range | Fix |
 |---|---|---|---|
-| HS2401 | 段落属于 NC，并且它的正文能执行到末尾 | 正文的最后一条语句；正文为空时是标签行 | 无 |
-| HS2402 | 从 `_title` 经静态调用、跳转可达的代码包含 `@end`、`[reset]` 或持久变量赋值（含成员、下标） | 违规语句 | 无 |
-| HS4101 | 不带说话人前缀的 `TextLine`，在内容前加上 `@` 后：作为单独一行解析为没有语法诊断的 `CommandLine`；名字唯一地对应一条已注册的指令；参数与修饰符按这条指令的 schema 绑定没有诊断（不检查所在位置和块体） | 文本内容 | 在内容前插入 `@` |
-| HS4102 | 说话人块中没有 `BlockPrefix` 的 `BlockLine`，它的内容作为单独一行解析时，第一条语句不是 `TextLine` / `EscapedLine`（即会成为指令、`$`、`->`、列表项或标签） | 文本内容 | 无（可能想移出块，也可能想用 `\` 保留为台词） |
-| HS4103 | 段落 L 属于 MC，L 中不带 `[reset]` 的静态 `->` 的目标 T 不在 L 所属的全局段落内，并且 T 属于 NC | 跳转语句 | 无 |
-| HS4104 | 语法错误恢复产生的元素（`Error` 节点、`Unknown` token）中出现全角标点：U+FF01–U+FF5E、`“` `”`、`、`、U+3000 | 每个物理行一条，覆盖第一个到最后一个这样的字符 | 只替换这些字符：U+FF01–U+FF5E 减去 0xFEE0，`“` `”` 变为 `"`，`、` 变为 `,`，U+3000 变为空格 |
-| HS4105 | 无头运行、布局或截图中，非背景节点越出安全区 | 当前停靠处，同一节点边界框不变时只报一次 | 无 |
+| HS2401 | Section belongs to NC and its body can reach its end | Last statement of the body, or the label line for an empty body | None |
+| HS2402 | Code reachable from `_title` through static calls and jumps contains `@end`, `[reset]`, or assignment to a persistent variable (including member or indexed writes) | Offending statement | None |
+| HS4101 | Prepending `@` to the content of a `TextLine` without a speaker prefix makes it parse in isolation as a `CommandLine` without syntax diagnostics. Its name uniquely identifies a registered command, and its arguments and modifiers bind to that schema without diagnostics (ignoring position and body). | Text content | Insert `@` before the content |
+| HS4102 | A `BlockLine` in a speaker block lacks a `BlockPrefix`, and parsing its content in isolation gives a first statement other than `TextLine` / `EscapedLine` (a command, `$`, `->`, list item, or label) | Text content | None (the author may want to move it outside the block or use `\` to keep it as dialogue) |
+| HS4103 | Section L belongs to MC. A static `->` in L without `[reset]` targets T outside L's global section, and T belongs to NC. | Jump statement | None |
+| HS4104 | An element produced by syntax error recovery (`Error` node or `Unknown` token) contains full-width punctuation: U+FF01–U+FF5E, `“` `”`, `、`, or U+3000 | One per physical line, spanning the first through last such character | Replace only those characters: subtract 0xFEE0 from U+FF01–U+FF5E, map `“` `”` to `"`, `、` to `,`, and U+3000 to a space |
+| HS4105 | A non-background node exceeds the safe area in a headless run, layout, or screenshot | Current park, reported once while the node's bounding box stays unchanged | None |
 
-- HS4101、HS4102 用解析器自己判断"作为单独一行是什么"，不另写一套行首规则；HS4101 复用绑定阶段的参数绑定，不另写一套参数匹配。
-- HS4103 只在 T 也会在调用之外执行时提示：这时作者多半以为 `->` 会离开调用，实际上 T 结束时会返回调用者；只在调用之中使用的辅助段落不提示。
+- HS4101 and HS4102 use the parser itself to classify a line parsed in isolation. HS4101 reuses argument binding from the binding stage. Neither requires separate line-start or argument matching rules.
+- HS4103 reports only when T also executes outside a call: the author likely expects `->` to leave the call, but T actually returns to the caller when it ends. Helper sections used only within calls do not trigger it.
 
 ---
 
-## 12. 目录
+## 12. Directory
 
 ```
 src/
-├─ syntax/        绿树 / 红树、SyntaxKind、print / debugDump、LineIndex
-├─ parser/        scanner（物理行）→ block（缩进栈与段落）→ line（行分类）
-│                 → prefixes / values / expression / inline（行内语法）
-├─ ast/ lower/    降解：CST → AST
-├─ bind/          绑定：AST + schema → IR
-├─ ir/            IR 类型、执行签名、文本划分、源码映射
-├─ lock/          .hoshi.lock 与行 ID 迁移
-├─ format/        格式化器（§10）
-├─ flow/          控制流检查（§11.1–§11.2，HS24xx）
-├─ lint/          lint 规则与运行器（§11.3，HS41xx）
-├─ diagnostics.ts 全部诊断代码、消息与级别表
-└─ __snapshots__/ 压测样例的 CST 快照（夹具读取 project 包 `src/__fixtures__/projects/` 中的样例项目）
+├─ syntax/        Green / red trees, SyntaxKind, print / debugDump, LineIndex
+├─ parser/        scanner (physical lines) → block (indentation stack and sections) → line (line classification)
+│                 → prefixes / values / expression / inline (inline syntax)
+├─ ast/ lower/    Lowering: CST → AST
+├─ bind/          Binding: AST + schema → IR
+├─ ir/            IR types, execution signatures, text partitioning, source maps
+├─ lock/          .hoshi.lock and line ID migration
+├─ format/        Formatter (§10)
+├─ flow/          Control flow checks (§11.1–§11.2, HS24xx)
+├─ lint/          Lint rules and runner (§11.3, HS41xx)
+├─ diagnostics.ts All diagnostic codes, messages, and severities
+└─ __snapshots__/ CST snapshots of stress-test samples (fixtures read sample projects from the project package's `src/__fixtures__/projects/`)
 ```

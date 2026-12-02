@@ -1,4 +1,4 @@
-/** Viewport service math (05 §2): the single source of scale and design coordinates. */
+/** Viewport service math: the single source of scale and design coordinates. */
 
 export interface Rect {
   x: number

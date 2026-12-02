@@ -1,16 +1,16 @@
 # @hoshigraph/stage
 
-PixiJS 舞台：层栈中的 Canvas 层（`stage`、`fg`）、调和器、转场、动作与占位图（D156–D158、D162）。
+The PixiJS stage provides the Canvas layers in the layer stack (`stage` and `fg`), the reconciler, transitions, motions, and placeholders.
 
-- `Reconciler`（`src/present.ts`）是纯逻辑：输入渲染帧（节点、意图、模式），按逻辑刻采样出画面。不依赖 Pixi，可以在 Node 中测试。
-  - `live`：节点变化且本批有它的转场意图才播放转场；`move` 意图补间位置；动作按采样函数叠加偏移。
-  - `restore`：直接应用目标，清除进行中的转场、动作与屏幕效果。
-  - 键以 `/*` 结尾的转场作用于整个舞台：渲染层先冻结旧画面，再按 `fade`（经过黑场）或 `dissolve`（交叉溶解）过渡。
-  - 节点的 `motions` 是局部动作名（例如角色定义中的 `peek: preset:peek_from_side`），先于全局动作注册表解析。
-- `Stage`（`src/stage.ts`）把采样结果同步到 Pixi：按视口缩放与黑边、背景 `fit: 'cover'` 覆盖可见区域、分层立绘叠图。不使用 Pixi 的 ticker，由运行器每帧调用 `render(frame)`。
-- 素材通过 `AssetLookup`（逻辑名 → URL）解析；`black`、`white`、`#rrggbb` 是纯色。找不到时：背景显示棋盘格，立绘显示角色主题色的剪影框，开发模式下每个名字报告一次。分层立绘的 `base` 层可以缺省。
+- `Reconciler` (`src/present.ts`) is pure logic. It takes a render frame (nodes, intents, mode) and samples the scene by logical tick. It has no Pixi dependency and can be tested in Node.
+  - `live` plays a transition only when the node changes and the batch contains a transition intent for it. A `move` intent interpolates position. Motions add offsets according to their sampling functions.
+  - `restore` applies targets immediately and clears active transitions, motions, and screen effects.
+  - A transition whose key ends in `/*` affects the entire stage. The renderer freezes the previous scene, then applies `fade` (through black) or `dissolve` (cross-dissolve).
+  - A node's `motions` are local motion names (for example, `peek: preset:peek_from_side` in a character definition) resolved before the global motion registry.
+- `Stage` (`src/stage.ts`) synchronizes samples to Pixi, scaling and letterboxing for the viewport, covering the visible area with `fit: 'cover'` backgrounds, and compositing layered sprites. The runtime calls `render(frame)` each frame without using Pixi's ticker.
+- Assets resolve through `AssetLookup` (logical name → URL). `black`, `white`, and `#rrggbb` are solid colors. Missing backgrounds display a checkerboard. Missing sprites display a silhouette box in the character's theme color. Development mode reports each missing name once. A layered sprite can omit its `base` layer.
 
-M2 第一阶段只实现 `fade` 与 `dissolve`；其他转场退化为 `dissolve` 并警告。摄像机、色调与天气的画面不在本阶段。
+The first phase of M2 implements only `fade` and `dissolve`. Other transitions fall back to `dissolve` with a warning. Camera, tint, and weather visuals are outside this phase.
 
-- 单个节点换图的交叉溶解（D174）：新图从 0 渐变到 1 叠在旧图之上，旧图保持不透明，只在最后 30% 淡出（遮住新轮廓没有覆盖的像素），重叠处的覆盖率始终高于 0.9，中点不再"变透明"。
-- 贴图缓存：`stage.invalidate(names)` 让指定素材在下一帧重新加载（热更新时素材被修改、新增或删除），重新加载的 URL 带版本查询以绕过浏览器缓存，旧贴图从 Pixi 的资源缓存中卸载；`destroy()` 卸载全部贴图。
+- When a single node changes images, the new image fades from 0 to 1 over the old one. The old image remains opaque until the last 30%, then fades out to cover pixels outside the new silhouette. Coverage in overlapping areas stays above 0.9, avoiding transparency at the midpoint.
+- Texture cache: `stage.invalidate(names)` reloads the named assets on the next frame after a hot update modifies, adds, or deletes them. Reload URLs carry a version query to bypass the browser cache. Old textures are unloaded from Pixi's asset cache. `destroy()` unloads all textures.

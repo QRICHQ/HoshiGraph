@@ -1,5 +1,5 @@
 /**
- * Development debug overlay (D175–D179). Only the dev server's entry imports this package, so a
+ * Development debug overlay. Only the dev server's entry imports this package, so a
  * production build never contains it.
  */
 import type { GameHandle } from '@hoshigraph/runtime'

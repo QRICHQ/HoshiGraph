@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { debugDump, parse, print, type SyntaxKind, SyntaxNode } from './index'
 import { clean, descendants, fixtures } from './test-support'
 
-describe('document fixtures and C4', () => {
+describe('script fixture parsing and source preservation', () => {
   it('covers all five files in the four directories', () => {
     expect(fixtures).toHaveLength(5)
   })

@@ -1,5 +1,5 @@
 /**
- * Props contracts of the system slots (05 §6.1, D169–D171, D173, D197). The shell produces them;
+ * Props contracts of the system slots. The shell produces them;
  * ui-kit's defaults and `api.ui.slot` replacements consume them. System screens run on the
  * real clock while the game clock is paused, and their own state (page, focus) is never saved.
  */
@@ -82,7 +82,7 @@ export interface GalleryProps {
 }
 
 /**
- * One interaction point of the rollback history (D181). The shell does not interpret `show`:
+ * One interaction point of the rollback history. The shell does not interpret `show`:
  * it is the producing command's prompt description (std-vn: `say`, `choice`, `input`).
  */
 export interface BacklogEntry {
@@ -106,7 +106,7 @@ export interface EndingInfo {
   name: string
   title: string
 }
-/** The end screen over the final frame of a finished game (D197). */
+/** The end screen over the final frame of a finished game. */
 export interface EndingProps {
   /** The ending reached; `null` when `@end` has no name. */
   ending: EndingInfo | null

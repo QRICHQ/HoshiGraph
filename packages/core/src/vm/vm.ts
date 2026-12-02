@@ -51,7 +51,7 @@ export class Vm {
   private readonly immer: Immer
   private committed: VmSnapshot
   private version = 0
-  /** Monotonic per VM; excludes commits that only change clock.tick (D167). */
+  /** Monotonic per VM; excludes commits that only change clock.tick. */
   get revision(): number {
     this.assertAlive()
     return this.version

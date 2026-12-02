@@ -1,4 +1,4 @@
-/** React DOM layer: slots, default components and the default theme (D156, D160). */
+/** React DOM layer: slots, default components and the default theme. */
 export type { Clock, MutableClock } from './clock'
 export { createClock, useClock } from './clock'
 export { Choice } from './components/Choice'

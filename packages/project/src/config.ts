@@ -264,7 +264,7 @@ export async function loadConfig(
   }
 }
 
-/** D162 names are relative paths, never URLs or filenames with extensions. */
+/** Logical asset names are relative paths, never URLs or filenames with extensions. */
 function assetName(value: unknown): value is string {
   return (
     nonempty(value) &&

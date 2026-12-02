@@ -6,7 +6,7 @@ export interface UiHost {
   clock: Clock
   /** Mode of the frame being rendered; `restore` after load, rollback or rollforward. */
   mode(): 'live' | 'restore'
-  /** Runs an inline presentational command (D163). */
+  /** Runs an inline presentational command. */
   inline(command: { op: string; args: Record<string, unknown> }): void
   /** Shell actions for the quick menu. */
   actions: {
@@ -15,7 +15,7 @@ export interface UiHost {
     rollback(): void
     canRollback(): boolean
     backlog(): void
-    /** Skip and auto are exclusive; toggling one on turns the other off (D182). */
+    /** Skip and auto are exclusive; toggling one on turns the other off. */
     playMode(): PlayMode
     toggle(mode: 'skip' | 'auto'): void
   }

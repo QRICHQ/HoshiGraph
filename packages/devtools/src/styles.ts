@@ -1,4 +1,4 @@
-/** Overlay styles, injected into the shadow root so project themes never reach them (D175). */
+/** Overlay styles, injected into the shadow root so project themes never reach them. */
 export const STYLES = `
 :host { all: initial; }
 .root {

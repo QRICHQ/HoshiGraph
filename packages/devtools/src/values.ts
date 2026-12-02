@@ -1,4 +1,4 @@
-/** Variable editing (D177): how a value is edited and how an edited text becomes JSON again. */
+/** Variable editing: how a value is edited and how an edited text becomes JSON again. */
 import type { JsonValue } from '@hoshigraph/core'
 
 export type ValueKind = 'bool' | 'number' | 'string' | 'json'

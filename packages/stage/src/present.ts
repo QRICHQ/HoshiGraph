@@ -1,5 +1,5 @@
 /**
- * Pure stage reconciler (D158): turns render frames into a picture sampled at a logical tick.
+ * Pure stage reconciler: turns render frames into a picture sampled at a logical tick.
  * Knows nothing about Pixi, so it is fully testable in Node.
  */
 import type { JsonValue, Motion, StageIntent, StageNode, TransitionRef } from '@hoshigraph/core'
@@ -341,7 +341,7 @@ function hash(text: string): number {
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
   return h >>> 0
 }
-/** Deterministic motion RNG, independent of the game's `ctx.random` (05 §4.3). */
+/** Deterministic motion RNG, independent of the game's `ctx.random`. */
 function mulberry32(seed: number): () => number {
   let a = seed
   return () => {
@@ -353,7 +353,7 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Cross-dissolve weights for one node whose source changed (D174). The new picture is drawn over
+ * Cross-dissolve weights for one node whose source changed. The new picture is drawn over
  * the old one, so a symmetric `1 - t` / `t` pair lets the background show through at the midpoint
  * (combined coverage 0.75). The old picture stays opaque under the incoming one and only fades in
  * the last 30%, where it hides pixels the new silhouette does not cover; coverage stays above 0.9.

@@ -1,4 +1,4 @@
-/** Title backdrop when the game has no `# _title` label: config background and music (05 §6.3). */
+/** Title backdrop when the game has no `# _title` label: config background and music. */
 import type { AudioScene, RenderFrame, StageNode } from '@hoshigraph/core'
 
 export function staticTitleFrame(

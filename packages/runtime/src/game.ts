@@ -1,5 +1,5 @@
 /**
- * Browser shell (D169): DOM, Pixi stage, React UI root, audio, input and the system screen flow
+ * Browser shell: DOM, Pixi stage, React UI root, audio, input and the system screen flow
  * `splash → title → game`, with menu / saveload / settings / gallery / backlog screens over it.
  * VM lifecycle lives in `session.ts`; this file only asks it for frames and forwards actions.
  */
@@ -49,7 +49,7 @@ const VIDEO = /\.(mp4|webm|ogv|mov)$/i
 
 export async function startGame(options: StartGameOptions): Promise<GameHandle> {
   const { game, element, dev = false } = options
-  // Capture mode (D206): no splash, title, audio or animation loop; frames come only from capture().
+  // Capture mode: no splash, title, audio or animation loop; frames come only from capture().
   const capturing = options.capture === true
   const storage =
     options.storage ?? (await createIndexedDBStorage(game.game?.id ?? game.content.ir))
@@ -149,7 +149,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   let viewport = computeViewport({ screen: { w: 1, h: 1 } })
   /** Injected device insets (capture, devtools device presets); `null` reads CSS env(). */
   let insetsOverride: Insets | null = null
-  /** Capture only: the tick the stage and UI are drawn at, ahead of the VM clock (D206). */
+  /** Capture only: the tick the stage and UI are drawn at, ahead of the VM clock. */
   let displayNow: number | null = null
   let shownPlayMode: PlayMode = null
   let raf = 0,
@@ -158,7 +158,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
   const dirty = (): void => {
     shellDirty = true
   }
-  /** Pauses the game on an error; with an overlay attached it also lists the error there (D178). */
+  /** Pauses the game on an error; with an overlay attached it also lists the error there. */
   function showError(code: string, text: string): void {
     errorText = text
     if (externalErrors) session.report({ code, severity: 'error', message: text })
@@ -297,7 +297,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     }
   }
   /**
-   * Backlog entries with prompts (D181), each with the rollback steps that reach it. The newest
+   * Backlog entries with prompts, each with the rollback steps that reach it. The newest
    * history entry is the current point unless the game has already left it (e.g. during a wait).
    */
   function backlog(): { entry: BacklogEntry; steps: number }[] {
@@ -414,7 +414,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
       })
     else if (phase === 'game') {
       const vm = session.vm()
-      // A finished game shows the end screen over its last frame instead of the quick menu (D197).
+      // A finished game shows the end screen over its last frame instead of the quick menu.
       if (vm?.status === 'ended' && !errorText) {
         const reached = vm.state.ended?.ending ?? null
         const unlocked = session.unlocks().endings
@@ -546,7 +546,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     const vm = phase === 'game' ? session.vm() : null
     const diagnostic = vm?.diagnostic
     // Player-mode error display only: an attached overlay shows errors itself, and the
-    // ending is the `system.ending` slot (D197).
+    // ending is the `system.ending` slot.
     const content = externalErrors
       ? ''
       : (errorText ??
@@ -691,7 +691,7 @@ export async function startGame(options: StartGameOptions): Promise<GameHandle> 
     original.preventDefault()
     if (decision.kind === 'close') back()
     else if (decision.kind === 'menu') {
-      // The end screen is the only way out of a finished game (D197).
+      // The end screen is the only way out of a finished game.
       if (vm && vm.status !== 'ended') open('menu')
     } else if (decision.kind === 'rollback') rollback()
     else if (decision.kind === 'rollforward') session.rollforward()

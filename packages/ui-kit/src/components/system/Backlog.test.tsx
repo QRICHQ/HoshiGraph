@@ -37,7 +37,7 @@ it('renders std-vn prompts and marks the picked option and the current entry', (
     />,
   )
   expect(html).toContain('<span class="hg-backlog-speaker">日菜</span>')
-  // An empty answer took the default (D145).
+  // An empty answer took the default.
   expect(html).toContain('<span class="hg-backlog-answer">悠</span>')
   expect(html).toContain('<li>带伞</li><li data-picked="">不带</li>')
   expect(html).toMatch(

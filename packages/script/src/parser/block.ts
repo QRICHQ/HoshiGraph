@@ -230,7 +230,7 @@ export function parseBlocks(text: string, diagnostics: DiagnosticSink): GreenNod
         line.start + line.indent.length + parsed.labelLevel,
       )
     } else if (parsed.labelLevel) {
-      // Move adjacent section-level comments regardless of column (D85).
+      // Move adjacent section-level comments regardless of column.
       // Only direct base children qualify; a blank stops comment collection.
       const leading: (Builder | GreenElement)[] = []
       while (true) {

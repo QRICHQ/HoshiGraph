@@ -1,4 +1,4 @@
-/** Default `system.settings`: generated from `api.setting` registrations (D170). */
+/** Default `system.settings`: generated from `api.setting` registrations. */
 import type { SettingItem, SettingsProps } from '@hoshigraph/plugin-sdk'
 import type { CSSProperties, ReactNode } from 'react'
 import { ScreenHeader } from './ScreenHeader'

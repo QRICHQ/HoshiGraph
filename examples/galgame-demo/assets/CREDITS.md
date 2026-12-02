@@ -1,8 +1,8 @@
-# 素材来源
+# Asset credits
 
-| 素材 | 来源 | 授权 |
+| Asset | Source | License |
 |---|---|---|
-| `bgm/once_upon_a_time.mp3` | [Once Upon a Time (loop)](https://opengameart.org/content/once-upon-a-time-loop)，TAD | CC0，原文件未改动 |
-| `ambient/rain.mp3` | [AMB Rain Loop 1](https://opengameart.org/content/amb-rain-loop-1)，Kresiek The Furry | CC0，由 Ogg 转为 MP3 |
-| `voice/hina/*.mp3` | 阿里云百炼 Qwen3-TTS（`qwen3-tts-flash`，音色 Cherry）合成 | 合成语音，去掉首尾静音后转为单声道 MP3 |
-| `bg/`、`cg/`、`sprites/` | 由图像生成模型绘制，经人工挑选 | 随本仓库以 MIT 许可发布 |
+| `bgm/once_upon_a_time.mp3` | [Once Upon a Time (loop)](https://opengameart.org/content/once-upon-a-time-loop), TAD | CC0, original file unmodified |
+| `ambient/rain.mp3` | [AMB Rain Loop 1](https://opengameart.org/content/amb-rain-loop-1), Kresiek The Furry | CC0, converted from Ogg to MP3 |
+| `voice/hina/*.mp3` | Synthesized with Alibaba Cloud Model Studio Qwen3-TTS (`qwen3-tts-flash`, voice Cherry) | Synthetic speech; leading and trailing silence trimmed, converted to mono MP3 |
+| `bg/`, `cg/`, `sprites/` | Drawn by an image generation model, hand-picked | Released with this repository under the MIT license |

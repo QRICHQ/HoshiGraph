@@ -56,7 +56,7 @@ describe.each(['memory', 'indexeddb'])('%s storage', (kind) => {
 })
 
 it.each(['memory', 'indexeddb'])(
-  'reads pre-D171 global records with empty unlocks: %s',
+  'supplies empty unlocks when reading older global records: %s',
   async (kind) => {
     const storage =
       kind === 'memory'

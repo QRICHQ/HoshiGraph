@@ -7,7 +7,7 @@ export interface RandomState {
   streams?: Record<string, number>
 }
 const SIZE = 1n << 64n
-/** SplitMix64 finalizer, also usable for independently derived action seeds (D65). */
+/** SplitMix64 finalizer, also usable for independently derived action seeds. */
 export function mix64(value: bigint): bigint {
   let x = BigInt.asUintN(64, value)
   x = BigInt.asUintN(64, (x ^ (x >> 30n)) * 0xbf58476d1ce4e5b9n)

@@ -1,4 +1,4 @@
-/** Official motion presets as pure samplers (05 §4.3): offsets in design pixels and degrees. */
+/** Official motion presets as pure samplers: offsets in design pixels and degrees. */
 import type { Motion } from '@hoshigraph/plugin-sdk'
 
 const amount = { type: 'number', default: 1 } as const

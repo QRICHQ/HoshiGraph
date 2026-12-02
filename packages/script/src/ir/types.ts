@@ -1,4 +1,4 @@
-/** Runtime IR contract from docs/03 §2. */
+/** Runtime IR contract. */
 export type JsonValue =
   | null
   | boolean
@@ -27,7 +27,7 @@ export interface IRLabel {
 
 export interface IRNode {
   id: string // Stable statement identity.
-  sig: string // Execution signature; C5.1.
+  sig: string // Execution signature.
   op: string // Qualified operation.
   args: Record<string, IRValue> // Explicit arguments, including properties; runtime supplies defaults.
   mods?: IRModifier[] // [if …] [once] [reset] [interrupt]

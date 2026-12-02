@@ -4,7 +4,7 @@ import { format } from '@hoshigraph/script'
 import { type IO, UsageError } from '../io'
 import { plural, Report, writeJson } from '../report'
 
-/** Configuration and plugins are never loaded: formatting must work while they are broken (D86). */
+/** Configuration and plugins are never loaded: formatting must work while they are broken. */
 export async function fmt(
   io: IO,
   paths: readonly string[],

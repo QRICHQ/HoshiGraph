@@ -1,4 +1,4 @@
-/** Default `system.gallery`: CG, endings and the music room, from shell-side unlocks (D171). */
+/** Default `system.gallery`: CG, endings and the music room, from shell-side unlocks. */
 import type { GalleryProps } from '@hoshigraph/plugin-sdk'
 import { type ReactNode, useState } from 'react'
 import { ScreenHeader } from './ScreenHeader'

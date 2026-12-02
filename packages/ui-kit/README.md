@@ -1,12 +1,12 @@
 # @hoshigraph/ui-kit
 
-React 的 DOM 层：插槽、默认组件与默认主题（D156、D159、D160）。
+The React DOM layer provides slots, default components, and the default theme.
 
-- `UiRoot`：`overlay`、`dialog`、`hud`、`system` 四层，按插槽名的前缀分层；渲染运行器给出的 `mounted`（等待中的指令挂载的插槽）与 `shell`（外壳自己的界面，例如快捷菜单、存读档）。props 为 `null` 的插槽不显示。
-- 根节点按视口缩放，并输出 `--hg-scale`、`--hg-visible-*`、`--hg-safe-*` 等 CSS 变量，锚定规则写在主题 CSS 中（05 §2.3）。
-- `UiHost`（React 上下文）：引擎时钟 `clock`、当前帧模式 `mode()`、执行文内指令的 `inline()`、外壳动作（存档、读档、回退、历史记录，以及快进 / 自动：`playMode()` 读取当前模式，`toggle('skip' | 'auto')` 切换，两者互斥，D182）。组件用 `useNow()` 订阅逻辑刻。
-- 默认组件：`Textbox`（逐字显示，显示到 `{~动作}`、`{@指令}` 时触发；读档或回滚后已越过的位置不重播）、`Choice`（含限时倒计时条）、`QuickMenu`（回退、历史、快进、自动、存档、读档；快进与自动按下时高亮）、`SaveLoad`、`Backlog`（`system.backlog`，D181：从旧到新排列，打开时停在最新一条；识别 std-vn 的 `say`、`choice`（标出所选项）与 `input`，其余种类显示 `show.text` 或种类名；点击条目回到那里）。
-- `reveal(runs, elapsed, complete)` 是逐字显示的纯函数，替换组件可以直接复用。
-- 默认主题：`@hoshigraph/ui-kit/default.css`。只对 `transform` 与 `opacity` 做动画，不使用 `backdrop-filter`（01 §8）。
+- `UiRoot` has four layers, `overlay`, `dialog`, `hud`, and `system`, selected by slot name prefix. It renders the runtime's `mounted` slots (mounted by waiting commands) and `shell` UI (the shell's own screens, such as the quick menu and save/load). Slots with `null` props are hidden.
+- The root scales with the viewport and exposes CSS variables including `--hg-scale`, `--hg-visible-*`, and `--hg-safe-*`. The theme CSS defines the anchoring rules.
+- `UiHost` (React context) provides the engine clock `clock`, current frame `mode()`, `inline()` for executing inline commands, and shell actions for save, load, rollback, backlog, skip, and auto. `playMode()` reads the current playback mode and `toggle('skip' | 'auto')` switches between the mutually exclusive modes. Components subscribe to logical ticks with `useNow()`.
+- Default components include `Textbox` (reveals text progressively, triggers `{~motion}` and `{@command}` when reached, and does not replay actions already passed after load or rollback), `Choice` (includes a countdown bar for timed choices), `QuickMenu` (rollback, backlog, skip, auto, save, and load, with active skip and auto buttons highlighted), `SaveLoad`, and `Backlog` (`system.backlog` lists entries oldest first and opens at the latest one. It recognizes std-vn's `say`, `choice` with the selected option marked, and `input`. Other kinds display `show.text` or the kind name. Clicking an entry rolls back to it).
+- `reveal(runs, elapsed, complete)` is a pure function for progressive text reveal that replacement components can reuse directly.
+- The default theme is `@hoshigraph/ui-kit/default.css`. It animates only `transform` and `opacity` and does not use `backdrop-filter`.
 
-插槽的 props 类型定义在 `@hoshigraph/plugin-sdk`（`TextboxProps`、`ChoiceProps`、`BacklogProps` 等）。
+Slot prop types are defined in `@hoshigraph/plugin-sdk` (`TextboxProps`, `ChoiceProps`, `BacklogProps`, etc.).

@@ -1,4 +1,4 @@
-/** Device frames (D179): pure geometry so the overlay and its tests agree on every size. */
+/** Device frames: pure geometry so the overlay and its tests agree on every size. */
 import { DEVICES as CAPTURE_DEVICES, type Insets } from '@hoshigraph/core'
 
 export interface Rect {
@@ -15,7 +15,7 @@ export interface Device {
   ratio?: number
   /** Phone presets use real CSS pixels so text size reads as on the device. */
   size?: { w: number; h: number }
-  /** Emulated notch and corner insets in CSS pixels (D204); free mode keeps the browser's env(). */
+  /** Emulated notch and corner insets in CSS pixels; free mode keeps the browser's env(). */
   insets?: Insets
 }
 // The landscape phone is the one `hoshi screenshot --device phone` renders; portrait rotates it.
@@ -50,7 +50,7 @@ export function device(id: string | null | undefined): Device {
 /**
  * Where the game element goes inside `area`: `w`×`h` is its CSS size and `scale` a visual
  * transform. A phone that does not fit keeps its real CSS pixels and is shrunk by `scale` instead,
- * so layout and text sizing stay those of the device (D179). `x`, `y` place the scaled box.
+ * so layout and text sizing stay those of the device. `x`, `y` place the scaled box.
  */
 export function frameRect(area: Rect, preset: Device): Rect & { scale: number } {
   if (!preset.ratio && !preset.size) return { ...area, scale: 1 }

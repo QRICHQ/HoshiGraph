@@ -6,7 +6,7 @@ import { serialize } from './format'
 import { idPattern } from './id'
 import type { LabelRename, LockFile, LockInput } from './types'
 
-// D122 exposes input collection order. Moving records to another output lock may change it
+// Label renames retain their input collection order. Moving records to another output lock may change it
 // on the next compile; the pre-existing IR fields still satisfy the same fixpoint.
 function inputRenames(locks: LockInput[]): LabelRename[] {
   const seen = new Set<string>()

@@ -77,7 +77,7 @@ interface Playing {
 
 export function createAudioPlayer(
   backend: AudioBackend,
-  /** Logical asset name → URL; a function so a hot reload's new manifest is seen (D165). */
+  /** Logical asset name → URL; a function so a hot reload's new manifest is seen. */
   assets: (name: string) => string | undefined,
   warn: (message: string) => void = console.warn,
 ): AudioPlayer {

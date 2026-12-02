@@ -48,7 +48,7 @@ it('schedules text, pauses, speed, ruby, styles and inline runs', () => {
       duration: 5,
     },
   ])
-  // Instant text: pauses vanish but segments remain (D144).
+  // Instant text: pauses vanish but segments remain.
   expect(schedule(runs, 0).map((s) => s.duration)).toEqual([0, 0])
 })
 

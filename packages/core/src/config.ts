@@ -11,7 +11,7 @@ export interface GameConfig {
   gallery?: {
     cg?: string[]
     music?: { asset: string; title: string }[]
-    /** Display titles keyed by `@end` name (D197); the list itself comes from the script. */
+    /** Display titles keyed by `@end` name; the list itself comes from the script. */
     endings?: Record<string, string>
   }
   migrate?: (save: SaveData, fromVersion: string) => SaveData

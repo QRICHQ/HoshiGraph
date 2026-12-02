@@ -9,7 +9,7 @@ import { Container, Graphics } from 'pixi.js'
 import { expect, it } from 'vitest'
 import { place } from './stage'
 
-// D204: `hoshi layout` and the safe-area check use `nodeBounds`; the stage must draw the same box.
+// `hoshi layout` and the safe-area check use `nodeBounds`; the stage must draw the same box.
 const viewports = [
   computeViewport({ screen: { w: 1920, h: 1080 } }),
   computeViewport({ screen: { w: 2520, h: 1080 } }),

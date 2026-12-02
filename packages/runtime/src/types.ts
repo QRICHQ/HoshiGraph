@@ -34,7 +34,7 @@ export interface GameBundle {
   gallery: {
     cg: string[]
     music: { asset: string; title: string }[]
-    /** Display titles keyed by `@end` name (D197). */
+    /** Display titles keyed by `@end` name. */
     endings?: Record<string, string>
   }
   endings: string[]
@@ -60,10 +60,10 @@ export interface StartGameOptions {
   storage?: GameStorage
   slots?: SlotComponents
   dev?: boolean
-  /** Headless capture page (D206): see `startCapture`. */
+  /** Headless capture page: see `startCapture`. */
   capture?: boolean
 }
-/** Capture-mode frames (D206); every call draws synchronously, `settle` waits for assets. */
+/** Capture-mode frames; every call draws synchronously, `settle` waits for assets. */
 export interface CaptureControl {
   /** Device insets in CSS pixels, as on the emulated device. */
   setInsets(insets: import('@hoshigraph/core').Insets): void
@@ -77,7 +77,7 @@ export interface CaptureControl {
   /** Waits for textures, fonts and images, redraws, and measures the UI slots. */
   settle(): Promise<import('@hoshigraph/core').CaptureReport>
 }
-/** Shell controls for the development overlay (D176–D179); only available with `dev: true`. */
+/** Shell controls for the development overlay; only available with `dev: true`. */
 export interface DevShell {
   /** The viewport the stage and UI currently use; a new object after every resize. */
   viewport(): import('@hoshigraph/core').Viewport
@@ -85,7 +85,7 @@ export interface DevShell {
   setInsets(insets: import('@hoshigraph/core').Insets | null): void
   /** Bumped whenever the game's rendered state or the shell's screens change. */
   changes(): number
-  /** Hands error display to an overlay (or back); the ending is a system slot either way (D197). */
+  /** Hands error display to an overlay (or back); the ending is a system slot either way. */
   externalErrors(on: boolean): void
   /** Current compile and runtime diagnostics, for an overlay attaching after they were sent. */
   issues(): import('./debug').DebugIssues

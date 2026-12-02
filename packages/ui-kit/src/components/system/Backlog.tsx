@@ -1,5 +1,5 @@
 /**
- * Default `system.backlog` (D181): the interaction points of the rollback history, oldest first.
+ * Default `system.backlog`: the interaction points of the rollback history, oldest first.
  * Picking an entry rolls back to it. Knows std-vn's prompt shapes and falls back to plain text.
  */
 import { equal, type JsonValue } from '@hoshigraph/core'

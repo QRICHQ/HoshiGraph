@@ -1,8 +1,8 @@
 # std-stage
 
-M1 的舞台逻辑插件，id 为 `stage`。只更新状态与产生动效，不渲染画面，也不读取玩家设置。
+The M1 stage logic plugin has ID `stage`. It updates state and emits effects without rendering or reading player settings.
 
-指令：
+Commands:
 
 ```hoshi
 @scene classroom with fade(1s)
@@ -19,9 +19,9 @@ M1 的舞台逻辑插件，id 为 `stage`。只更新状态与产生动效，不
 @weather clear
 ```
 
-`scene/show/hide/move/camera` 默认等待自身动效；`shake/flash/tint/weather` 默认不等待。通用 `wait`、`nowait`、`@wait` 由 VM 处理。位置可选 `left/center/right`，show 默认 `center`；层可选 `bg/main/fg`，默认 `main`。重复 show 原地更新位置和层，不改变数组次序。move 对未登场角色报告诊断并忽略，不产生移动动效。camera 的倍率默认 1、目标默认 null，reset 恢复两者；时长也可命名为 `duration=`。tint 使用滤镜名称字符串，`clear` 清除。
+`scene/show/hide/move/camera` wait for their own effects by default. `shake/flash/tint/weather` do not. The VM handles the common `wait`, `nowait`, and `@wait` forms. Position is one of `left/center/right`, with show defaulting to `center`. Layer is one of `bg/main/fg` and defaults to `main`. Repeated show updates position and layer in place, preserving array order. Moving a character who is offstage reports a diagnostic and is ignored without producing a move effect. Camera zoom defaults to 1 and target to null. Reset restores both. The duration can also be named `duration=`. Tint takes a filter name string, and `clear` clears it.
 
-切片 `stage` 的初值：
+Initial value of the `stage` slice:
 
 ```json
 {
@@ -34,8 +34,8 @@ M1 的舞台逻辑插件，id 为 `stage`。只更新状态与产生动效，不
 }
 ```
 
-`shown` 的元素为 `{character, position, layer}`，数组顺序即层叠顺序；`appearance` 为 `{角色id:{属性组:属性}}`。同组替换、不同组保留；未知属性报告英文诊断并忽略。hide 只移除立绘，scene 设置背景并清空 shown，均保留外观。天气保存 `rain/snow`，clear 对应 null。转场动效包含 `op/target/transition`，时长取转场的第一个参数（毫秒），省略时为 0。
+Each `shown` entry is `{character, position, layer}`, and array order gives stacking order. The `appearance` map has shape `{characterId:{group:attribute}}`. Attributes replace others in the same group and preserve other groups. Unknown attributes produce an English diagnostic and are ignored. Hide removes only the sprite. Scene sets the background and clears shown. Both preserve appearance. Weather stores `rain/snow`, with clear represented by null. Transition effects include `op/target/transition`. The first transition argument gives the duration in milliseconds, defaulting to 0.
 
-提供无状态方法对象 `stage`：`setAppearance(ctx, character, attrs)` 按 `ctx.characters` 的分组合并外观；`motion(ctx, character, name, args)` 产生时长为 0 的动作动效。服务通过调用方传入的上下文读写 stage 切片。
+Provides a stateless `stage` method object. `setAppearance(ctx, character, attrs)` merges appearance by the groups in `ctx.characters`. `motion(ctx, character, name, args)` emits a motion effect of duration 0. The service reads and writes the stage slice through the caller's context.
 
-注册的动作 schema：jump、bounce、wave、shake、shiver、nod、tilt、point、sigh、twitch。转场 schema：fade、dissolve、slide_in、wipe、pixelate。M1 不执行渲染和动画采样。
+Registered motion schemas are jump, bounce, wave, shake, shiver, nod, tilt, point, sigh, and twitch. Transition schemas are fade, dissolve, slide_in, wipe, and pixelate. M1 performs neither rendering nor animation sampling.

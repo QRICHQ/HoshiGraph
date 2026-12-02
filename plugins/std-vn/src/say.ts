@@ -13,7 +13,7 @@ export function say(stage: StageService | undefined): CommandDefinition {
       pitfalls: [
         'textSpeed is milliseconds per code point; only finite positive numbers delay text.',
         'An early advance completes the segment; {w} starts another click segment.',
-        'Inline {~motion} and {@command} only render (D163); they never change state.',
+        'Inline {~motion} and {@command} only render; they never change state.',
       ],
     },
     foreground: true,

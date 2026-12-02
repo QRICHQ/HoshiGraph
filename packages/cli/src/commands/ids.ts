@@ -5,7 +5,7 @@ import { type IO, UsageError } from '../io'
 import { type AnyDiagnostic, plural, Report, width, writeJson } from '../report'
 import { compileAndWrite, type LockAction, lockLines, persist, readLocks, refresh } from './compile'
 
-/** Any input of another length can never be an ID (contract C5.5). */
+/** Any input of another length can never be an ID. */
 const NEW = 'new'
 
 export async function ids(
@@ -105,7 +105,7 @@ async function interact(
   return finish(io, report, session, {}, {}, `Resolved ${resolved}, skipped ${skipped.size}\n`)
 }
 
-/** Recompiling after each write keeps later questions current (D95). */
+/** Recompiling after each write keeps later questions current. */
 class Session {
   readonly locks = new Map<string, LockAction>()
   /** Diagnostics of the latest compile only: earlier ones may describe lines resolved since. */

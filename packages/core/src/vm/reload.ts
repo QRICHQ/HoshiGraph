@@ -79,7 +79,7 @@ function successor(
   return patched
 }
 
-/** Deterministic hot-reload policy over the ordinary load path (D165). */
+/** Deterministic hot-reload policy over the ordinary load path. */
 export function reloadVm(
   old: IRProgram,
   options: VmOptions,

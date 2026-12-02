@@ -75,7 +75,7 @@ export function assignmentTarget(target: AstExpr, ctx: BindingContext): IRExpr {
   if (scope !== 'state' && scope !== 'persistent') report(ctx, target.syntax, 'HS2205', {})
   return expression(target, ctx)
 }
-/** Only the D64 constant grammar is folded; this is not an expression evaluator. */
+/** Fold literals, numeric negation, arrays and objects in constant expressions. */
 export function constant(expr: AstExpr, ctx: BindingContext): JsonValue | undefined {
   switch (expr.kind) {
     case 'literal':

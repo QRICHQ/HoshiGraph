@@ -1,4 +1,4 @@
-/** std-vn UI (D159, D160): props for the standard dialog slots, recomputed after every commit. */
+/** std-vn UI: props for the standard dialog slots, recomputed after every commit. */
 import type {
   CharacterValue,
   ChoiceProps,
@@ -34,7 +34,7 @@ export function mountTextbox(
     const parked = v.parked as { segment: number; since: number; complete: boolean }
     const { speaker, character } = speakerOf(v)
     const segments = schedule(v.args.text, textSpeed(v.settings.textSpeed))
-    // Earlier segments are already on screen: mark them as past (`at < 0`, D160).
+    // Earlier segments are already on screen: mark them as past (`at < 0`).
     const runs: ScheduledRun[] = segments
       .slice(0, parked.segment)
       .flatMap((segment) =>

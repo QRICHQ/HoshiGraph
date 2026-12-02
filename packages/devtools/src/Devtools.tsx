@@ -1,4 +1,4 @@
-/** Overlay root (D176): docked panel or status pill, device frame, and the layers over the game. */
+/** Overlay root: docked panel or status pill, device frame, and the layers over the game. */
 import type { ExecutionWhere, Viewport } from '@hoshigraph/core'
 import type { DebugNotification, DebugSession, DevShell } from '@hoshigraph/runtime'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
@@ -84,7 +84,7 @@ export function Devtools({
   const insets = preset.insets
   useEffect(() => shell.setInsets(insets ?? null), [shell, insets])
 
-  // One integer per animation frame tells whether anything visible changed (D177).
+  // One integer per animation frame tells whether anything visible changed.
   const [changes, setChanges] = useState(-1)
   const [viewport, setViewport] = useState<Viewport>(() => shell.viewport())
   useEffect(() => {

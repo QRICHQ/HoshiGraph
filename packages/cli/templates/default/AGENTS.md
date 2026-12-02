@@ -73,6 +73,6 @@ None.
 - `vn.input` — An empty answer uses the default text.
 - `vn.say` — textSpeed is milliseconds per code point; only finite positive numbers delay text.
 - `vn.say` — An early advance completes the segment; {w} starts another click segment.
-- `vn.say` — Inline {~motion} and {@command} only render (D163); they never change state.
+- `vn.say` — Inline {~motion} and {@command} only render; they never change state.
 
 <!-- hoshi:generated:end -->

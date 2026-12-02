@@ -1,5 +1,5 @@
 /**
- * Props contracts of the standard UI slots (D160). Producers (std-vn), the default
+ * Props contracts of the standard UI slots. Producers (std-vn), the default
  * components (ui-kit), and replacement components all depend only on these types.
  */
 import type { JsonValue } from '@hoshigraph/script'
@@ -9,7 +9,7 @@ export type ScheduledRun =
   | { text: string; at: number; until: number; style?: RunStyle }
   /** Inline motion for the speaker, fired when the reveal reaches `at`. */
   | { motion: string; args: JsonValue[]; at: number }
-  /** Inline presentational command (D163), fired when the reveal reaches `at`. */
+  /** Inline presentational command, fired when the reveal reaches `at`. */
   | { command: { op: string; args: Record<string, JsonValue> }; at: number }
   | { br: true; at: number }
 

@@ -1,4 +1,4 @@
-/** Texture loading by logical asset name (D162), with generated placeholders. */
+/** Texture loading by logical asset name, with generated placeholders. */
 import { SPRITE_PLACEHOLDER } from '@hoshigraph/core'
 import { Assets, Container, Graphics, Text, type Texture } from 'pixi.js'
 
@@ -125,7 +125,7 @@ export function backgroundPlaceholder(label: string, w: number, h: number): Cont
 export function spritePlaceholder(label: string, color = '#8a8fa3'): Container {
   const { w, h } = SPRITE_PLACEHOLDER
   const root = new Container()
-  // Placed by its nominal size: the stroke and a long caption overhang it (D204 bounds).
+  // Placed by its nominal size: the stroke and a long caption overhang it.
   root.label = 'size:placeholder'
   const body = new Graphics()
     .circle(w / 2, 170, 120)

@@ -1,4 +1,4 @@
-/** Viewport → CSS variables on the UI root (05 §2.3): anchoring lives in theme CSS, not JS. */
+/** Viewport → CSS variables on the UI root: anchoring lives in theme CSS, not JS. */
 import { insetsInDesign, type Viewport } from '@hoshigraph/core'
 
 export function viewportStyle(viewport: Viewport): Record<string, string | number> {

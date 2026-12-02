@@ -14,7 +14,7 @@
 门被反锁了，手机也没有信号。
 
 @timer escape 300s hud=countdown
-    @on timeout [interrupt]          // 判定失败的计时器要立即打断当前台词或选项（契约 C2.6）
+    @on timeout [interrupt]          // 判定失败的计时器要立即打断当前台词或选项
         -> bad_end [reset]
 
 -> stacks

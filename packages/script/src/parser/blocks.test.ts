@@ -105,7 +105,7 @@ it('collects adjacent comments from the file header and previous local label whi
   find(root, 'GlobalSection', '\n// 下段说明\n# next')
 })
 
-it('leaves blank-separated comments in place and attaches indented label-level comments to the new label under D85', () => {
+it('leaves blank-separated comments in place and attaches indented label-level comments to the new label', () => {
   const root = cleanReviewed(
     '# first\n// previous\n\n// next\n# second\n  // indented\n# third\n// end\n\n# fourth',
   )
@@ -119,7 +119,7 @@ it('leaves blank-separated comments in place and attaches indented label-level c
 })
 
 it.each(['# next', '## next'])(
-  'attaches label-level comments at columns one and four to %s under D85',
+  'attaches label-level comments at columns one and four to %s',
   (label) => {
     const text = `# first\n@end\n\n // column one\n    // column four\n${label}\n@end\n`
     const root = cleanReviewed(text)
@@ -132,7 +132,7 @@ it.each(['# next', '## next'])(
   },
 )
 
-it('keeps column-four block-level comments out of the next label under D85', () => {
+it('keeps column-four block-level comments out of the next label', () => {
   const root = cleanReviewed('# first\n@nvl\n    text\n    // block tail\n# next\n@end\n')
   const comment = descendants(root, 'CommentLine')[0]
   expect(comment?.parent?.kind).toBe('Block')

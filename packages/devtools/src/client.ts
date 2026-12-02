@@ -1,4 +1,4 @@
-/** Thin helpers over the in-page `DebugSession` (D175): the overlay never opens a socket. */
+/** Thin helpers over the in-page `DebugSession`: the overlay never opens a socket. */
 import type { ExecutionWhere, SourceLocation } from '@hoshigraph/core'
 
 /** The innermost activation of the main fiber: where the story currently stands. */

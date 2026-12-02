@@ -25,7 +25,7 @@ function failure(fn: () => unknown, code: string, path?: string) {
 }
 
 describe('queries the foreground prompt without changing state', () => {
-  it('returns the park location and reevaluates D101 text against current variables on each query', () => {
+  it('returns the park location and reevaluates prompt text against current variables on each query', () => {
     const opts = options(
       program(
         [node('one', 'p.say', { text: { text: [{ expr: { var: 'n', scope: 'state' } }] } }), end],

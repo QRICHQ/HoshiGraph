@@ -9,9 +9,9 @@ coverage/
 # AI task queues in game projects.
 .hoshi/jobs/
 
-# Per-run debug server address and token (D166).
+# Per-run debug server address and token.
 **/.hoshi/debug.json
 
-# Design documents and agent workflow live in a separate private repository.
-/docs/
-/.claude/
+# Private design documents (a separate private repository) and the local agent workflow.
+/private/
+.claude/

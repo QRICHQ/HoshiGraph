@@ -1,42 +1,42 @@
 # @hoshigraph/plugin-sdk
 
-插件作者的类型、定义辅助函数和无头测试工具。规范见 D139、插件 API §14。
+Types, definition helpers, and headless testing tools for plugin authors.
 
-## 定义 API
+## Definition API
 
-从 `@hoshigraph/plugin-sdk` 导入 `definePlugin`、`defineCommand`、`defineGame`。辅助函数保留对象身份和类型推导；定义与生命周期类型从 core 重导出，包含 `Prompt`、`Input`。
+From `@hoshigraph/plugin-sdk`, import `definePlugin`, `defineCommand`, and `defineGame`. The helpers preserve object identity and type inference. The package re-exports definition and lifecycle types from core, including `Prompt` and `Input`.
 
-运行时参数类型也从 core 重导出：`CharacterValue`（`{ name, attrs }`）、`CallValue`（`{ call, args }`）、`TextRun`（求值后的文本片段，插值已转为文字）。通过 `ctx` 读取时可用 `ReadonlyJson<T>` 表达深只读类型。
+Runtime argument types are also re-exported from core: `CharacterValue` (`{ name, attrs }`), `CallValue` (`{ call, args }`), and `TextRun` (evaluated text runs with interpolations converted to text). When reading through `ctx`, use `ReadonlyJson<T>` to express deep read-only types.
 
-- `plainText(text)`：提取求值后的文字与插值，`{br}` 转为换行，ruby 只保留正文，忽略其他片段；未提供文本时返回空字符串。
-- `sliceOf<T>(name)`：返回 `read(ctx): ReadonlyJson<T>` 与 `update(ctx, recipe: (draft: T) => void): void`，仅包装 `ctx.slice` / `ctx.update` 的类型，不做运行时结构校验，所有权与事务规则不变（D131、D155）。
+- `plainText(text)` extracts evaluated text and interpolation, converts `{br}` to a newline, keeps only the base text of ruby, and ignores other runs. It returns an empty string if text is absent.
+- `sliceOf<T>(name)` returns `read(ctx): ReadonlyJson<T>` and `update(ctx, recipe: (draft: T) => void): void`. These are typed wrappers around `ctx.slice` / `ctx.update` with no runtime shape validation. Ownership and transaction rules still apply.
 
-## 无头测试 API
+## Headless testing API
 
-从 `@hoshigraph/plugin-sdk/testing` 导入：
+Import from `@hoshigraph/plugin-sdk/testing`:
 
-| API | 用途 |
+| API | Purpose |
 |---|---|
-| `runHeadless(setup): TestGame` | 同步注册插件并编译内联剧本，创建录制中的 VM |
-| `checkReplay(game): ReplayResult` | 重新注册、编译并在新实例中重放 |
-| `checkSaveRoundTrip(setup, answers, { at? }?): RoundTripReport` | 包装 core 的 roundTrip |
+| `runHeadless(setup): TestGame` | Register plugins synchronously, compile an inline script, and create a VM with recording enabled |
+| `checkReplay(game): ReplayResult` | Register and compile again, then replay in a new instance |
+| `checkSaveRoundTrip(setup, answers, { at? }?): RoundTripReport` | Wrap core's roundTrip |
 
-`HeadlessSetup`：`script`（字符串或 `{ path, text }[]`）、`plugins: TestPlugin[]`，以及可选 `characters/data/entry/seed/settings/persistent/read/rollback/dev`。`TestPlugin` 可以是定义或 `{ definition, version?, dependsOn?, optionalDependsOn?, provides? }`。开发模式默认开启。
+`HeadlessSetup` accepts `script` (a string or `{ path, text }[]`), `plugins: TestPlugin[]`, and optional `characters/data/entry/seed/settings/persistent/read/rollback/dev`. A `TestPlugin` can be a definition or `{ definition, version?, dependsOn?, optionalDependsOn?, provides? }`. Development mode is enabled by default.
 
-`TestGame`：
+`TestGame`:
 
-- 只读 `vm/state/persistent/status/ending/transcript`；
-- `prompt()`、`last(kind)`、`advanceUntil(kind | op | predicate?)`；
-- `choose(index)`、`answer(answer)`、`input(input)`、`emit(name, ...args)`、`wait(ticks | 'next')`、`drive(answers, limits?)`；
-- `recording()`、`replay()`。
+- Read-only `vm/state/persistent/status/ending/transcript`
+- `prompt()`, `last(kind)`, `advanceUntil(kind | op | predicate?)`
+- `choose(index)`, `answer(answer)`, `input(input)`, `emit(name, ...args)`, `wait(ticks | 'next')`, `drive(answers, limits?)`
+- `recording()`, `replay()`.
 
-同时导出 `Answer`、`DriveLimits`、`DriveResult`、`PromptSite`、`Recording`、`ReplayResult`、`RoundTripReport`、`TranscriptEntry`。每个回答都通过 core 的驱动或单次回答应用，试玩记录可直接用于往返检查。`emit(name, ...args)` 等价于 `answer({ emit: { name, args } })`；回答列表也接受此形状，transcript 同时保留该回答和实际事件输入。`advanceUntil()` 使用 core 的 `isDecision(site)` 判断决策点。
+The package also exports `Answer`, `DriveLimits`, `DriveResult`, `PromptSite`, `Recording`, `ReplayResult`, `RoundTripReport`, and `TranscriptEntry`. Each answer goes through core's driver or single-answer operation, so the playthrough transcript can be used directly for round-trip checks. `emit(name, ...args)` is equivalent to `answer({ emit: { name, args } })`. Answer lists also accept this shape. The transcript retains both the answer and the actual event input. `advanceUntil()` uses core's `isDecision(site)` to identify decision points.
 
-## 目录
+## Directory layout
 
-| 模块 | 职责 |
+| Module | Responsibility |
 |---|---|
-| `src/index.ts` | 定义辅助函数、参数类型、纯文字提取与切片类型包装 |
-| `src/testing/setup.ts` | 顺序注册、诊断收集、内联编译与运行选项 |
-| `src/testing/index.ts` | TestGame 与重放/往返检查包装 |
-| 相邻 `*.test.ts` | 中文 API 与错误处理测试 |
+| `src/index.ts` | Definition helpers, argument types, plain text extraction, and typed slice wrappers |
+| `src/testing/setup.ts` | Ordered registration, diagnostic collection, inline compilation, and runtime options |
+| `src/testing/index.ts` | TestGame and wrappers for replay and round-trip checks |
+| Adjacent `*.test.ts` | Chinese-language tests for the API and error handling |

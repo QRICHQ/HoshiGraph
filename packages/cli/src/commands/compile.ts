@@ -23,7 +23,7 @@ export interface Compiled {
   locks: LockAction[]
 }
 
-/** Compile, then persist changed locks as every compiling command must (contract C5.6). */
+/** Compile, then persist changed locks as every compiling command must. */
 export async function compileAndWrite(
   project: Project,
   report: Report,

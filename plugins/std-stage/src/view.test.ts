@@ -35,7 +35,7 @@ it('projects background and characters with layered sources and motion aliases',
     expect.objectContaining({ key: 'stage/bg', src: 'classroom', fit: 'cover', x: 960 }),
     expect.objectContaining({
       key: 'stage/char:hina',
-      // The default outfit is the first attribute of its group (05 §4.1).
+      // The default outfit is the first attribute of its group.
       src: ['sprites/hina/base', 'sprites/hina/outfit/uniform', 'sprites/hina/face/smile'],
       x: 480,
       y: 1080,
@@ -57,7 +57,7 @@ it('maps effects to intents: scene transitions cover the whole stage', () => {
     },
     { render: true },
   )
-  // Scene, show and move wait for their effects (D147): step through each wait.
+  // Scene, show and move wait for their effects: step through each wait.
   const intents = []
   for (const ticks of [1000, 500, 800, 0]) {
     intents.push(...game.frame().stage.intents.map(({ at: _, ...intent }) => intent))

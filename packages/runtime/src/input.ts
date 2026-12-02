@@ -40,7 +40,7 @@ export function mapInput(
     forward ||
     (event.kind === 'click' && event.button === 0) ||
     (event.kind === 'key' && [' ', 'Enter'].includes(event.key))
-  // While skipping, an advance gesture only stops the skip, even during a wait (D182).
+  // While skipping, an advance gesture only stops the skip, even during a wait.
   if (advance && state.skipping) return { kind: 'stopSkip' }
   return advance && state.prompt?.default ? { kind: 'input', input: state.prompt.default } : null
 }

@@ -128,7 +128,7 @@ export function createIndexedDBStorage(
   })
 }
 
-/** Records written before D171 do not contain unlocks. */
+/** Older global records can omit unlocks. */
 function normalizeGlobal(value: GlobalData | undefined): GlobalData | undefined {
   return value
     ? { ...value, unlocks: value.unlocks ?? { cg: [], endings: [], music: [] } }

@@ -29,7 +29,7 @@ it.each([undefined, 0, 40])('instant text versus click to complete: %s', (textSp
   expect(checkReplay(game).ok).toBe(true)
 })
 
-it('C3: changing real textSpeed changes the result, is recorded, and replays identically', () => {
+it('changing real textSpeed changes the result, is recorded, and replays identically', () => {
   const setup = { script: '# start\nHello\n@end', plugins: [vn] }
   const fast = runHeadless({ ...setup, settings: { textSpeed: 0 } })
   const slow = runHeadless({ ...setup, settings: { textSpeed: 40 } })

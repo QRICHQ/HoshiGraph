@@ -40,7 +40,7 @@ const STYLE_TAGS: Record<string, (style: RunStyle, arg: JsonValue | undefined) =
 const TIMING_TAGS = new Set(['w', 'speed', 'br'])
 
 /**
- * The single typewriter schedule (D144, D160): durations count code points of text and
+ * The single typewriter schedule: durations count code points of text and
  * interpolation, `{w=x}` pauses, `{speed=x}` scales later text, `{ruby}` counts only the base,
  * `{w}` starts a new segment. With `textSpeed` 0 everything is instant and pauses are ignored.
  */
@@ -64,7 +64,7 @@ export function schedule(value: ReadonlyValue | undefined, textSpeed = 0): Sched
       if (run.tag === 'w') {
         if (typeof arg === 'number') {
           if (ms > 0 && arg > 0) {
-            // An empty run keeps the display "not done" for the pause, matching the logic (D160).
+            // An empty run keeps the display "not done" for the pause, matching the logic.
             current.runs.push({ text: '', at, until: at + arg })
             current.duration += arg
           }

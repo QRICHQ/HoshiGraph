@@ -115,7 +115,7 @@ it('serves virtual HTML, browser modules, assets and recompiles script/config ch
   const code = await entry.text()
   expect(code).toContain('startGame')
   expect(code).toContain('default.css')
-  // Project themes load after the default theme, in file-name order (D172).
+  // Project themes load after the default theme, in file-name order.
   const order = ['default.css', '/theme/a-base.css', '/theme/b-choice.css'].map((n) =>
     code.indexOf(n),
   )

@@ -1,4 +1,4 @@
-/** std-stage rendering (D157): project the `stage` slice to nodes and map effects to intents. */
+/** std-stage rendering: project the `stage` slice to nodes and map effects to intents. */
 import type {
   CallValue,
   CharacterDefinition,
@@ -12,7 +12,7 @@ import type {
 } from '@hoshigraph/plugin-sdk'
 import { type StageState, stage } from './state'
 
-/** Named positions inside the 1920×1080 safe area (05 §2.1). */
+/** Named positions inside the 1920×1080 safe area. */
 const POSITIONS: Record<string, number> = { left: 480, center: 960, right: 1440 }
 const Z = { background: -10, bg: -1, main: 0, fg: 0 }
 
@@ -70,7 +70,7 @@ export const view: ViewDefinition = {
       case 'stage.flash':
         fx.stage.screen('flash', { color: String(spec.color), duration: fx.duration })
         return
-      // camera, tint and weather are state-driven; their rendering is outside this M2 phase (D156).
+      // camera, tint and weather are state-driven; their rendering is outside this M2 phase.
     }
   },
 }
@@ -86,8 +86,8 @@ function characterNode(
     : undefined
   const appearance = Object.hasOwn(state.appearance, id) ? (state.appearance[id] ?? {}) : {}
   const groups = Object.hasOwn(v.characters, id) ? (v.characters[id]?.groups ?? {}) : {}
-  // A group with several attributes is a mutually exclusive choice and defaults to its first one
-  // (05 §4.1); a single-attribute group (e.g. `extra: [wet]`) is an overlay that is off by default.
+  // A group with several attributes is a mutually exclusive choice and defaults to its first one.
+  // A single-attribute group (e.g. `extra: [wet]`) is an overlay that is off by default.
   const attrs = Object.entries(groups).map(([group, values]) => [
     group,
     appearance[group] ?? (values.length > 1 ? values[0] : undefined),
@@ -109,7 +109,7 @@ function characterNode(
   }
 }
 
-/** D162: layered = optional `<root>/base` plus `<root>/<group>/<attr>` in group order. */
+/** Layered sprite assets: optional `<root>/base` plus `<root>/<group>/<attr>` in group order. */
 function spriteSources(
   definition: ReadonlyJson<CharacterDefinition> | undefined,
   id: string,

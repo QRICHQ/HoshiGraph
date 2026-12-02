@@ -64,7 +64,7 @@ export async function newPlugin(
   }
   io.stdout.write(`Created plugins/${file}\n`)
   if (template === 'slot') {
-    // Projects created before D198 lack the component dependencies.
+    // Older projects may lack the slot component dependencies.
     const parent = pathToFileURL(path.join(location.root, 'package.json'))
     const missing = ['@hoshigraph/ui-kit', 'react'].filter((name) => {
       try {

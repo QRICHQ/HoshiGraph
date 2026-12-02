@@ -1,4 +1,4 @@
-/** Default `system.ending` (D197): the ending's title over the game's last frame. */
+/** Default `system.ending`: the ending's title over the game's last frame. */
 import type { EndingProps } from '@hoshigraph/plugin-sdk'
 import type { ReactNode } from 'react'
 import { useFocusOnMount } from '../../focus'

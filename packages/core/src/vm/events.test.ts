@@ -173,7 +173,7 @@ it('logs unmatched events without waking and records dropped-event for a dead ta
   expect(logs.map((e) => e.kind)).toEqual(['unhandled-event', 'dropped-event'])
 })
 
-it("preserves the order of two events queued during a C2.8 handler and keeps each nested handler's event", () => {
+it("preserves the order of two events queued while an event handler runs and keeps each nested handler's event", () => {
   const seen: unknown[] = []
   const inner = node(
     'inner',

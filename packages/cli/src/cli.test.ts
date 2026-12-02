@@ -6,7 +6,7 @@ import { width } from './report'
 import { hoshi, json, project, read, write } from './test-support'
 
 const clean = '# start\n放学后的教室。\n@end\n'
-/** Two identical lines move from start to other: each new entry gets two candidates (C5.4). */
+/** Two identical lines move from start to other: each new entry gets two candidates. */
 const before = '# start\n相同的台词\n相同的台词\n-> other\n# other\n@end\n'
 const after = '# start\n-> other\n# other\n相同的台词\n相同的台词\n@end\n'
 

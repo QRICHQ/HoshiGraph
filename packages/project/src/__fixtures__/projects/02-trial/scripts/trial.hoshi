@@ -53,7 +53,7 @@ judge: 那么，开始议论吧。议题是——音乐教室的钥匙。
     - "after_six"
         -> route_someone_after_six
     - *
-        -> trial_failed [reset]    // 编译器无法证明 result 只有上面两种值：入口段落必须明确离开（D82）
+        -> trial_failed [reset]    // 编译器无法证明 result 只有上面两种值：入口段落必须明确离开
 
 ## penalty
 @shake screen strong
