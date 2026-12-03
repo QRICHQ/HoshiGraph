@@ -1,14 +1,20 @@
 import type { CaptureReport, DeviceSpec, HoshiCapture } from '@hoshigraph/core'
 import { type Browser, type BrowserServer, chromium, type LaunchOptions } from 'playwright-core'
 
+/**
+ * Headless Chromium has no WebGL unless software rendering is allowed; without it the stage falls
+ * back to a canvas renderer that cannot draw filters such as tint. Capture pages are the project's
+ * own local game, so the software renderer's weaker isolation is acceptable here.
+ */
+const ARGS = ['--enable-unsafe-swiftshader']
 async function launch<T>(start: (options: LaunchOptions) => Promise<T>) {
   try {
-    return await start({ headless: true })
+    return await start({ headless: true, args: ARGS })
   } catch (error) {
     let reason = error
     if (String(error).includes("Executable doesn't exist")) {
       try {
-        return await start({ channel: 'chrome', headless: true })
+        return await start({ channel: 'chrome', headless: true, args: ARGS })
       } catch (error) {
         reason = error
       }

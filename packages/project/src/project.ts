@@ -1,9 +1,10 @@
 import { type CompileResult, collectEndings, compile, createRegistry } from '@hoshigraph/script'
+import { loadAssetCheck } from './assets'
 import { loadCharacters } from './characters'
 import { loadConfig } from './config'
 import { ProjectDiagnostics } from './diagnostics'
 import { discoverFiles } from './discover'
-import { comparePaths, relativePath } from './internal'
+import { comparePaths, errorCode, relativePath } from './internal'
 import { findProject } from './locate'
 import { loadLogic } from './logic'
 import { loadPlugins } from './plugins'
@@ -26,6 +27,10 @@ export async function loadProject(
   const { config } = configured
   const { files } = discovered
   const characters = await loadCharacters(location.root, files.characters)
+  const assets = await loadAssetCheck(location.root).catch((error: unknown) => {
+    diagnostics.report('HS5101', { file: 'assets', reason: errorCode(error) }, { file: 'assets' })
+    return undefined
+  })
   const plugins = await loadPlugins(
     location.root,
     config.plugins,
@@ -37,6 +42,7 @@ export async function loadProject(
   const logic = await loadLogic(location.root, options)
   diagnostics.items.push(...logic.diagnostics)
   const env = {
+    assets,
     characters: characters.characters,
     registry: createRegistry(
       [

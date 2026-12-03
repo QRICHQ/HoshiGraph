@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -101,6 +101,7 @@ it('serves virtual HTML, browser modules, assets and recompiles script/config ch
   const root = await project()
   await mkdir(path.join(root, 'assets'))
   await writeFile(path.join(root, 'assets/test.png'), 'image')
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@scene test\n@end\n')
   await mkdir(path.join(root, 'theme'))
   await writeFile(path.join(root, 'theme/b-choice.css'), '.hg-choice{}')
   await writeFile(path.join(root, 'theme/a-base.css'), ':root{}')
@@ -154,6 +155,29 @@ it('serves virtual HTML, browser modules, assets and recompiles script/config ch
   expect(await fetch(gameUrl).then((r) => r.text())).toContain('Recovered')
   expect(await readFile(agents, 'utf8')).toBe(markers)
 })
+it('refreshes asset diagnostics when files are added, renamed and removed', async () => {
+  const root = await project()
+  const assets = path.join(root, 'assets')
+  await mkdir(assets)
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@scene forest\n@end\n')
+  const server = await createDevServer({ root, port: 0, host: '127.0.0.1' })
+  onTestFinished(() => server.close())
+  const expectPage = (fragment: string) =>
+    vi.waitFor(
+      async () => expect(await fetch(server.url).then((r) => r.text())).toContain(fragment),
+      { timeout: 5000 },
+    )
+  const file = path.join(assets, 'forest.png')
+  await expectPage('HS2217')
+  await writeFile(file, '')
+  await expectPage('id="game"')
+  await rename(file, path.join(assets, 'woods.png'))
+  await expectPage('HS2217')
+  await rename(path.join(assets, 'woods.png'), file)
+  await expectPage('id="game"')
+  await rm(file)
+  await expectPage('HS2217')
+})
 it('serves initial project errors instead of a broken game', async () => {
   const root = await project()
   await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@missing\n')
@@ -195,6 +219,7 @@ it('HMR keeps the old bundle on errors, delivers mapped diagnostics and reports 
   const root = await project()
   await mkdir(path.join(root, 'assets'))
   await writeFile(path.join(root, 'assets/bg.png'), 'old')
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@scene bg\n@end\n')
   await mkdir(path.join(root, 'logic'))
   const logic = path.join(root, 'logic/route.ts')
   await writeFile(logic, 'export const route = () => 1')

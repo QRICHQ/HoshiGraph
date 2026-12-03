@@ -64,6 +64,7 @@ it('unlocks declared CG, music and endings seen in main-game frames', () => {
         { key: 'a', src: 'cg/rain', x: 0, y: 0 },
         { key: 'b', src: ['hina/base', 'cg/smile'], x: 0, y: 0 },
       ],
+      screen: {},
       intents: [],
     },
   } satisfies RenderFrame

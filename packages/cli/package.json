@@ -5,6 +5,7 @@
   "description": "The hoshi command-line tool",
   "license": "MIT",
   "files": [
+    "bin",
     "dist",
     "templates"
   ],
@@ -22,7 +23,7 @@
     "zod": "^4.6.7"
   },
   "bin": {
-    "hoshi": "./dist/index.mjs"
+    "hoshi": "./bin/hoshi.mjs"
   },
   "publishConfig": {
     "access": "public",

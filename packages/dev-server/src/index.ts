@@ -100,6 +100,8 @@ async function serve(options: DevServerOptions, capture: boolean) {
     const relative = path.relative(root, file).split(path.sep).join('/')
     return (
       affectsAgents(file) ||
+      // Creating or removing the folder itself turns the asset-name check on or off.
+      relative === 'assets' ||
       (/^(scripts|data|assets)\//.test(relative) &&
         !relative.endsWith('.lock') &&
         !path.basename(relative).startsWith('.'))

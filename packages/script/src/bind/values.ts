@@ -100,20 +100,16 @@ export function coerce(
         : fail()
     case 'asset':
     case 'play':
-    case 'screen':
+    case 'screen': {
       // A color literal in an image slot is a reserved solid-color name.
       if (schema.type === 'asset' && schema.kind === 'image' && value.kind === 'color')
         return { ref: 'asset', name: value.value }
       if (identifier === undefined) return fail()
-      if (
-        ctx.env.assets &&
-        !ctx.env.assets(
-          schema.kind ?? (schema.type === 'asset' ? undefined : schema.type),
-          identifier,
-        )
-      )
-        report(ctx, value.syntax, 'HS2217', { name: identifier, kind: schema.type })
+      const kind = schema.type === 'asset' ? schema.kind : schema.type
+      if (ctx.env.assets && !ctx.env.assets(kind, identifier))
+        report(ctx, value.syntax, 'HS2217', { name: identifier, kind })
       return { ref: schema.type, name: identifier }
+    }
     case 'character': {
       if (identifier === undefined) return fail()
       const [name = '', ...attrs] = identifier.split('.')

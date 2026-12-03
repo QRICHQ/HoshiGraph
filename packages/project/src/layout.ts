@@ -1,12 +1,16 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
+  applyCamera,
+  type CameraView,
+  cameraView,
   computeViewport,
   createRenderHost,
   DEVICES,
   type DeviceId,
   type Edge,
   edgesOutside,
+  focusPoint,
   type Insets,
   insetsInDesign,
   nodeBounds,
@@ -14,6 +18,7 @@ import {
   type Rect,
   type Size,
   type StageNode,
+  type StageScreen,
   stackSize,
   type Vm,
 } from '@hoshigraph/core'
@@ -37,20 +42,25 @@ export interface Layout {
   safe: Rect
   visible: Rect
   insets: Insets
+  /** Present while the camera is zoomed in: the design point at the visible center, and the zoom. */
+  camera?: CameraView & { focus: string | null }
   hotspots: never[]
   nodes: {
     key: string
     layer: 'stage' | 'fg'
     z: number
     src: string[]
+    /** Stage position, before the camera; the safe-area check uses this box. */
     box: Rect
+    /** Where the node is drawn under the camera; present only while the camera is zoomed in. */
+    shown?: Rect
     cover: boolean
     missing: boolean
     outside: { safe: Edge[]; visible: Edge[] }
   }[]
 }
 interface LayoutInspector {
-  layout(nodes: readonly StageNode[]): Layout
+  layout(nodes: readonly StageNode[], screen?: StageScreen): Layout
   inspect(
     vm: Vm,
     program: IRProgram,
@@ -61,8 +71,8 @@ export async function createLayoutInspector(
   project: Project,
   id: DeviceId = '16:9',
 ): Promise<LayoutInspector> {
-  const { screen, dpr, insets } = DEVICES[id]
-  const viewport = computeViewport({ screen, dpr, insets })
+  const { screen: device, dpr, insets } = DEVICES[id]
+  const viewport = computeViewport({ screen: device, dpr, insets })
   const assets = await scanAssets(project.location.root, { warn: () => {} })
   const sizes = new Map<string, Size | null>()
   const host = createRenderHost({
@@ -82,8 +92,8 @@ export async function createLayoutInspector(
     }
     return cached
   }
-  function layout(frameNodes: readonly StageNode[]): Layout {
-    const nodes = frameNodes.map((node) => {
+  function layout(frameNodes: readonly StageNode[], screen: StageScreen = {}): Layout {
+    const nodes: Layout['nodes'] = frameNodes.map((node) => {
       const src = typeof node.src === 'string' ? [node.src] : [...node.src]
       const color = nodeSolidColor(node)
       const layers = src.map(size)
@@ -107,21 +117,35 @@ export async function createLayoutInspector(
       }
     })
     nodes.sort((a, b) => Number(a.layer === 'fg') - Number(b.layer === 'fg') || a.z - b.z)
+    const camera = frameCamera(screen, nodes)
+    if (camera)
+      for (const node of nodes) node.shown = applyCamera(node.box, camera, viewport.visible)
     return {
-      device: { id, screen, dpr },
+      device: { id, screen: device, dpr },
       design: viewport.design,
       safe: viewport.safe,
       visible: viewport.visible,
       insets: insetsInDesign(viewport),
+      ...(camera ? { camera } : {}),
       nodes,
       hotspots: [],
     }
+  }
+  /** Mirrors the stage: zoom around the focus node's face height, kept inside the visible area. */
+  function frameCamera(screen: StageScreen, nodes: Layout['nodes']): Layout['camera'] {
+    const zoom = screen.camera?.zoom ?? 1
+    if (!(zoom > 1)) return undefined
+    const focus = screen.camera?.focus ?? null
+    const target = focus === null ? undefined : nodes.find((node) => node.key === focus)
+    const view = cameraView(viewport.visible, zoom, target ? focusPoint(target.box) : null)
+    return { ...view, focus: target ? focus : null }
   }
   const check = safeAreaDiagnostics(project)
   return {
     layout,
     inspect(vm, program, src) {
-      const frame = layout(host.frame(vm, 'restore').stage.nodes)
+      const { stage } = host.frame(vm, 'restore')
+      const frame = layout(stage.nodes, stage.screen)
       return { layout: frame, diagnostics: check(frame.nodes, program, src) }
     },
   }

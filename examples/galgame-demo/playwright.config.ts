@@ -10,6 +10,8 @@ const config: PlaywrightTestConfig = defineConfig({
   use: {
     browserName: 'chromium',
     headless: true,
+    // WebGL, as players have it; the default headless canvas fallback cannot draw filters.
+    launchOptions: { args: ['--enable-unsafe-swiftshader'] },
     baseURL,
     actionTimeout: 8_000,
     trace: 'retain-on-failure',

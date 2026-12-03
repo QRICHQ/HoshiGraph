@@ -28,7 +28,11 @@ export function stackSize(sizes: readonly (Size | null)[]): Size | null {
   return found ? result : null
 }
 
-export function nodeBounds(node: StageNode, size: Size | null, { visible }: Viewport): Rect {
+export function nodeBounds(
+  node: StageNode,
+  size: Size | null,
+  { visible }: Pick<Viewport, 'visible'>,
+): Rect {
   const color = nodeSolidColor(node)
   const cover = node.fit === 'cover' || !!color
   const natural = color ? visible : (size ?? (cover ? DESIGN : SPRITE_PLACEHOLDER))
@@ -43,6 +47,55 @@ export function nodeBounds(node: StageNode, size: Size | null, { visible }: View
     w: Math.abs(w),
     h: Math.abs(h),
   }
+}
+
+/** Camera framing: the design point shown at the center of the visible area, and the zoom. */
+export interface CameraView {
+  x: number
+  y: number
+  zoom: number
+}
+/**
+ * Frames `zoom` around `focus` (default: the visible center). Zoom below 1 is treated as 1, and
+ * the frame stays inside `visible`, so a zoomed stage never shows past the edges of its backdrop.
+ */
+export function cameraView(
+  visible: Rect,
+  zoom: number,
+  focus?: { x: number; y: number } | null,
+): CameraView {
+  const z = Number.isFinite(zoom) && zoom > 1 ? zoom : 1
+  const halfW = visible.w / (2 * z),
+    halfH = visible.h / (2 * z)
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+  return {
+    x: clamp(
+      focus?.x ?? visible.x + visible.w / 2,
+      visible.x + halfW,
+      visible.x + visible.w - halfW,
+    ),
+    y: clamp(
+      focus?.y ?? visible.y + visible.h / 2,
+      visible.y + halfH,
+      visible.y + visible.h - halfH,
+    ),
+    zoom: z,
+  }
+}
+/** Where a design-space box is drawn under a camera view. */
+export function applyCamera(box: Rect, view: CameraView, visible: Rect): Rect {
+  const cx = visible.x + visible.w / 2,
+    cy = visible.y + visible.h / 2
+  return {
+    x: (box.x - view.x) * view.zoom + cx,
+    y: (box.y - view.y) * view.zoom + cy,
+    w: box.w * view.zoom,
+    h: box.h * view.zoom,
+  }
+}
+/** The point a camera centers on for a character box: horizontally centered, at face height. */
+export function focusPoint(box: Rect): { x: number; y: number } {
+  return { x: box.x + box.w / 2, y: box.y + box.h * 0.25 }
 }
 
 export type Edge = 'top' | 'right' | 'bottom' | 'left'

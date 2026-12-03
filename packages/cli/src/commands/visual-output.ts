@@ -11,9 +11,10 @@ type Located = Awaited<ReturnType<typeof locate>>
 function where({ layout, stop }: Located) {
   return `${layout.device.id}  ${stop.label} (${stop.at.file}:${stop.at.line}) at tick ${stop.tick}`
 }
+/** UI slots are not zoomed, so they are compared with where nodes are drawn. */
 function covers(box: Rect, layout: Located['layout']) {
   return layout.nodes
-    .filter((node) => !node.cover && intersects(node.box, box))
+    .filter((node) => !node.cover && intersects(node.shown ?? node.box, box))
     .map((node) => node.key)
 }
 function intersects(a: Rect, b: Rect): boolean {
@@ -40,8 +41,16 @@ export async function layoutOutput(
       `${[
         await report.human(),
         where(located),
+        layout.camera &&
+          `camera  zoom ${n(layout.camera.zoom)} at ${n(layout.camera.x)},${n(layout.camera.y)}${layout.camera.focus ? ` on ${layout.camera.focus}` : ''}`,
         ...layout.nodes.map((n) =>
-          [boxLine(n.key, n.box), n.outside.safe.join(', ')].filter(Boolean).join('  '),
+          [
+            boxLine(n.key, n.box),
+            n.shown && `shown ${boxLine('', n.shown).trim()}`,
+            n.outside.safe.join(', '),
+          ]
+            .filter(Boolean)
+            .join('  '),
         ),
         ...(slots ?? []).map((s) => boxLine(s.slot, s.box)),
       ]

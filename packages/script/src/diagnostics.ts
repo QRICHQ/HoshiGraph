@@ -340,7 +340,8 @@ export const DiagnosticMessages = {
   HS2214: ({ group }: { group: string }): string => `Multiple attributes from group ${group}`,
   HS2215: ({ name }: { name: string }): string => `Unknown motion: ${name}`,
   HS2216: ({ name }: { name: string }): string => `Unknown transition: ${name}`,
-  HS2217: ({ name, kind }: { name: string; kind: string }): string => `Unknown ${kind}: ${name}`,
+  HS2217: ({ name, kind }: { name: string; kind?: string }): string =>
+    `Unknown ${kind ? `${kind} ` : ''}asset: ${name} (no assets/${name}.* file)`,
   HS2218: ({ name }: { name: string }): string =>
     `Write function ${name} is only allowed at the root of a call statement`,
   HS2219: ({ name, effect }: { name: string; effect: string }): string =>

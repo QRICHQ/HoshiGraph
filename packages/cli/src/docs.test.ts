@@ -81,7 +81,7 @@ describe('hoshi docs', () => {
       for (const callback of ['run', 'wake', 'prompt', 'mount'])
         expect(command.schema).not.toHaveProperty(callback)
     }
-    expect(json(await hoshi(root, ['docs', 'choice', '--json']))).toMatchObject({
+    expect(json(await hoshi(root, ['docs', '@choice', '--json']))).toMatchObject({
       command: {
         name: 'vn.choice',
         schema: {

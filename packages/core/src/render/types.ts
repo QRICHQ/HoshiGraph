@@ -101,9 +101,23 @@ export interface EffectSurface {
   }
 }
 
+/**
+ * Whole-stage state: camera, color tint and weather. Each field is taken from the first plugin
+ * that projects it. Changes animate over the duration of a matching `screen` intent
+ * (`camera`, `tint`, `weather`) in the same frame, and apply at once otherwise.
+ */
+export interface StageScreen {
+  /** `zoom` below 1 is treated as 1; `focus` is a node key (local or `plugin/key`). */
+  camera?: { zoom: number; focus?: string | null }
+  /** A preset (`sepia`, `mono`, `night`, `dusk`) or a color multiplied over the stage. */
+  tint?: string
+  weather?: 'rain' | 'snow'
+}
+
 /** Stage, audio and UI projections depend on state excluding the clock; they must not read `now`. */
 export interface ViewDefinition {
   stage?(view: ViewContext): StageNode[]
+  screen?(view: ViewContext): StageScreen
   audio?(view: ViewContext): AudioScene
   /** Each key names a slot. Omit it or return null for its props to hide it. */
   ui?(view: ViewContext): Record<string, unknown>
@@ -185,7 +199,7 @@ export interface RenderFrame {
   /** Bumped when VM identity or its non-clock revision changes. */
   revision: number
   /** Node and intent keys are qualified as `<plugin>/<key>`. */
-  stage: { nodes: readonly StageNode[]; intents: readonly StageIntent[] }
+  stage: { nodes: readonly StageNode[]; screen: StageScreen; intents: readonly StageIntent[] }
   audio: { channels: AudioScene; intents: readonly AudioIntent[] }
   ui: readonly MountedSlot[]
 }

@@ -79,6 +79,7 @@ async function builtFixture(configure?: (root: string) => Promise<void>) {
   await writeFile(path.join(root, 'assets/bg/room #.jpg'), 'alternate')
   await mkdir(path.join(root, 'theme'))
   await writeFile(path.join(root, 'theme/story.css'), ':root { --story-color: gold; }')
+  await writeFile(path.join(root, 'scripts/main.hoshi'), '# start\n@scene black\n@end\n')
   await configure?.(root)
   const result = await buildGame(root, { warn: () => {} })
   expect(result.diagnostics).toEqual([])

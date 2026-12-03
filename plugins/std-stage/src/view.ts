@@ -38,6 +38,20 @@ export const view: ViewDefinition = {
     for (const entry of state.shown) nodes.push(characterNode(v, state, entry))
     return nodes
   },
+  screen(v) {
+    const state = stage.read(v) as ReadonlyJson<StageState>
+    const target = state.camera.target
+    // A camera aimed at a character who is not on stage frames the center instead.
+    const focus =
+      target !== null && state.shown.some((entry) => entry.character === target)
+        ? characterKey(target)
+        : null
+    return {
+      camera: { zoom: state.camera.zoom, focus },
+      ...(state.tint === null ? {} : { tint: state.tint }),
+      ...(state.weather === 'rain' || state.weather === 'snow' ? { weather: state.weather } : {}),
+    }
+  },
   effect(spec, fx) {
     if (!isRecord(spec)) return
     const target = typeof spec.target === 'string' ? spec.target : ''
@@ -70,7 +84,16 @@ export const view: ViewDefinition = {
       case 'stage.flash':
         fx.stage.screen('flash', { color: String(spec.color), duration: fx.duration })
         return
-      // camera, tint and weather are state-driven; their rendering is outside this M2 phase.
+      // The new value comes from `screen`; the intent only says how long the change takes.
+      case 'stage.camera':
+        fx.stage.screen('camera')
+        return
+      case 'stage.tint':
+        fx.stage.screen('tint')
+        return
+      case 'stage.weather':
+        fx.stage.screen('weather')
+        return
     }
   },
 }

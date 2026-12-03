@@ -22,7 +22,7 @@ export function staticTitleFrame(
     now: 0,
     mode,
     revision: 0,
-    stage: { nodes, intents: [] },
+    stage: { nodes, screen: {}, intents: [] },
     audio: {
       channels: config.music ? { music: { asset: config.music, loop: true } } : {},
       intents: [],

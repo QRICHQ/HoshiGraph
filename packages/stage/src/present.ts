@@ -2,7 +2,14 @@
  * Pure stage reconciler: turns render frames into a picture sampled at a logical tick.
  * Knows nothing about Pixi, so it is fully testable in Node.
  */
-import type { JsonValue, Motion, StageIntent, StageNode, TransitionRef } from '@hoshigraph/core'
+import type {
+  JsonValue,
+  Motion,
+  StageIntent,
+  StageNode,
+  StageScreen,
+  TransitionRef,
+} from '@hoshigraph/core'
 
 export interface PresentedSprite {
   /** Stable display id: the node key, or `<key>#from` for the outgoing half of a cross-fade. */
@@ -16,6 +23,12 @@ export interface PresentedSprite {
   rotate: number
   alpha: number
 }
+export interface CameraTarget {
+  zoom: number
+  /** Qualified node key to frame, or null for the visible center. */
+  focus: string | null
+}
+export type Weather = 'rain' | 'snow'
 export interface Picture {
   /** Draw order: `stage` layer then `fg`, each by `z` then projection order. */
   sprites: PresentedSprite[]
@@ -23,6 +36,12 @@ export interface Picture {
   scene: { snapshot: number; live: number } | null
   shake: { x: number; y: number }
   flash: { color: string; alpha: number } | null
+  /** Camera target, and the one it moves from while the eased progress `t` is below 1. */
+  camera: { to: CameraTarget; from: CameraTarget | null; t: number }
+  /** Tint target, and the one it fades from while `t` is below 1. */
+  tint: { to: string | null; from: string | null; t: number }
+  /** Weather layers and their opacity; two while one weather fades into another. */
+  weather: { kind: Weather; alpha: number }[]
   /** Nothing is animating; the picture will not change until the next frame with new input. */
   idle: boolean
 }
@@ -50,6 +69,19 @@ interface Entry {
   motions: { motion: Motion; params: Record<string, JsonValue>; at: number; seed: number }[]
 }
 
+interface ScreenTargets {
+  camera: CameraTarget
+  tint: string | null
+  weather: Weather | null
+}
+type ScreenField = keyof ScreenTargets
+interface ScreenRamp<T> {
+  from: T
+  at: number
+  duration: number
+}
+const SCREEN_FIELDS: readonly ScreenField[] = ['camera', 'tint', 'weather']
+
 const KNOWN_TRANSITIONS = new Set(['fade', 'dissolve'])
 const DEFAULT_SHAKE = 500
 const DEFAULT_FLASH = 300
@@ -63,6 +95,8 @@ export class Reconciler {
     at: number
     duration: number
   }[] = []
+  private targets: ScreenTargets = { camera: { zoom: 1, focus: null }, tint: null, weather: null }
+  private ramps: { [F in ScreenField]?: ScreenRamp<ScreenTargets[F]> } = {}
   private warned = new Set<string>()
   constructor(private options: ReconcilerOptions = {}) {}
 
@@ -75,11 +109,15 @@ export class Reconciler {
     frame: {
       mode: 'live' | 'restore'
       nodes: readonly StageNode[]
+      screen?: StageScreen
       intents: readonly StageIntent[]
     },
     now: number,
   ): ApplyResult {
+    const targets = screenTargets(frame.screen ?? {})
     if (frame.mode === 'restore') {
+      this.targets = targets
+      this.ramps = {}
       this.entries.clear()
       frame.nodes.forEach((node, order) => {
         this.entries.set(node.key, { key: node.key, node, order, motions: [] })
@@ -101,11 +139,12 @@ export class Reconciler {
         } else transitions.set(intent.key, ramp)
       } else if (intent.kind === 'move') moves.set(intent.key, intent)
     }
+    this.retarget(targets, frame.intents)
     if (snapshot) for (const entry of this.entries.values()) delete entry.exit
     this.sync(frame.nodes, snapshot ? new Map() : transitions, moves, now)
     for (const intent of frame.intents) {
       if (intent.kind === 'motion') this.addMotion(intent)
-      else if (intent.kind === 'screen')
+      else if (intent.kind === 'screen' && !SCREEN_FIELDS.includes(intent.name as ScreenField))
         this.screen.push({
           name: intent.name,
           args: intent.args as Record<string, JsonValue>,
@@ -114,6 +153,22 @@ export class Reconciler {
         })
     }
     return { snapshot }
+  }
+
+  /** Starts a ramp for each screen field that changed, timed by its intent in this frame. */
+  private retarget(targets: ScreenTargets, intents: readonly StageIntent[]): void {
+    for (const field of SCREEN_FIELDS) {
+      if (JSON.stringify(this.targets[field]) === JSON.stringify(targets[field])) continue
+      const intent = intents.findLast(
+        (candidate) => candidate.kind === 'screen' && candidate.name === field,
+      )
+      if (intent && intent.kind === 'screen' && intent.duration > 0)
+        Object.assign(this.ramps, {
+          [field]: { from: this.targets[field], at: intent.at, duration: intent.duration },
+        })
+      else delete this.ramps[field]
+    }
+    this.targets = targets
   }
 
   private sync(
@@ -291,7 +346,28 @@ export class Reconciler {
       } else this.warnOnce(`Unknown screen effect '${effect.name}'`)
       return true
     })
-    return { sprites, scene, shake, flash, idle }
+    const ramp = (field: ScreenField): number => {
+      const active = this.ramps[field]
+      if (!active) return 1
+      const t = clamp01((now - active.at) / active.duration)
+      if (t >= 1) delete this.ramps[field]
+      else idle = false
+      return t
+    }
+    const cameraFrom = this.ramps.camera?.from ?? null
+    const camera = { to: this.targets.camera, from: cameraFrom, t: easeInOut(ramp('camera')) }
+    if (camera.t >= 1) camera.from = null
+    const tintFrom = this.ramps.tint ? this.ramps.tint.from : null
+    const tintT = ramp('tint')
+    const tint = { to: this.targets.tint, from: tintT < 1 ? tintFrom : null, t: tintT }
+    const weatherFrom = this.ramps.weather ? this.ramps.weather.from : null
+    const weatherT = ramp('weather')
+    const weather: Picture['weather'] = []
+    if (weatherT < 1 && weatherFrom) weather.push({ kind: weatherFrom, alpha: 1 - weatherT })
+    if (this.targets.weather) weather.push({ kind: this.targets.weather, alpha: weatherT })
+    // Falling rain or snow keeps the picture changing.
+    if (weather.length) idle = false
+    return { sprites, scene, shake, flash, camera, tint, weather, idle }
   }
 
   private position(entry: Entry, node: StageNode, now: number): { x: number; y: number } {
@@ -314,6 +390,17 @@ export class Reconciler {
   }
 }
 
+function screenTargets(screen: StageScreen): ScreenTargets {
+  const zoom = screen.camera?.zoom
+  return {
+    camera: {
+      zoom: typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 1 ? zoom : 1,
+      focus: screen.camera?.focus ?? null,
+    },
+    tint: screen.tint ?? null,
+    weather: screen.weather ?? null,
+  }
+}
 function defaultDuration(effect: { name: string; args: Record<string, JsonValue> }): number {
   const explicit = effect.args.duration
   if (typeof explicit === 'number' && explicit > 0) return explicit

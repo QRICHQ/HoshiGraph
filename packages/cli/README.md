@@ -220,11 +220,12 @@ JSON:
 
 - `stop.at` is the actual stop location. During recording replay, `stop.label` is the main fiber's section at the stop.
 - `nodes` follow draw order (layer, `z`, projection order). Each `key` is `plugin/key`. `outside.safe` / `outside.visible` list the edges crossed (`top`, `right`, `bottom`, `left`), or an empty array if none. `missing` indicates a missing asset measured using placeholder dimensions. `cover` identifies nodes covering the visible area (backgrounds with `fit: cover` and solid-color backgrounds). These skip bounds checks (both arrays are always empty) and do not count toward a slot's `covers`.
+- `camera` is present only while the stage camera is zoomed in: `{ x, y, zoom, focus }`, where `x`, `y` is the design point at the center of the visible area and `focus` is the node key it frames, or `null`. Each node then also has `shown`, the box where it is drawn under the camera. `box`, `outside` and HS4105 keep using the unzoomed stage position; a slot's `covers` compares against `shown`, because UI slots are not zoomed.
 - `hotspots` are available with M3's std-room. M2 always returns an empty array.
 - `slots` lists visible UI slots, including system slots, measured from the DOM in a headless browser and sorted by stacking order. `covers` lists intersecting stage nodes. `--no-ui` skips browser startup and returns `slots` as `null`.
 - Diagnostics include HS4105 at the stop location. A browser startup failure produces an error diagnostic with the installation command and suggests `--no-ui`.
 
-Human-readable output prints one line for the device and location, then one `key  x,y w×h` line per node or slot. Out-of-bounds nodes list the edges they cross.
+Human-readable output prints one line for the device and location, a `camera  zoom z at x,y on key` line while zoomed in, then one `key  x,y w×h` line per node or slot. Under the camera a node line adds `shown x,y w×h`. Out-of-bounds nodes list the edges they cross.
 
 ---
 
@@ -247,7 +248,7 @@ JSON returns `{ ok, diagnostics, file, stop, device, size: { w, h } }`. The `fil
 Runs `loadProject` (including plugin `setup`) without compiling scripts.
 
 - Without arguments, returns `{ ok, diagnostics, commands: { name, short, plugin, description }[], functions: { name, plugin, minArgs, maxArgs?, effect }[] }` sorted by full name. `description` comes from the schema's `ai.description` and is omitted when absent.
-- With a short or full name, returns `{ ok, diagnostics, command: { name, short, plugin, schema } }`. The `schema` is the compiler-visible projection of the schema (parameters, body, list items, events, `flow`, `foreground`, `yieldable`, `waits`, `returns`, `ai`), excluding lifecycle callbacks.
+- With a short or full name (a leading `@`, as written in scripts, is accepted), returns `{ ok, diagnostics, command: { name, short, plugin, schema } }`. The `schema` is the compiler-visible projection of the schema (parameters, body, list items, events, `flow`, `foreground`, `yieldable`, `waits`, `returns`, `ai`), excluding lifecycle callbacks.
 - A missing or ambiguous short name is a usage error. Standard error lists the candidates.
 - Built-in commands (`@if`, `@call`, etc.) are omitted (documented in M2's `AGENTS.md`).
 
@@ -257,7 +258,7 @@ Human-readable output without arguments prints one `@short  full name  descripti
 
 ## 9. `hoshi agents sync [--json]`
 
-Synchronizes the root `AGENTS.md`. Between two markers, the tool maintains English project instructions covering the workflow, directories, syntax, installed commands, functions, characters, and plugin pitfalls. A newly created file includes a section for handwritten project notes. If an existing file has no markers, the generated section is appended. Incomplete, reversed, or duplicate markers produce HS5304 and preserve the original text. Project load errors prevent generation. If `CLAUDE.md` is missing, the command creates it with the single line `@AGENTS.md`. Authors maintain existing files. JSON returns `{ ok, diagnostics }`.
+Synchronizes the root `AGENTS.md`. Between two markers, the tool maintains English project instructions covering the workflow, directories, syntax, installed commands with their enum values, functions, characters, motion and transition names, asset naming, and plugin pitfalls. A newly created file includes a section for handwritten project notes. If an existing file has no markers, the generated section is appended. Incomplete, reversed, or duplicate markers produce HS5304 and preserve the original text. Project load errors prevent generation. If `CLAUDE.md` is missing, the command creates it with the single line `@AGENTS.md`. Authors maintain existing files. JSON returns `{ ok, diagnostics }`.
 
 The `hoshi new` template includes both files, so they are readable even when installation is skipped. Successful installation resynchronizes them against the actual project. `hoshi check` reports HS5303 (warning) for a stale generated section with complete markers. `hoshi dev` updates an existing generated section after changes to configuration, plugins, characters, or logic code recompile successfully.
 

@@ -27,9 +27,9 @@ export function generateAgentsBlock(project: Project): string {
     '## Workflow',
     [
       '1. Look up a plugin command before using it: `hoshi docs <command> --json` lists its arguments, body, events and pitfalls. Core syntax (`@if`, `@match`, `@for`, `@call`, `@end`, `@parallel`) is covered below.',
-      '2. After every edit run `hoshi check --json` and fix all errors. It also updates `*.hoshi.lock`; never edit lock files by hand.',
+      '2. After every edit run `hoshi check --json` and fix all errors. It also updates `*.hoshi.lock`. Never edit, restore or delete lock files by hand: entries for removed lines stay behind on purpose so their IDs are never reused, and a rewritten line gets a new ID.',
       '3. Play the route you changed: `hoshi run --headless --json` with `--from <label>`, `--choices 1,2` (one-based, counting only the options shown; prompts with a default, such as `@input`, take it automatically), `--preset <name>` (from `.hoshi/presets/`) or `--seed <n>`. Read the transcript, `stop` (the prompt it is waiting at) and the final state.',
-      '4. Look at the result: `hoshi screenshot --at <label>[:line] --device phone` writes a PNG to view (it plays from the start of `<label>`, local labels written as `label.local`, so `--choices` answers only the choices after it); `hoshi layout --at <label>[:line] --json` gives exact boxes. HS4105 warns that a sprite leaves the safe area.',
+      "4. Look at the result: `hoshi screenshot --at <label>:<line> --device phone` writes a PNG to view; `hoshi layout --at <label>:<line> --json` gives exact boxes, and while the camera is zoomed in, `camera` and each node's `shown` box. HS4105 warns that a sprite leaves the safe area. `--at` plays from the start of `<label>` to that line, so `--choices` answers only the choices after the label. Prefer a global label and a line number: starting at a local label (`label.local`) skips the `@scene` and `@show` lines before it, so the picture can be empty.",
       '5. The same tools are available over MCP: `hoshi mcp` (project_info, list_commands, get_command, validate, check, run_headless, layout, screenshot).',
     ].join('\n'),
     '## Project layout',
@@ -46,10 +46,14 @@ export function generateAgentsBlock(project: Project): string {
       candidates?.length === 1 && candidates[0]?.name === command.name
         ? `\`@${command.short}\` · `
         : ''
+    const schema = registry.get(command.name)?.[0]?.schema
+    const values = Object.entries(schema?.args ?? {})
+      .filter(([, arg]) => arg.type === 'enum' && arg.values?.length)
+      .map(([key, arg]) => `${key}: ${arg.values?.join(' | ')}`)
     commandLines.push(
-      `- ${short}\`${command.name}\`${command.description ? ` — ${command.description.replace(/\s+/g, ' ').trim()}` : ''}`,
+      `- ${short}\`${command.name}\`${command.description ? ` — ${command.description.replace(/\s+/g, ' ').trim()}` : ''}${values.length ? ` Values: ${values.join('; ')}.` : ''}`,
     )
-    for (const pitfall of registry.get(command.name)?.[0]?.schema.ai?.pitfalls ?? []) {
+    for (const pitfall of schema?.ai?.pitfalls ?? []) {
       const group = pitfalls.get(command.plugin) ?? []
       group.push(`- \`${command.name}\` — ${pitfall}`)
       pitfalls.set(command.plugin, group)
@@ -86,6 +90,8 @@ export function generateAgentsBlock(project: Project): string {
         return `- \`${id}\` — ${character.name ?? id}${groups.length ? ` · ${groups.join(', ')}` : ''}`
       })
       .join('\n') || 'None.',
+    '## Names',
+    names(project),
     '## Pitfalls',
   )
   for (const plugin of [...pitfalls.keys()].sort())
@@ -102,6 +108,26 @@ export function generateAgentsBlock(project: Project): string {
   if (!pitfalls.size && !fragments.length) lines.push('None.')
   lines.push(end)
   return lines.join('\n\n')
+}
+
+/** Motion, transition and asset names a script may use. */
+function names(project: Project): string {
+  const { motions, transitions } = project.env.registry
+  const list = (map: typeof motions, note?: (name: string) => string) =>
+    [...new Map([...map.values()].flat().map((entry) => [entry.name, entry])).values()]
+      .map((entry) => {
+        const short = entry.name.slice(entry.plugin.length + 1)
+        return `\`${map.get(short)?.length === 1 ? short : entry.name}\`${note?.(entry.name) ?? ''}`
+      })
+      .sort(comparePaths)
+      .join(', ') || 'none'
+  const animated = (name: string) =>
+    Object.hasOwn(project.runtime.motions, name) ? '' : ' (not animated yet)'
+  return [
+    `- Motions (\`~name\` on dialogue, \`{~name}\` in text): ${list(motions, animated)}. Characters may add their own under \`motions\` in \`characters/*.yaml\`.`,
+    `- Transitions (\`with name(duration)\`): ${list(transitions)}.`,
+    '- Assets: a name is the file path under `assets/` without its extension, e.g. `assets/bg/park.webp` is `bg/park`. `black`, `white` and `#rrggbb` are solid colors. List the files to see what exists. Once `assets/` exists, `hoshi check` reports an unknown name as HS2217; without it, every image draws as a labeled placeholder.',
+  ].join('\n')
 }
 
 function markers(text: string): 'absent' | 'broken' | { begin: number; after: number } {

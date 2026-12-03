@@ -5,3 +5,7 @@
 e2e/.site/
 test-results/
 playwright-report/
+
+# hoshi screenshot output and the per-run debug server address.
+.hoshi/screenshots/
+.hoshi/debug.json

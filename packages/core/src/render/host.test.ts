@@ -513,3 +513,28 @@ it('keeps projections and frame revision stable across time while delivering int
   loaded.vm.dispose()
   vm.dispose()
 })
+it('merges screen fields from the first plugin that projects each and qualifies the focus', () => {
+  const runtime = setup([
+    {
+      id: 'a',
+      setup(api) {
+        api.view({ screen: () => ({ camera: { zoom: 1.5, focus: 'char:hina' }, tint: 'night' }) })
+        api.command('wait', { run: (ctx) => ctx.park(null) })
+      },
+    },
+    {
+      id: 'b',
+      setup(api) {
+        api.view({ screen: () => ({ camera: { zoom: 3 }, tint: 'sepia', weather: 'rain' }) })
+      },
+    },
+  ])
+  const host = createRenderHost({ runtime, characters: {} })
+  const vm = Vm.start(options(program([node('wait', 'a.wait')]), runtime.commands))
+  expect(host.frame(vm, 'live').stage.screen).toEqual({
+    camera: { zoom: 1.5, focus: 'a/char:hina' },
+    tint: 'night',
+    weather: 'rain',
+  })
+  vm.dispose()
+})

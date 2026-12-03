@@ -2,7 +2,14 @@ import { type CommandDefinition, defineCommand } from '@hoshigraph/plugin-sdk'
 import { stage } from './state'
 
 export const camera: CommandDefinition = defineCommand({
-  ai: { description: 'Set camera zoom and optional character target, or reset; waits by default.' },
+  ai: {
+    description: 'Set camera zoom and optional character target, or reset; waits by default.',
+    pitfalls: [
+      'Zoom below 1 is treated as 1; the frame never shows past the edges of the background.',
+      'A target who is not on stage frames the center instead.',
+      'Only the stage zooms; dialogue, menus and hotspots stay in place.',
+    ],
+  },
   waits: true,
   args: {
     action: { type: 'enum', values: ['zoom', 'reset'], positional: 0, required: true },
@@ -58,7 +65,11 @@ export const flash: CommandDefinition = defineCommand({
   },
 })
 export const tint: CommandDefinition = defineCommand({
-  ai: { description: 'Set a persistent tint, or clear it; does not wait by default.' },
+  ai: {
+    description:
+      'Set a persistent tint (sepia, mono, night, dusk or a #rgb/#rrggbb color multiplied over the stage), or clear it; does not wait by default.',
+    pitfalls: ['An unknown tint name draws untinted and warns in the console.'],
+  },
   waits: false,
   args: {
     tint: { type: 'string', positional: 0, required: true },

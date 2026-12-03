@@ -13,8 +13,11 @@ async function fixture() {
     await plugin(root, id, {
       runtime: `export default {id:'${id}', setup(api) {
       api.command('common', {ai:{description:'A shared name.'}, run(ctx) {return ctx.done()}})
-      api.command('${id}', {ai:{description:'First line.\\nSecond line.', pitfalls:['Watch the clock.']}, run(ctx) {return ctx.done()}})
+      api.command('${id}', {ai:{description:'First line.\\nSecond line.', pitfalls:['Watch the clock.']}, args:{side:{type:'enum', values:['left','right'], positional:0}}, run(ctx) {return ctx.done()}})
       api.fn('value', {minArgs:1, maxArgs:2, call(){return 1}})
+      api.motion('${id}_hop', {duration: 100, sample: () => ({})})
+      api.motion('wave', {})
+      api.transition('${id}_wipe', {})
     }}`,
     })
     await write(root, `node_modules/${id}/AGENTS.fragment.md`, fragment)
@@ -44,14 +47,20 @@ it('renders the same sorted catalog, character groups and verbatim plugin fragme
       'Commands',
       'Functions',
       'Characters',
+      'Names',
       'Pitfalls',
     ].map((h) => `## ${h}`),
   )
+  expect(block).toContain('Prefer a global label and a line number')
+  expect(block).toContain('Never edit, restore or delete lock files by hand')
   expect(block).toContain(
-    'Look at the result: `hoshi screenshot --at <label>[:line] --device phone` writes a PNG to view (it plays from the start of `<label>`, local labels written as `label.local`, so `--choices` answers only the choices after it); `hoshi layout --at <label>[:line] --json` gives exact boxes. HS4105 warns that a sprite leaves the safe area.',
+    '- Motions (`~name` on dialogue, `{~name}` in text): `first.wave` (not animated yet), `first_hop`, `second.wave` (not animated yet), `second_hop`.',
   )
+  expect(block).toContain('- Transitions (`with name(duration)`): `first_wipe`, `second_wipe`.')
   expect(block).not.toContain('`@common`')
-  expect(block).toContain('`@first` · `first.first` — First line. Second line.')
+  expect(block).toContain(
+    '`@first` · `first.first` — First line. Second line. Values: side: left | right.',
+  )
   expect(block.indexOf('first.common')).toBeLessThan(block.indexOf('second.common'))
   expect(block).toContain('1..2 arguments, read')
   expect(block).toContain('`unlocked` (logic/routes.ts) — 1..many arguments, read')

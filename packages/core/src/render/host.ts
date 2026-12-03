@@ -22,6 +22,7 @@ import type {
   RenderFrame,
   StageIntent,
   StageNode,
+  StageScreen,
   ViewContext,
 } from './types'
 
@@ -59,6 +60,7 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
     previousRevision: number | undefined,
     revision = 0
   let nodes: StageNode[] = [],
+    screen: StageScreen = {},
     channels: AudioScene = {},
     ui: MountedSlot[] = []
   const log = (message: string, tick = 0, id?: string): void => {
@@ -206,6 +208,7 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
         previousRevision = vmRevision
         revision++
         nodes = []
+        screen = {}
         channels = {}
         ui = []
         const viewSlots = new Set<string>()
@@ -220,6 +223,33 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
               }),
             )
             if (projected) nodes.push(...projected)
+          }
+          if (view.screen) {
+            const projected = attempt(`${owner}.screen`, now, () =>
+              vm.read((ctx) =>
+                copy(
+                  invokeCallback('screen', () =>
+                    view.screen?.(Object.assign(ctx, { definitions }) as ViewContext),
+                  ) ?? {},
+                ),
+              ),
+            )
+            for (const field of ['camera', 'tint', 'weather'] as const) {
+              const value = projected?.[field]
+              if (value === undefined) continue
+              if (Object.hasOwn(screen, field)) {
+                if (options.dev)
+                  log(`Stage ${field} is already projected; ignoring ${owner}`, now, owner)
+                continue
+              }
+              if (field === 'camera') {
+                const camera = value as NonNullable<StageScreen['camera']>
+                screen.camera = {
+                  zoom: camera.zoom,
+                  focus: camera.focus ? qualified(owner, camera.focus) : null,
+                }
+              } else Object.assign(screen, { [field]: value })
+            }
           }
           if (view.audio) {
             const projected = attempt(`${owner}.audio`, now, () =>
@@ -287,7 +317,7 @@ export function createRenderHost(options: RenderHostOptions): RenderHost {
         now,
         mode,
         revision,
-        stage: { nodes, intents: stageIntents },
+        stage: { nodes, screen, intents: stageIntents },
         audio: { channels, intents: audioIntents },
         ui,
       }

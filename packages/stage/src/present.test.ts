@@ -1,4 +1,4 @@
-import type { Motion, StageIntent, StageNode } from '@hoshigraph/core'
+import type { Motion, StageIntent, StageNode, StageScreen } from '@hoshigraph/core'
 import { describe, expect, it } from 'vitest'
 import { dissolveWeights, Reconciler } from './present'
 
@@ -211,4 +211,104 @@ it('keeps cross-dissolve coverage above 0.9 for overlapping pixels', () => {
     expect(incoming + outgoing * (1 - incoming)).toBeGreaterThan(0.9)
   }
   expect(dissolveWeights(1)).toEqual([0, 1])
+})
+
+describe('reconciler screen state', () => {
+  const screenIntent = (name: string, duration: number, at = 0): StageIntent => ({
+    kind: 'screen',
+    name,
+    args: {},
+    duration,
+    at,
+  })
+  const frame = (
+    screen: StageScreen,
+    intents: StageIntent[] = [],
+    mode: 'live' | 'restore' = 'live',
+  ) => ({
+    mode,
+    nodes: [hina()],
+    screen,
+    intents,
+  })
+
+  it('starts unzoomed, untinted and clear', () => {
+    const picture = new Reconciler().sample(0)
+    expect(picture.camera).toEqual({ to: { zoom: 1, focus: null }, from: null, t: 1 })
+    expect(picture.tint).toEqual({ to: null, from: null, t: 1 })
+    expect(picture.weather).toEqual([])
+    expect(picture.idle).toBe(true)
+  })
+
+  it('ramps a change over the matching screen intent and eases the camera', () => {
+    const r = new Reconciler()
+    r.apply(frame({}), 0)
+    r.apply(
+      frame({ camera: { zoom: 1.5, focus: 'stage/char:hina' }, tint: 'night' }, [
+        screenIntent('camera', 1000, 100),
+        screenIntent('tint', 400, 100),
+      ]),
+      100,
+    )
+    const mid = r.sample(300)
+    expect(mid.camera.from).toEqual({ zoom: 1, focus: null })
+    expect(mid.camera.to).toEqual({ zoom: 1.5, focus: 'stage/char:hina' })
+    expect(mid.camera.t).toBeGreaterThan(0)
+    expect(mid.camera.t).toBeLessThan(0.2) // eased: slow at the start
+    expect(mid.tint).toEqual({ to: 'night', from: null, t: 0.5 })
+    expect(mid.idle).toBe(false)
+    const done = r.sample(1100)
+    expect(done.camera).toEqual({ to: { zoom: 1.5, focus: 'stage/char:hina' }, from: null, t: 1 })
+    expect(done.tint).toEqual({ to: 'night', from: null, t: 1 })
+    expect(done.idle).toBe(true)
+  })
+
+  it('applies a change without a matching intent at once', () => {
+    const r = new Reconciler()
+    r.apply(frame({}), 0)
+    r.apply(frame({ tint: 'sepia' }, [screenIntent('camera', 500)]), 0)
+    expect(r.sample(0).tint).toEqual({ to: 'sepia', from: null, t: 1 })
+  })
+
+  it('treats zoom below 1 as no zoom', () => {
+    const r = new Reconciler()
+    r.apply(frame({ camera: { zoom: 0.5 } }), 0)
+    expect(r.sample(0).camera.to.zoom).toBe(1)
+  })
+
+  it('cross-fades weather and keeps animating while it falls', () => {
+    const r = new Reconciler()
+    r.apply(frame({ weather: 'rain' }), 0)
+    expect(r.sample(0).weather).toEqual([{ kind: 'rain', alpha: 1 }])
+    expect(r.sample(0).idle).toBe(false)
+    r.apply(frame({ weather: 'snow' }, [screenIntent('weather', 1000, 0)]), 0)
+    expect(r.sample(250).weather).toEqual([
+      { kind: 'rain', alpha: 0.75 },
+      { kind: 'snow', alpha: 0.25 },
+    ])
+    r.apply(frame({}, [screenIntent('weather', 1000, 2000)]), 2000)
+    expect(r.sample(2500).weather).toEqual([{ kind: 'snow', alpha: 0.5 }])
+    expect(r.sample(3000).weather).toEqual([])
+    expect(r.sample(3000).idle).toBe(true)
+  })
+
+  it('restore applies targets directly and cuts running ramps', () => {
+    const r = new Reconciler()
+    r.apply(frame({}), 0)
+    r.apply(frame({ tint: 'mono' }, [screenIntent('tint', 1000)]), 0)
+    r.apply(frame({ tint: 'dusk', camera: { zoom: 2 } }, [], 'restore'), 100)
+    const picture = r.sample(100)
+    expect(picture.tint).toEqual({ to: 'dusk', from: null, t: 1 })
+    expect(picture.camera).toEqual({ to: { zoom: 2, focus: null }, from: null, t: 1 })
+  })
+
+  it('does not treat camera, tint or weather intents as transient effects', () => {
+    const warnings: string[] = []
+    const r = new Reconciler({ warn: (message) => warnings.push(message) })
+    r.apply(frame({ weather: 'rain' }, [screenIntent('weather', 500)]), 0)
+    const picture = r.sample(100)
+    expect(picture.shake).toEqual({ x: 0, y: 0 })
+    expect(picture.flash).toBeNull()
+    expect(warnings).toEqual([])
+  })
 })

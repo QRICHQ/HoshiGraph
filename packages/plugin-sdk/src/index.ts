@@ -111,6 +111,7 @@ export type {
   SettingDefinition,
   StageIntent,
   StageNode,
+  StageScreen,
   StageSurface,
   TransitionRef,
   UiSurface,

@@ -1,8 +1,42 @@
 import type { Dirent } from 'node:fs'
-import { readdir } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 import { solidColor } from '@hoshigraph/core'
+import type { BindEnvironment } from '@hoshigraph/script'
+
+const imageExtensions = new Set(['.avif', '.webp', '.png', '.jpg', '.jpeg', '.gif', '.svg'])
+const audioExtensions = new Set(['.ogg', '.mp3', '.m4a', '.wav', '.opus', '.flac'])
+
+export async function loadAssetCheck(root: string): Promise<BindEnvironment['assets']> {
+  if (!(await stat(path.join(root, 'assets'), { throwIfNoEntry: false }))) return undefined
+  const images = new Set<string>()
+  const audio = new Set<string>()
+  const names = new Set<string>()
+  for await (const file of assetFiles(root)) {
+    const extension = path.posix.extname(file)
+    const name = file.slice(0, file.length - extension.length)
+    const ext = extension.toLowerCase()
+    names.add(name)
+    if (imageExtensions.has(ext)) images.add(name)
+    if (audioExtensions.has(ext)) audio.add(name)
+  }
+  return (kind, name) => {
+    switch (kind) {
+      case 'play':
+      case 'screen':
+        return true
+      case 'image':
+        return !!solidColor(name) || images.has(name)
+      case 'mask':
+        return images.has(name)
+      case 'audio':
+        return audio.has(name)
+      default:
+        return names.has(name)
+    }
+  }
+}
 
 const preference = ['avif', 'webp', 'png', 'jpg', 'ogg', 'mp3', 'm4a']
 /** Walk regular files only, including files without a logical asset name. */

@@ -107,7 +107,7 @@ export function createPluginHost(): PluginHost {
               return
             }
             const entry: ViewDefinition = {}
-            for (const key of ['stage', 'audio', 'ui', 'effect'] as const) {
+            for (const key of ['stage', 'screen', 'audio', 'ui', 'effect'] as const) {
               if (!(key in def)) continue
               const callback = def[key]
               if (typeof callback !== 'function') {

@@ -9,8 +9,9 @@ coverage/
 # AI task queues in game projects.
 .hoshi/jobs/
 
-# Per-run debug server address and token.
+# Per-run debug server address and token, and screenshot output.
 **/.hoshi/debug.json
+**/.hoshi/screenshots/
 
 # Private design documents (a separate private repository) and the local agent workflow.
 /private/

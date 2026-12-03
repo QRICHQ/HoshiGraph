@@ -111,7 +111,7 @@ const definitions = {
     async (io) => (await docsResult(io)).output,
   ),
   get_command: tool(
-    'Get one plugin command (short name like "show" or qualified like "stage.show"): arguments, body kind, items, events and pitfalls. Check this before writing a command you have not used.',
+    'Get one plugin command (short name like "show" or "@show", or qualified like "stage.show"): arguments, body kind, items, events and pitfalls. Check this before writing a command you have not used.',
     { name: z.string() },
     async (io, { name }) => (await docsResult(io, name)).output,
   ),

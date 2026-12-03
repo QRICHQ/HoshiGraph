@@ -91,12 +91,15 @@ it('rejects duplicate views and settings, including global names owned by anothe
     problem: { kind: 'duplicate', registry: 'setting', name: 'enabled' },
   })
 })
-it.each(['stage', 'audio', 'ui', 'effect'])('rejects a non-function view member: %s', (key) => {
-  expect(register((api) => api.view({ [key]: 1 } as never)).result).toMatchObject({
-    ok: false,
-    problem: { kind: 'invalid', registry: 'view' },
-  })
-})
+it.each(['stage', 'screen', 'audio', 'ui', 'effect'])(
+  'rejects a non-function view member: %s',
+  (key) => {
+    expect(register((api) => api.view({ [key]: 1 } as never)).result).toMatchObject({
+      ok: false,
+      problem: { kind: 'invalid', registry: 'view' },
+    })
+  },
+)
 it.each([
   { type: 'number', default: 11, min: 0, max: 10 },
   { type: 'number', default: -1, min: 0 },

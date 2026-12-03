@@ -4,7 +4,10 @@ import { setAppearance, stage, transition } from './state'
 export const scene: CommandDefinition = defineCommand({
   ai: {
     description: 'Set the background and clear shown characters, preserving appearance.',
-    pitfalls: ['Waits for the transition by default.'],
+    pitfalls: [
+      'Waits for the transition by default.',
+      'The slide_in, wipe and pixelate transitions draw as dissolve for now.',
+    ],
   },
   waits: true,
   args: {

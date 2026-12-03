@@ -17,7 +17,8 @@ export async function docsResult(io: IO, name?: string): Promise<CommandResult> 
           .map((f) => `${f.name}  ${f.minArgs}..${f.maxArgs ?? 'many'}  ${f.effect}\n`)
           .join(''),
     }
-  const candidates = project.env.registry.commands.get(name) ?? []
+  // Accept the name as written in scripts, e.g. `@camera`.
+  const candidates = project.env.registry.commands.get(name.replace(/^@/, '')) ?? []
   const selected = candidates[0]
   if (candidates.length !== 1 || !selected) {
     const names = (candidates.length ? candidates : catalog.commands).map((c) => c.name).join(', ')

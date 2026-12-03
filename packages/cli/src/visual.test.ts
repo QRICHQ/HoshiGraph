@@ -75,3 +75,25 @@ it.each(['off', 'error'] as const)(
     expect(json(await hoshi(root, ['check', '--json'])).ok).toBe(true)
   },
 )
+
+it('reports the camera frame and where nodes are drawn under it', async () => {
+  const root = await project({
+    'plugins/test.ts':
+      "export default {id:'test',setup(api){api.view({stage:()=>[{key:'hero',src:'absent',x:960,y:1080}],screen:()=>({camera:{zoom:2,focus:'hero'}})})}}",
+    'scripts/main.hoshi': '# start\nFirst.\n@end\n',
+  })
+  const layout = await hoshi(root, ['layout', '--json', '--no-ui', '--at', 'start:2'])
+  expect(layout.code, layout.stderr || layout.stdout).toBe(0)
+  expect(json(layout)).toMatchObject({
+    camera: { zoom: 2, x: 960, y: 375, focus: 'test/hero' },
+    nodes: [
+      {
+        key: 'test/hero',
+        box: { x: 680, y: 140, w: 560, h: 940 },
+        shown: { x: 400, y: 70, w: 1120, h: 1880 },
+      },
+    ],
+  })
+  const human = await hoshi(root, ['layout', '--no-ui', '--at', 'start:2'])
+  expect(human.stdout).toContain('camera  zoom 2 at 960,375 on test/hero')
+})

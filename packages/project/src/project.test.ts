@@ -1,3 +1,6 @@
+import { symlink } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import { compileProject, loadProject } from './project'
 import { plugin, tempProject, write } from './test-support'
@@ -72,4 +75,55 @@ it('reads the lockfile and creates tombstones for removed instructions at the co
   ])
   // A second compile sees the same on-disk input, proving compileProject did not write its delta.
   expect((await compileProject(reloaded.project)).compile?.locks).toEqual(second.compile.locks)
+})
+
+it('checks logical asset names, kinds and source ranges only in projects with assets/', async () => {
+  const { root } = await tempProject()
+  await symlink(
+    fileURLToPath(new URL('../node_modules', import.meta.url)),
+    path.join(root, 'node_modules'),
+  )
+  await write(
+    root,
+    'hoshi.config.ts',
+    "export default {plugins:['@hoshigraph/plugin-std-stage','@hoshigraph/plugin-std-audio']}",
+  )
+  const file = 'scripts/main.hoshi'
+  const source =
+    '# start\n@scene bg/park\n@scene bg/missing\n@scene black\n@scene #102030\n@music bg/park\n@end\n'
+  await write(root, file, source)
+  const prototype = (await loadProject(root)).project
+  if (!prototype) throw new Error('project missing')
+  expect(prototype.env.assets).toBeUndefined()
+  expect((await compileProject(prototype)).compile?.diagnostics).toEqual([])
+
+  await write(root, 'assets/bg/park.png', '')
+  await write(root, 'assets/theme.FLAC', '')
+  await write(root, 'assets/plugin.custom', '')
+  const loaded = (await loadProject(root)).project
+  if (!loaded) throw new Error('project missing')
+  const assets = loaded.env.assets
+  expect(assets?.('mask', 'bg/park')).toBe(true)
+  expect(assets?.('audio', 'theme')).toBe(true)
+  expect(assets?.('play', 'inspect')).toBe(true)
+  expect(assets?.('screen', 'phone')).toBe(true)
+  expect(assets?.(undefined, 'plugin')).toBe(true)
+  expect(assets?.('custom', 'absent')).toBe(false)
+  const result = await compileProject(loaded)
+  const missing = [
+    ['image', 'bg/missing'],
+    ['audio', 'bg/park'],
+  ] as const
+  expect(result.compile?.diagnostics).toMatchObject(
+    missing.map(([kind, name]) => {
+      const start = source.lastIndexOf(name)
+      return {
+        code: 'HS2217',
+        severity: 'error',
+        file,
+        message: `Unknown ${kind} asset: ${name} (no assets/${name}.* file)`,
+        range: { start, end: start + name.length },
+      }
+    }),
+  )
 })

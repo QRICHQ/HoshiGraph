@@ -94,3 +94,30 @@ it('single-attribute groups are overlays that stay off until set', () => {
   game.input(advance)
   expect(game.frame().stage.nodes[0]?.src).toEqual(['s/base', 's/face/normal', 's/extra/wet'])
 })
+
+it('projects camera, tint and weather and times their changes', () => {
+  const game = runHeadless(
+    {
+      script:
+        '# start\n@show hina at left\n@camera zoom 1.5 on hina 0.4s\n@tint night 1s\n@weather rain fade_in=2s\nHi\n@camera reset\n@tint clear\n@weather clear\nBye\n@end',
+      plugins,
+      characters,
+      definitions,
+    },
+    { render: true },
+  )
+  game.wait(400)
+  const frame = game.frame().stage
+  expect(frame.screen).toEqual({
+    camera: { zoom: 1.5, focus: 'stage/char:hina' },
+    tint: 'night',
+    weather: 'rain',
+  })
+  expect(frame.intents.map(({ at: _, ...intent }) => intent)).toEqual([
+    { kind: 'screen', name: 'camera', args: {}, duration: 400 },
+    { kind: 'screen', name: 'tint', args: {}, duration: 1000 },
+    { kind: 'screen', name: 'weather', args: {}, duration: 2000 },
+  ])
+  game.input(advance)
+  expect(game.frame().stage.screen).toEqual({ camera: { zoom: 1, focus: null } })
+})
